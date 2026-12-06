@@ -212,9 +212,13 @@ module Words
 
     end
 
+    # The base form this sense was found under, in the part of speech the sense belongs to: a word
+    # can come from a different base form in one part of speech than in another.
+    #
+    # @return [String] The base form, or nil when the sense was reached by its id.
     def lemma
 
-      @homographs.lemma
+      @homographs.lemma(synset_id[0])
 
     end
 

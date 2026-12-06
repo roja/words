@@ -46,9 +46,28 @@ module Words
 
     end
 
-    def lemma
+    # The base form the homographs answer with. A word's base form can differ from one part of
+    # speech to the next, since an inflection of a noun and an inflection of a verb can be spelt
+    # the same way: "was" is a plural of "wa" and the past of "be".
+    #
+    # @param [Symbol, String, nil] pos A part of speech, or nil for the form the lookup prefers.
+    # @return [String] The base form, with spaces for the underscores the index writes.
+    def lemma(pos = nil)
 
       @lemma ||= @raw_homographs["lemma"].gsub('_', ' ')
+      return @lemma if pos.nil?
+
+      lemmas.fetch(letter_of(pos)) { @lemma }
+
+    end
+
+    # The base form this lookup answers with in each part of speech it holds, by the letter the
+    # index writes that part of speech with.
+    #
+    # @return [Hash<String, String>] The base form of each part of speech.
+    def lemmas
+
+      @lemmas ||= (@raw_homographs["lemmas"] || {}).transform_values { |lemma| lemma.gsub('_', ' ') }
 
     end
 
@@ -113,6 +132,15 @@ module Words
     alias pos available_pos
     alias senses synsets
     alias sense_ids synset_ids
+
+  private
+
+    # The letter a part of speech is written with in the index files and in a synset id.
+    def letter_of(pos)
+
+      SYMBOL_TO_POS[pos.to_sym] || pos.to_s
+
+    end
 
   end
 

@@ -23,9 +23,17 @@ released version is the one in `lib/words/version.rb`.
   gloss holds, one apart from the other. `#gloss` still reports the whole of it as before.
 - Morphology: a lookup of an inflected word reaches its base form, so `find("mice")` answers with
   the senses of `mouse`. It reads the exception lists a dictionary ships (`noun.exc` and the like)
-  and, for a form they do not hold, the rules of detachment WordNet documents. A base form is
-  answered in the part of speech the inflection belongs to.
+  and, for a form they do not hold, the rules of detachment WordNet documents. The form is
+  answered in every part of speech it can be read in, as WordNet's own tools answer it:
+  `find("dogs")` gives the noun's senses and the verb's, and `find("axes")` reaches `ax`, `axis`
+  and `axe`.
 - `Words::Wordnet#lemmatize` answers with the base form of a word: `lemmatize("mice")` is `"mouse"`.
+  A word the dictionary holds is its own base form. Where it holds none, the form an exception
+  list names comes before one the rules make, and among the rules a longer ending before a
+  shorter one, so `lemmatize("was")` is `"be"`, and `lemmatize("does")` is `"do"` rather than the
+  `doe` the shorter rule would give.
+- `Words::Homographs#lemma` answers the base form of one part of speech when it is given one, and
+  `Words::Synset#lemma` reports the base form the sense was found under in its own part of speech.
 - `Words::Morphology` reads a dictionary's exception lists and applies the rules of detachment.
 - Sense keys, read from the dictionary's `index.sense`: `Synset#sense_keys` gives the key of each
   lemma of a synset (`mouse%1:05:00::`) and `Synset#sense_key(word)` gives one of them.

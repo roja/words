@@ -74,14 +74,16 @@ ruby -rwords -e 'bat = Words::Wordnet.new.synset("n02139199"); puts bat.sense_ke
 placental, placental mammal, eutherian, eutherian mammal
 ```
 
-- An inflected word, answered with the word it comes from. It reads the binary's exception lists and WordNet's own rules for regular endings:
+- An inflected word, answered with the word it comes from, in every part of speech it can be read
+  in. It reads the binary's exception lists and WordNet's own rules for regular endings:
 
 ```sh
-ruby -rwords -e 'words = Words::Wordnet.new; puts words.lemmatize("mice"); puts words.find("geese").lemma'
+ruby -rwords -e 'words = Words::Wordnet.new; puts words.lemmatize("mice"); puts words.lemmatize("was"); puts words.find("geese").lemma'
 ```
 
 ```text
 mouse
+be
 goose
 ```
 
