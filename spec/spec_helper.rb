@@ -17,8 +17,8 @@ RSpec.configure do |config|
     mocks.verify_partial_doubles = true
   end
 
-  # Tiers are chosen by tag: the fast tier runs by default, `slow` needs a real WordNet
-  # dictionary and runs when a dictionary is available, `nightly` runs overnight.
+  # Tiers are chosen by tag: the fast tier runs by default, and `slow` needs a real WordNet
+  # dictionary and runs when a dictionary is available.
   config.filter_run_when_matching :focus
   config.disable_monkey_patching!
   config.order = :random

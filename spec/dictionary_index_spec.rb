@@ -40,6 +40,23 @@ RSpec.describe Words::DictionaryIndex do
     expect(open_index.edition).to be :princeton_30
   end
 
+  # The README says both Princeton editions are read. WordNet 3.1 ships the same files under its own
+  # notice, so a dictionary carrying that notice is recognised rather than refused, and the entries
+  # are read from it the same way: CI fetches 3.0, and this is where 3.1 is answered.
+  it "reads a dictionary whose notice is Princeton WordNet 3.1's" do
+    dir = Dir.mktmpdir("words-31")
+    FileUtils.cp_r("#{fixture}/.", dir)
+    path = File.join(dir, "index.noun")
+    File.write(path, File.read(path).sub("WordNet 3.0 Copyright", "WordNet 3.1 Copyright"))
+
+    index = described_class.open(dir, cache_dir: nil)
+
+    expect(index.edition).to be :princeton_31
+    expect(index.homographs("mouse")["synset_ids"]).to include "n03793489"
+  ensure
+    FileUtils.remove_entry(dir) if dir && File.directory?(dir)
+  end
+
   describe "a lookup" do
     it "returns the senses the index files hold" do
       expect(open_index.homographs("bat")).to eq(

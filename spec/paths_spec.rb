@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+
+# Where the gem keeps a dictionary and its index unless the user says otherwise, which the README
+# names: a default that moves is a claim broken for everyone who relied on it.
+RSpec.describe "the directories the gem uses by default" do
+  # A home directory of our own, so that the defaults are read from what the environment names.
+  around do |example|
+    home = Dir.mktmpdir("words-home")
+    names = %w[HOME XDG_DATA_HOME XDG_CACHE_HOME WORDS_DATA_DIR WORDS_CACHE_DIR]
+    kept = names.to_h { |name| [name, ENV.fetch(name, nil)] }
+    names.each { |name| ENV.delete(name) }
+    ENV["HOME"] = home
+    example.run
+  ensure
+    kept.each { |name, value| value.nil? ? ENV.delete(name) : ENV[name] = value }
+    FileUtils.remove_entry(home) if home && File.directory?(home)
+  end
+
+  it "keeps a fetched dictionary under ~/.local/share/words" do
+    expect(Words::Data.home).to eq File.join(ENV.fetch("HOME"), ".local", "share", "words")
+  end
+
+  it "keeps the lookup index under ~/.cache/words" do
+    expect(Words::IndexCache.default_dir).to eq File.join(ENV.fetch("HOME"), ".cache", "words")
+  end
+
+  # The XDG variables are what a Linux desktop sets, so a gem that ignored them would write outside
+  # the directory a user's other programs share.
+  it "keeps both under the XDG directories when they are set" do
+    ENV["XDG_DATA_HOME"] = "/tmp/xdg-data"
+    ENV["XDG_CACHE_HOME"] = "/tmp/xdg-cache"
+
+    expect(Words::Data.home).to eq "/tmp/xdg-data/words"
+    expect(Words::IndexCache.default_dir).to eq "/tmp/xdg-cache/words"
+  end
+
+  it "keeps neither when the variables name nothing" do
+    ENV["WORDS_DATA_DIR"] = ""
+    ENV["WORDS_CACHE_DIR"] = ""
+
+    expect(Words::Data.home).to be_nil
+    expect(Words::IndexCache.default_dir).to be_nil
+  end
+
+  it "keeps both where the user names a directory" do
+    ENV["WORDS_DATA_DIR"] = "/tmp/words-data"
+    ENV["WORDS_CACHE_DIR"] = "/tmp/words-cache"
+
+    expect(Words::Data.home).to eq "/tmp/words-data"
+    expect(Words::IndexCache.default_dir).to eq "/tmp/words-cache"
+  end
+end

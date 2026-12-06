@@ -11,7 +11,7 @@
 Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet, and keeps the calls its users make.
 
 <!-- claims:start -->
-- **correctness coverage**: 37 of 37 terms answered as the Natural Language Toolkit's WordNet reader (NLTK 3.10.4) answers them, on Princeton WordNet 3.0 and on Open English WordNet 2025. The comparison covers the senses of each term and, for each sense, its lemmas, definition, examples, sense key and relations.
+- **correctness coverage**: 37 of 37 terms answered as the Natural Language Toolkit's WordNet reader (NLTK 3.10.4) answers them, on Princeton WordNet 3.0 and on Open English WordNet 2025. The comparison covers the senses of each term and, for each sense, its lemmas, definition, examples, sense key and relations, and runs in the slow tier as `spec/agreement_spec.rb`.
 - **lookup latency**: on Princeton WordNet 3.0, measured on one core of a shared machine: opening a dictionary costs 40 to 80 ms the first time in a process and about 30 ms for each further one, and holds about 2 MB for each. A word the dictionary has already answered comes back in under 0.01 ms, and one it has not in 3 to 6 ms. The sense index is read once, when a sense key or a frequency is first asked for: 1.8 to 2.5 s and about 125 MB, held for the life of the process. A slow-tier example fails if an open or a repeated lookup goes past a margin of these.
 - **compatibility**: the calls version 0.4.6 documented answer as they did, or answer with a warning, given once, that says what to use instead. A spec runs each of them against this version.
 - **works anywhere**: installed from the built gem and quick started in CI on Linux, macOS and Windows, with nothing else installed.
@@ -26,7 +26,7 @@ A program written against version 0.4.x goes on running: a call that answers dif
 
 ## Quick start
 
-Install the gem with `gem install words`, then fetch a dictionary once. It is about 12 MB.
+Install the gem with `gem install words`, then fetch a dictionary once.
 
 ```sh
 words data install
@@ -117,7 +117,7 @@ The gem ships no WordNet data. `words data install` fetches Princeton WordNet 3.
 
 Open English WordNet is read too, when you point the gem at a copy of it. That edition derives from Princeton WordNet under the WordNet licence, and the Open English WordNet team further develops it under the Creative Commons Attribution 4.0 International licence. Credit both. The gem reads those files and redistributes none of them.
 
-There is a second gem, `words-data-oewn`, carrying Open English WordNet 2025 already unpacked, so a machine that installs it needs no download and no zip reader. `words` looks for an installed data gem before its own fetched dictionary, and reads whichever edition it finds. Its sense tag counts are Princeton's, carried across by sense key, and a sense the edition has no count for reports none rather than zero.
+There is a second gem, `words-data-oewn`, carrying Open English WordNet 2025 already unpacked, so a machine that installs it needs no download and no zip reader. `words` looks for an installed data gem before its own fetched dictionary, and reads whichever edition it finds. Its sense tag counts are Princeton's, carried across by sense key, and a sense Princeton holds no count for answers zero.
 
 - `WORDS_DATA_DIR` names the directory dictionaries are fetched into, which is `~/.local/share/words` by default. An empty value says the gem keeps no dictionary of its own.
 - `WORDS_CACHE_DIR` names the directory a dictionary's lookup index is cached in, which is `~/.cache/words` by default. An empty value keeps no copy, and the index is read afresh each time.
@@ -126,7 +126,7 @@ There is a second gem, `words-data-oewn`, carrying Open English WordNet 2025 alr
 
 ```sh
 bundle install
-bundle exec rspec --tag ~slow --tag ~nightly
+bundle exec rspec --tag ~slow
 bundle exec rubocop
 ```
 

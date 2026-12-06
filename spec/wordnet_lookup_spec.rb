@@ -30,6 +30,20 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
       expect(words.find("mouse")).not_to be_nil
     end
 
+    # "Never nil for a word a dictionary holds", sampled rather than taken on trust: every ninety
+    # seventh lemma of the four index files, about 1,200 words spread over the whole alphabet, each
+    # of which the dictionary's own index says it holds.
+    it "finds every sample it takes of the lemmas the index files hold" do
+      lemmas = %w[noun verb adj adv].flat_map do |pos|
+        File.readlines(File.join(dataset, "index.#{pos}"), mode: "rb:UTF-8")
+            .filter_map { |line| line[/\A[^\s]/] && line.split.first }
+      end
+      sample = lemmas.each_slice(97).map(&:first)
+
+      expect(sample.length).to be > 1_000
+      expect(sample.reject { |lemma| words.find(lemma) }).to be_empty
+    end
+
     it "returns nil for a word the dictionary does not hold" do
       expect(words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf")).to be_nil
     end
