@@ -1,3 +1,32 @@
+  1 This software and database is being provided to you, the LICENSEE, by  
+  2 Princeton University under the following license.  By obtaining, using  
+  3 and/or copying this software and database, you agree that you have  
+  4 read, understood, and will comply with these terms and conditions.:  
+  5   
+  6 Permission to use, copy, modify and distribute this software and  
+  7 database and its documentation for any purpose and without fee or  
+  8 royalty is hereby granted, provided that you agree to comply with  
+  9 the following copyright notice and statements, including the disclaimer,  
+  10 and that the same appear on ALL copies of the software, database and  
+  11 documentation, including modifications that you make for internal  
+  12 use or for distribution.  
+  13   
+  14 WordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.  
+  15   
+  16 THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON  
+  17 UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR  
+  18 IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON  
+  19 UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-  
+  20 ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE  
+  21 OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT  
+  22 INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR  
+  23 OTHER RIGHTS.  
+  24   
+  25 The name of Princeton University or Princeton may not be used in  
+  26 advertising or publicity pertaining to distribution of the software  
+  27 and/or database.  Title to copyright in this software, database and  
+  28 any associated documentation shall at all times remain with  
+  29 Princeton University and LICENSEE agrees to preserve same.  
 01212115 35 v 01 mouse 0 002 @ 01211699 v 0000 + 03793489 n 0101 01 + 02 00 | manipulate the mouse of a computer
 01911888 38 v 04 sneak 0 mouse 0 creep 4 pussyfoot 0 006 @ 01904930 v 0000 + 09976917 n 0301 + 09976119 n 0302 + 10486679 n 0102 ^ 02076027 v 0103 ^ 02076027 v 0105 01 + 22 00 | to go stealthily or furtively; "..stead of sneaking around spying on the neighbor's house"
 02001858 38 v 09 chase 0 chase_after 0 trail 0 tail 0 tag 0 give_chase 0 dog 0 go_after 1 track 0 017 @ 02000868 v 0000 + 05826914 n 0902 + 10720097 n 0901 + 00320284 n 0902 + 00487874 n 0501 ^ 02027030 v 0501 + 10689104 n 0401 + 00320486 n 0402 + 00320284 n 0301 + 10494935 n 0102 + 07883860 n 0101 + 00319939 n 0102 ^ 02002720 v 0101 ~ 01145163 v 0000 ~ 02002591 v 0000 ~ 02003601 v 0000 ~ 02004227 v 0000 03 + 08 00 + 09 00 + 10 00 | go after with the intent to catch; "The policeman chased the mugger down the alley"; "the dog chased the rabbit"
