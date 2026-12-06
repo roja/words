@@ -5,6 +5,39 @@ released version is the one in `lib/words/version.rb`.
 
 ## 1.0.0 (unreleased)
 
+### Upgrading from 0.4
+
+A program written against 0.4.x goes on running. These are the calls that changed, and what to do
+about each.
+
+- `Words::Synset#evocations` answers `nil`, as it did whenever no evocations had been built, and
+  says so once. WordNet stopped publishing the evocation dataset and nothing here builds one, so
+  the call is answered rather than taken away. A sense's company is read from the dictionary
+  itself: `#relations`, `#derivationally_related_forms` and `#antonyms`. The `Words::Evocations`
+  class is gone; nothing in this version returns one.
+- `Words::Wordnet.new(:tokyo)` is answered by the pure backend, and says so once. The Tokyo
+  Cabinet backend and the `rufus-tokyo` dependency it was driven by are gone, so the connector
+  name is answered rather than refused, and nothing else in a program needs to change. A connector
+  this version has never had is still refused with `Words::BadWordnetConnector`.
+- `bin/build_wordnet` is gone. It was for building the datasets the Tokyo backend and evocations
+  were read from. A dictionary is fetched with `words data install`, and a copy already on the
+  machine is named as the second argument: `Words::Wordnet.new(:pure, "/usr/share/wordnet")`.
+- The gem needs Ruby 3.1 or later. Version 0.4.6 named no version of its own.
+- A lookup of an inflected word answers the senses of the word it comes from, where 0.4.6
+  answered `nil`: `find("mice")` is `mouse`, in every part of speech the form can be read in.
+  `Homographs#lemma` is that base form, and `#lemma(pos)` is the base form of one part of speech.
+  A word the dictionary holds is still its own base form, so a lookup of a word it holds answers
+  what it held before.
+- `Words::Synset#words` reports a satellite adjective's lemma without the `(a)`, `(p)` or `(ip)`
+  the data file writes after it, so `fast(a)` reads `fast`. `#markers` reports the marker each
+  lemma carries, for a program that wants it.
+- Opening a dictionary whose notice is not Princeton WordNet 3.0, Princeton WordNet 3.1 or Open
+  English WordNet raises `Words::BadWordnetDataset` rather than reading it as though it were one
+  of them. Name a dictionary of one of those editions.
+- Opening a dictionary costs about 40 to 80 ms and holds about 2 MB, where 0.4.6 read no index
+  at all and took about a millisecond. The sense index is read once, when a sense key or a
+  frequency is first asked for, and shared by every `Wordnet` opened over the same dictionary.
+
 ### Added
 
 - `words data install` fetches Princeton WordNet 3.0, about 12 MB, into the user's own data

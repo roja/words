@@ -4,20 +4,25 @@
 
 `words` is a Ruby library for WordNet, the English lexical database: give it a word and it answers with that word's senses, their definitions and examples, and the relations between senses, such as synonyms, hypernyms and antonyms. It reads the dictionary files WordNet itself ships, in plain Ruby, with no compiled extension and no runtime dependency.
 
-`words` was first written in 2010, over fifteen years ago. This release brings that library up to date. It reads the WordNet editions in use today and never answers `nil` for a word a dictionary holds. It fetches its own dictionary, so nothing has to be installed first, and it answers an inflected word with the word it comes from. A program written against the gem in 2010 will find the calls it made still work.
+`words` was first written in 2010, over fifteen years ago. This release brings that library up to date. It reads the WordNet editions in use today and never answers `nil` for a word a dictionary holds. It fetches its own dictionary, so nothing has to be installed first, and it answers an inflected word with the word it comes from. A program written against the gem in 2010 finds the calls its users make still working, and where a call has changed it answers as it did or says so once.
 
 ## Status
 
-Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet, and keeps the API of 2010.
+Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet, and keeps the calls its users make.
 
 <!-- claims:start -->
 - **correctness coverage**: 37 of 37 terms answered as the Natural Language Toolkit's WordNet reader (NLTK 3.10.4) answers them, on Princeton WordNet 3.0 and on Open English WordNet 2025. The comparison covers the senses of each term and, for each sense, its lemmas, definition, examples, sense key and relations.
-- **lookup latency**: on Princeton WordNet 3.0, measured on one core of a shared machine: a word the dictionary has already answered comes back in 0.89 ms, and the first lookup of a word in 0.7 to 3.5 ms. Opening a dictionary costs 1.4 s the first time on a machine, and 1.1 s at every process start after that, because its sense index is read in full each time.
+- **lookup latency**: on Princeton WordNet 3.0, measured on one core of a shared machine: opening a dictionary costs 40 to 80 ms the first time in a process and about 30 ms for each further one, and holds about 2 MB for each. A word the dictionary has already answered comes back in under 0.01 ms, and one it has not in 3 to 6 ms. The sense index is read once, when a sense key or a frequency is first asked for: 1.8 to 2.5 s and about 125 MB, held for the life of the process. A slow-tier example fails if an open or a repeated lookup goes past a margin of these.
+- **compatibility**: the calls version 0.4.6 documented answer as they did, or answer with a warning, given once, that says what to use instead. A spec runs each of them against this version.
 - **works anywhere**: installed from the built gem and quick started in CI on Linux, macOS and Windows, with nothing else installed.
 <!-- claims:end -->
 
 - works today: the calls the existing users of the gem make, Princeton WordNet 3.0 and 3.1, Open English WordNet, morphology, sense keys and word frequencies.
 - not yet: similarity scores, and wordnets in languages other than English. The design leaves room for both.
+
+## Compatibility
+
+A program written against version 0.4.x goes on running: a call that answers differently now says so once, in a line on standard error. The changelog's [Upgrading from 0.4](CHANGELOG.md#upgrading-from-04) names every break and what to do about it, and a spec runs the calls that version documented.
 
 ## Quick start
 
