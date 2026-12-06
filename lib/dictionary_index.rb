@@ -111,23 +111,23 @@ module Words
     end
 
     def entry_at(pos, offset, key, term)
-      line = group_lines(pos, offset, key).find { |candidate| self.class.lemma_of(candidate) == term }
+      line = nil
+      File.open(index_path(pos), "rb") do |file|
+        file.seek(offset)
+        line = line_for(file, key, term)
+      end
       line && split_entry(line)
     end
 
-    # The entries that begin with the characters given, from the position their group starts at.
-    def group_lines(pos, offset, key)
-      lines = []
-      File.open(index_path(pos), "rb") do |file|
-        file.seek(offset)
-        while (line = file.gets)
-          break unless line.start_with?(key)
+    # The entry that names a term, reading forward from where its group of entries begins.
+    def line_for(file, key, term)
+      while (line = file.gets)
+        break unless line.start_with?(key)
+        return line if self.class.lemma_of(line) == term
 
-          lines << line
-          break if key.length == 1 # a term of one character sorts first in its group
-        end
+        break if key.length == 1 # a term of one character sorts first in its group
       end
-      lines
+      nil
     end
 
     # An index entry as its part of speech letter, tag sense count and synset offsets. An entry
@@ -151,21 +151,24 @@ module Words
       offsets = {}
       File.open(path, "rb") do |file|
         while (line = file.gets)
-          next unless entry_line?(line)
+          key = group_key(line)
+          next unless key
 
-          offsets[self.class.key_for(self.class.lemma_of(line))] ||= file.pos - line.bytesize
+          offsets[key] ||= file.pos - line.bytesize
         end
       end
       offsets
     end
 
-    # Whether a line of an index file is an entry: the notice at the head of the file is
-    # indented, and an entry is a lemma, then the part of speech it belongs to.
-    def entry_line?(line)
-      return false if line.getbyte(0) == 32
+    # The characters an entry's lemma is grouped by: its first two, or itself when it has one.
+    # A line that is not an entry, such as the notice at the head of the file, has no key.
+    def group_key(line)
+      return nil if line.getbyte(0) == 32 # the notice is indented
 
       space = line.index(" ")
-      !space.nil? && space.positive? && line.getbyte(space + 1).between?(97, 122)
+      return nil unless space&.positive? && line.getbyte(space + 1).between?(97, 122)
+
+      space > 1 ? line[0, 2] : line[0, 1]
     end
 
     def index_path(pos)
