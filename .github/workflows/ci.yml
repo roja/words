@@ -63,11 +63,12 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
+      # The distribution, rather than the data-only archive: it carries the exception lists the
+      # morphology reads and the files NLTK needs, so the tier tests a dictionary as shipped.
       - name: Fetch Princeton WordNet 3.0
         run: |
-          curl -sSLo wn30.tar.gz https://wordnetcode.princeton.edu/3.0/WNdb-3.0.tar.gz
-          mkdir -p "$RUNNER_TEMP/wn30"
-          tar xzf wn30.tar.gz -C "$RUNNER_TEMP/wn30"
+          curl -sSLo wn30.tar.gz https://wordnetcode.princeton.edu/3.0/WordNet-3.0.tar.gz
+          tar xzf wn30.tar.gz -C "$RUNNER_TEMP"
       - name: Fetch Open English WordNet 2025
         run: |
           curl -sSLo oewn.zip https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025.zip
@@ -76,5 +77,5 @@ jobs:
           echo "WORDS_OEWN=$(dirname "$(find "$RUNNER_TEMP/oewn" -name data.noun | head -n 1)")" >> "$GITHUB_ENV"
       - name: Run the slow tier against both editions
         env:
-          WORDS_WORDNET: ${{ runner.temp }}/wn30/dict
+          WORDS_WORDNET: ${{ runner.temp }}/WordNet-3.0/dict
         run: bundle exec rspec --tag slow

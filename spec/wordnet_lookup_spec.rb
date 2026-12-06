@@ -49,7 +49,16 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
       end
     end
 
-    it "reaches the base form of an inflected word" do
+    it "reaches a base form the rules of detachment make" do
+      expect(words.find("animals").lemma).to eq "animal"
+      expect(words.lemmatize("animals")).to eq "animal"
+    end
+
+    # The exception lists are a separate part of the distribution: the archive that holds only
+    # the data and index files has none, and then only the rules can answer.
+    it "reaches a base form only an exception list names, where the dictionary ships one" do
+      skip "this dictionary ships no exception lists" unless File.exist?(File.join(dataset, "noun.exc"))
+
       expect(words.find("mice").lemma).to eq "mouse"
       expect(words.find("geese").lemma).to eq "goose"
       expect(words.lemmatize("mice")).to eq "mouse"
@@ -105,7 +114,8 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
                                      ])
     end
 
-    it "reaches the base form of an inflected word" do
+    it "reaches a base form, through the rules and through the exception lists" do
+      expect(words.find("animals").lemma).to eq "animal"
       expect(words.find("mice").lemma).to eq "mouse"
       expect(words.lemmatize("children")).to eq "child"
     end
