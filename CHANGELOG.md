@@ -1,12 +1,22 @@
 # Changelog
 
 The changes a user of the gem sees. The version here is the one this work is heading for; the
-released version is the one in `VERSION`.
+released version is the one in `lib/words/version.rb`.
 
 ## 1.0.0 (unreleased)
 
 ### Added
 
+- `words data install` fetches Princeton WordNet 3.0, about 12 MB, into the user's own data
+  directory and unpacks it there with the licence notice it travels under. A lookup finds it
+  after the usual system locations, so a `gem install words` on a machine with nothing else
+  installed answers out of the box. `WORDS_DATA_DIR` names the directory.
+- `words data path`, `words data list` and `words version` report where dictionaries are kept,
+  which ones this version fetches, and the version.
+- `Words::Data.install("princeton-3.0")` fetches a dictionary from a program rather than from the
+  command, and answers with the directory it wrote.
+- `Words::VERSION` carries the version, so a program can report it, and the gemspec reads it from
+  there rather than from a file of its own.
 - `Words::Wordnet#synset(synset_id)` reaches a synset by its id, without looking a word up first.
   This is danielrekshan's change from his fork of January 2012, folded in with thanks.
 - `Words::Synset#definition` and `Words::Synset#examples` report the definition and the examples a
@@ -26,6 +36,9 @@ released version is the one in `VERSION`.
 
 ### Changed
 
+- A missing dictionary is reported with what to do about it: the complaint names
+  `words data install`, the usual system locations, and the argument that names a dictionary
+  somewhere else.
 - `Words::Synset#words` reports a satellite adjective's lemma without the marker the data files
   write after it, so `fast(a)` reads `fast`, the way WordNet's own tools report it.
 - `Words::Synset#lexical_category` is spelled as the word is spelled. `#lexical_catagory` is kept
