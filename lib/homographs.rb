@@ -64,6 +64,18 @@ module Words
 
     end
 
+    # How often the senses of a word were tagged in the semantic concordance, which is the count
+    # a word's frequency in the corpus is made of. A dictionary that ships no sense index answers
+    # zero.
+    #
+    # @param [Symbol, String] pos One part of speech, or :all for every one of them.
+    # @return [Integer] The count.
+    def frequency(pos = :all)
+
+      synsets(pos).sum(&:frequency)
+
+    end
+
     def size(pos = :all)
 
       synset_ids(pos).size

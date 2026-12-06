@@ -17,6 +17,12 @@ released version is the one in `VERSION`.
   answered in the part of speech the inflection belongs to.
 - `Words::Wordnet#lemmatize` answers with the base form of a word: `lemmatize("mice")` is `"mouse"`.
 - `Words::Morphology` reads a dictionary's exception lists and applies the rules of detachment.
+- Sense keys, read from the dictionary's `index.sense`: `Synset#sense_keys` gives the key of each
+  lemma of a synset (`mouse%1:05:00::`) and `Synset#sense_key(word)` gives one of them.
+- Word frequencies, the feature asked for in 2011: `Synset#frequency` is how often a sense was
+  tagged in the semantic concordance, and `Homographs#frequency` adds that up over a word's
+  senses. An edition that carries no such counts answers zero, which is what Open English WordNet
+  2025's files hold.
 
 ### Changed
 

@@ -180,6 +180,38 @@ module Words
 
     end
 
+    # The sense keys of the synset, one for each lemma it holds, in the order the data file
+    # writes the lemmas. A dictionary that ships no sense index answers none.
+    #
+    # @return [Array<String>] The sense keys, such as "mouse%1:05:00::".
+    def sense_keys
+
+      keys = keys_for_words
+      @sense_keys ||= keys.compact
+
+    end
+
+    # The sense key of one lemma of the synset.
+    #
+    # @param [String] word The lemma wanted, in any case and with spaces for underscores.
+    # @return [String, nil] The sense key, or nil when the synset holds no such lemma.
+    def sense_key(word)
+
+      position = words.index { |each| each.casecmp?(word.to_s) }
+      position && keys_for_words[position]
+
+    end
+
+    # How often the senses of the synset were tagged in the semantic concordance, which is what
+    # its frequency in the corpus counts. A dictionary that ships no sense index answers zero.
+    #
+    # @return [Integer] The count.
+    def frequency
+
+      @frequency ||= @wordnet_connection.frequency(synset_id)
+
+    end
+
     def lemma
 
       @homographs.lemma
@@ -222,6 +254,14 @@ module Words
     alias word lemma
 
   private
+
+    # The sense key of each lemma of the synset, in the order the data file writes them, with nil
+    # where the dictionary's sense index names none for a lemma.
+    def keys_for_words
+
+      @keys_for_words ||= @wordnet_connection.sense_keys(synset_id, words)
+
+    end
 
     def map_from_words_with_lexical_ids(value)
 

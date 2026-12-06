@@ -67,6 +67,7 @@ module Words
         # not the same from one edition to the next, so they cannot be carried in this code.
         @dictionary = DictionaryIndex.open(@wordnet_path.to_s)
         @morphology = Morphology.open(@wordnet_path.to_s)
+        @senses = SenseIndex.open(@wordnet_path.to_s)
         @edition = @dictionary.edition
         @connected = true
         return nil
@@ -77,7 +78,7 @@ module Words
   #
     def close!
 
-      @connected, @dictionary, @morphology, @edition = false, nil, nil, nil
+      @connected, @dictionary, @morphology, @senses, @edition = false, nil, nil, nil, nil
         return nil
 
     end
@@ -118,6 +119,34 @@ module Words
         return nil if line.nil? || line.split(" ").first.to_i != offset
 
         synset_hash(synset_id, line)
+
+    end
+
+  # Locates the sense key of each lemma of a synset.
+  #
+  # @param [String] synset_id The id of the synset.
+  # @param [Array<String>] words The lemmas of the synset, as the data file writes them.
+  # @result [Array<String, nil>] The key of each lemma, in order, or nil where the dictionary ships
+  #   no sense index or names no sense for a lemma.
+  # @raise [NoWordnetConnection] If there is currently no wordnet connection.
+    def sense_keys(synset_id, words)
+
+      raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
+
+        @senses.keys_for(synset_id, words)
+
+    end
+
+  # How often a synset's senses were tagged in the semantic concordance.
+  #
+  # @param [String] synset_id The id of the synset.
+  # @result [Integer] The count, zero when the dictionary ships no sense index.
+  # @raise [NoWordnetConnection] If there is currently no wordnet connection.
+    def frequency(synset_id)
+
+      raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
+
+        @senses.count_of(synset_id)
 
     end
 

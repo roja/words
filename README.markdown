@@ -125,6 +125,13 @@ Heres a few little examples of using words within your programs.
     data.find("mice").lemma # => "mouse"
     data.lemmatize("mice") # => "mouse"
 
+    # the key that names a sense, and how often it was tagged in the semantic concordance (the
+    # counts below are Princeton WordNet 3.0's; an edition that carries none answers zero)
+    synset.sense_keys # => ["bat%1:06:00::"]
+    synset.sense_key("bat") # => "bat%1:06:00::"
+    synset.frequency # => 0
+    data.find("mouse").frequency # => 21
+
     data.close!
     
 These and more examples are available from within the examples.rb file!        
