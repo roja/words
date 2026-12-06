@@ -49,7 +49,7 @@ jobs:
       - run: gem build words.gemspec
       - run: gem install ./words-*.gem && ruby -rwords -e "puts Words::Wordnet.name"
 
-  wordnet-3.0:
+  wordnet:
     name: Princeton WordNet 3.0
     runs-on: ubuntu-latest
     steps:
