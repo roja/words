@@ -5,6 +5,7 @@ require 'pathname'
 
 # Local includes
 require File.join(File.dirname(__FILE__), 'words', 'version.rb')
+require File.join(File.dirname(__FILE__), 'words', 'deprecation.rb')
 require File.join(File.dirname(__FILE__), 'words', 'data.rb')
 require File.join(File.dirname(__FILE__), 'words', 'command.rb')
 require File.join(File.dirname(__FILE__), 'homographs.rb')
@@ -40,9 +41,9 @@ module Words
 
   # Constructs a new wordnet connection object.
   #
-  # @param [Symbol] connector_type Specifies the connector type or mode desired. The supported connector is :pure.
+  # @param [Symbol] connector_type Specifies the connector type or mode desired. The supported connector is :pure, and :tokyo, which this version answers with :pure.
   # @param [String, Symbol] wordnet_path Specifies the directory within which the wordnet dictionary can be found. It can be set to :search to attempt to locate wordnet automatically.
-  # @param [String, Symbol] data_path Specifies the directory within which constructed datasets can be found (tokyo index, evocations etc...) It can be set to :default to use the standard location inside the gem directory.
+  # @param [String, Symbol] data_path Specifies the directory within which constructed datasets can be found. It can be set to :default to use the standard location inside the gem directory.
   # @return [Wordnet] The wordnet connection object.
   # @raise [BadWordnetConnector] If an invalid connector type is provided.
     def initialize(connector_type = :pure, wordnet_path = :search, data_path = :default)
@@ -51,17 +52,9 @@ module Words
       wordnet_path = Wordnet::locate_wordnet(wordnet_path)
         data_path = (data_path == :default ? Pathname.new(File.join(File.dirname(__FILE__), '..', 'data')) : Pathname.new(data_path))
 
-        # Ensure we have a valid connector type
-        raise BadWordnetConnector, "You specified an unsupported wordnet connector type. Supported connectors are: #{SUPPORTED_CONNECTIORS}" unless SUPPORTED_CONNECTIORS.include? connector_type
-
-        # We can assume that the disired connector is now available
-        desired_connector = SUPPORTED_CONNECTIORS[connector_type]
-
-        # Assuming we have a valid connection type we can import the relevant code (the reason we do this dynamically is to reduce loadtime)
-        require desired_connector
-
-        # Construct the connector object
-        @wordnet_connection = Words.const_get(File.basename(desired_connector, '.rb').gsub(/(^|_)(.)/) { $2.upcase }).new(data_path, wordnet_path)
+        # The connector reads the dictionary, so it is imported only when one is asked for (the
+        # reason this is done dynamically is to reduce loadtime), and the object is built from it
+      @wordnet_connection = connector(connector_type).new(data_path, wordnet_path)
 
     end
 
@@ -186,6 +179,43 @@ module Words
     end
 
   private
+
+  # The connector class a name asks for. The Tokyo Cabinet backend went with the version 1.0
+  # release, so a program that asks for it is answered by the pure backend and told once: it was a
+  # choice of how to read the dictionary, not of what to ask of it.
+  #
+  # @param [Symbol] connector_type The connector a program asked for.
+  # @return [Class] The connector class.
+  # @raise [BadWordnetConnector] If the connector is not one this version has.
+    def connector(connector_type)
+
+      if connector_type == :tokyo
+
+        Deprecation.warn_once(tokyo_connector_message)
+        connector_type = :pure
+
+      end
+
+      unless SUPPORTED_CONNECTIORS.include? connector_type
+        raise BadWordnetConnector, "You specified an unsupported wordnet connector type. Supported connectors are: #{SUPPORTED_CONNECTIORS.keys}"
+      end
+
+      require SUPPORTED_CONNECTIORS[connector_type]
+
+      Words.const_get(File.basename(SUPPORTED_CONNECTIORS[connector_type], '.rb').gsub(/(^|_)(.)/) { $2.upcase })
+
+    end
+
+  # What is said the first time a program asks for the Tokyo Cabinet backend: that it has gone,
+  # with the dependency that drove it, and what answers in its place.
+  #
+  # @return [String] The message.
+    def tokyo_connector_message
+
+      "the Tokyo Cabinet backend and its rufus-tokyo dependency were removed in 1.0.0, and the " \
+        "pure backend answers in its place; nothing else in your program needs to change"
+
+    end
 
   # Attempts to locates wordnet given an array of directories to look within. A path of :search
   # tries the usual system install locations first, and then the dictionaries that `words data

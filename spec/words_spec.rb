@@ -12,8 +12,14 @@ RSpec.describe Words::Wordnet do
       expect { described_class.new(:pure, "/lib") }.to raise_error(Words::BadWordnetDataset)
     end
 
-    it "rejects the Tokyo Cabinet backend, which is no longer one of the connectors" do
-      expect { described_class.new(:tokyo, :search, "/lib") }.to raise_error(Words::BadWordnetConnector)
+    it "answers a request for the Tokyo Cabinet backend with the pure one, and says so" do
+      words = nil
+      warnings = capture_warnings { words = described_class.new(:tokyo, fixture) }
+
+      expect(words.connection_type).to eq :pure
+      expect(warnings.join).to match(/rufus-tokyo/)
+    ensure
+      words&.close!
     end
   end
 
