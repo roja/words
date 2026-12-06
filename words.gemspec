@@ -32,7 +32,7 @@ Gem::Specification.new do |spec|
     end
   end
 
-  spec.extra_rdoc_files = %w[CHANGELOG.md LICENSE README.markdown]
+  spec.extra_rdoc_files = %w[CHANGELOG.md LICENSE README.md]
   spec.require_paths = ["lib"]
 
   spec.add_development_dependency "rake", "~> 13.0"
