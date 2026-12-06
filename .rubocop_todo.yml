@@ -221,14 +221,6 @@ Metrics/AbcSize:
     - 'lib/wordnet_connectors/pure_wordnet_connection.rb'
 
 # Offence count: 2
-# Configuration parameters: CountComments, Max, CountAsOne, AllowedMethods, AllowedPatterns.
-# AllowedMethods: refine
-Metrics/BlockLength:
-  Exclude:
-    - '**/*.gemspec'
-    - 'spec/words_spec.rb'
-
-# Offence count: 2
 # Configuration parameters: CountComments, Max, CountAsOne.
 Metrics/ClassLength:
   Exclude:
