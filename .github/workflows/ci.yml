@@ -13,6 +13,8 @@ jobs:
   test:
     name: rspec, Ruby ${{ matrix.ruby }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    env:
+      BUNDLE_WITHOUT: lint
     strategy:
       fail-fast: false
       matrix:
@@ -25,8 +27,6 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - name: Run the fast tier
-        env:
-          BUNDLE_WITHOUT: lint
         run: bundle exec rspec --tag ~slow --tag ~nightly
 
   lint:
@@ -55,6 +55,8 @@ jobs:
   wordnet:
     name: Princeton WordNet 3.0
     runs-on: ubuntu-latest
+    env:
+      BUNDLE_WITHOUT: lint
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
