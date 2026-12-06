@@ -97,7 +97,7 @@ def pos_letter(part):
 
 
 def lemma_line(lemma, senses):
-    ids = ",".join(sorted(senses["ids"]))
+    ids = ",".join(sorted(set(senses["ids"])))
     return FIELD.join([lemma, ids, str(senses["count"])])
 
 

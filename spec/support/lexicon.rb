@@ -95,7 +95,7 @@ module Lexicon
   # by the letter its file writes, "s", and named by a lookup under the adjectives' letter, "a", so
   # both readers are compared by the one the index writes.
   def sense_ids_of(homographs)
-    homographs.synset_ids.map { |id| id.sub(/\As/, "a") }.sort.join(",")
+    homographs.synset_ids.map { |id| id.sub(/\As/, "a") }.uniq.sort.join(",")
   end
 
   # Every lemma a dictionary's index files name, once each, in the spelling the index writes it.
