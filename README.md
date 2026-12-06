@@ -12,7 +12,7 @@ Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet
 
 <!-- claims:start -->
 - **correctness coverage**: 37 of 37 terms answered as the Natural Language Toolkit's WordNet reader (NLTK 3.10.4) answers them, on Princeton WordNet 3.0 and on Open English WordNet 2025. The comparison covers the senses of each term and, for each sense, its lemmas, definition, examples, sense key and relations.
-- **lookup latency**: 1.26 ms for a word not looked up before, on Princeton WordNet 3.0, measured on one core of a shared machine; the first open of a dictionary on a machine costs 218 ms, and 16 ms once its index is cached.
+- **lookup latency**: on Princeton WordNet 3.0, measured on one core of a shared machine: a word the dictionary has already answered comes back in 0.89 ms, and the first lookup of a word in 0.7 to 3.5 ms. Opening a dictionary costs 1.4 s the first time on a machine, and 1.1 s at every process start after that, because its sense index is read in full each time.
 - **works anywhere**: installed from the built gem and quick started in CI on Linux, macOS and Windows, with nothing else installed.
 <!-- claims:end -->
 
