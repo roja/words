@@ -32,6 +32,21 @@ RSpec.describe Words::Synset do
       expect(words.synset("n99999999")).to be_nil
     end
 
+    # An id whose offset lands in the notice at the head of a data file names no synset: the line
+    # read there is the licence, and answering it would answer with the notice's words.
+    it "returns nil for an id that lands in the notice at the head of a data file" do
+      expect(words.synset("n00000001")).to be_nil
+      expect(words.synset("a00000001")).to be_nil
+      expect(words.synset("v00000001")).to be_nil
+      expect(words.synset("r00000001")).to be_nil
+    end
+
+    # A file holds no line beginning anywhere but an offset, so an offset into the middle of one
+    # names no synset either.
+    it "returns nil for an id that lands in the middle of a line" do
+      expect(words.synset("n02139205")).to be_nil
+    end
+
     it "returns nil for an id that is not a synset id at all" do
       expect(words.synset("not a synset")).to be_nil
       expect(words.synset("")).to be_nil
@@ -96,6 +111,38 @@ RSpec.describe Words::Synset do
 
     it "answers the key of a word asked for by its whole spelling" do
       expect(words.synset("n01351688").sense_key("H. pylori")).to eq "h._pylori%1:05:00::"
+    end
+  end
+
+  # A dictionary may name no sense for one lemma of a synset, as a sense index that holds the other
+  # lemmas' keys does: the keys that exist are the ones answered, so a caller reading a key per word
+  # gets no nil in the list.
+  describe "the sense keys of a synset the index names one key of" do
+    # A copy of the fixture with one lemma's line taken out of its sense index.
+    def dictionary_without_key(lemma)
+      Dir.mktmpdir("words-without-key") do |directory|
+        source = File.expand_path("fixtures/wordnet", __dir__)
+        FileUtils.cp_r("#{source}/.", directory)
+        %w[noun verb adj adv].each { |pos| PaddedDictionary.pad(File.join(directory, "data.#{pos}")) }
+        index = File.join(directory, "index.sense")
+        kept = File.readlines(index, chomp: true).reject { |line| line.start_with?("#{lemma}%") }
+        File.write(index, kept.map { |line| "#{line}\n" }.join)
+        yield directory
+      end
+    end
+
+    it "answers the keys it names, and no nil for the lemma it does not" do
+      dictionary_without_key("chiropteran") do |directory|
+        held = Words::Wordnet.new(:pure, directory)
+        synset = held.synset("n02139199")
+
+        expect(synset.words).to eq %w[bat chiropteran]
+        expect(synset.sense_keys).to eq ["bat%1:05:00::"]
+        expect(synset.sense_keys).not_to include nil
+        expect(synset.sense_key("chiropteran")).to be_nil
+      ensure
+        held&.close!
+      end
     end
   end
 

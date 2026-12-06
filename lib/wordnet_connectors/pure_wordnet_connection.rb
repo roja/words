@@ -132,10 +132,10 @@ module Words
         offset = synset_id[1..-1].to_i
         line = line_at(SHORT_TO_POS_FILE_TYPE[synset_id[0, 1]], offset)
 
-        # A synset's line is as long as its words and relations make it, so seeking to an offset
-        # the dictionary holds nothing at reads another synset; the offset the line begins with
-        # says whether this is the one asked for.
-        return nil if line.nil? || line.split(" ").first.to_i != offset
+        # A synset's line begins at the offset its id names and starts with that offset, eight
+        # digits wide. Seeking anywhere else reads another synset, or the middle of a line, or the
+        # licence a data file begins with, and none of those is the synset asked for.
+        return nil if line.nil? || !line.start_with?("#{format('%08d', offset)} ")
 
         synset_hash(synset_id, line)
 

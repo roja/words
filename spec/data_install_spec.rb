@@ -59,9 +59,21 @@ RSpec.describe "installing a dictionary" do
   end
 
   def allow_http_to_answer(response)
+    allow_http_to_answer_in_turn(response)
+  end
+
+  # The answers the network gives, in the order it gives them: a redirect is one of them.
+  def allow_http_to_answer_in_turn(*responses)
     http = instance_double(Net::HTTP)
     allow(Net::HTTP).to receive(:start).and_yield(http)
-    allow(http).to receive(:request).and_yield(response)
+    allow(http).to receive(:request) { |_request, &block| block.call(responses.shift) }
+  end
+
+  # A reply that points at another address rather than carrying the archive.
+  def redirect_to(location, code: 302)
+    response = Net::HTTPResponse::CODE_TO_OBJ.fetch(code.to_s).new("1.1", code.to_s, "Found")
+    allow(response).to receive(:[]).with("location").and_return(location)
+    response
   end
 
   describe "a machine with no network" do
@@ -96,6 +108,47 @@ RSpec.describe "installing a dictionary" do
 
         expect { Words::Data.install("princeton-3.0") }
           .to raise_error(Words::BadWordnetDataset, /answered 404/)
+      end
+    end
+  end
+
+  # The address a release records is a GitHub release, which answers with a redirect, so a download
+  # that did not follow one would never reach the archive at all.
+  describe "a download that redirects" do
+    it "follows the redirect to the archive" do
+      location = "https://wordnetcode.princeton.edu/3.0/WordNet-3.0.tar.gz"
+      allow_http_to_answer_in_turn(redirect_to(location), answer_with(File.binread(archive)))
+
+      with_data_dir(@data_dir) do
+        expect(Words::Data.install("princeton-3.0")).to eq destination
+      end
+
+      expect(File.read(File.join(destination, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+    end
+
+    # A redirect that leads to another redirect and another is a server that never answers with
+    # the archive: the download stops rather than following them for ever, and says how many
+    # turns it took before it stopped.
+    it "gives up after five redirects, naming the address" do
+      allow_http_to_answer_in_turn(*Array.new(6) { redirect_to("#{release.url}.elsewhere") })
+
+      with_data_dir(@data_dir) do
+        expect { Words::Data.install("princeton-3.0") }
+          .to raise_error(Words::BadWordnetDataset, /redirected more than 5 times/)
+      end
+    end
+  end
+
+  # Whatever answers at the address answers at the same address, so a reply can be of any size at
+  # all: one longer than a dictionary can be is refused before it fills the disk.
+  describe "a reply longer than a dictionary can be" do
+    it "refuses it before it is all written" do
+      stub_const("Words::Data::Fetch::MAXIMUM_BYTES", 1024)
+      answer_with("x" * 2048)
+
+      with_data_dir(@data_dir) do
+        expect { Words::Data.install("princeton-3.0") }
+          .to raise_error(Words::BadWordnetDataset, /more than 1024 bytes/)
       end
     end
   end
@@ -138,23 +191,28 @@ RSpec.describe "installing a dictionary" do
   end
 
   describe "the file a download is written to" do
-    it "is not the name a stranger could plant a link at" do
+    # A name a download writes to is made for it, and the file there is made exclusively: a link
+    # planted at that name, pointing anywhere at all, is refused rather than written through.
+    it "refuses a link planted at the name rather than writing through it" do
+      body = File.binread(archive)
       victim = File.join(@data_dir, "precious")
       File.write(victim, "precious\n")
-      planted = File.join(Dir.tmpdir, "words-princeton-3.0-#{Process.pid}.tar.gz")
+      planted = File.join(@data_dir, "download.tar.gz")
       File.symlink(victim, planted)
+      answer_with(body)
 
-      begin
-        with_data_dir(@data_dir) do
-          answer_with(File.binread(archive))
+      expect { Words::Data::Fetch.to(release, planted) }.to raise_error(Errno::EEXIST)
+      expect(File.read(victim)).to eq "precious\n"
+    end
 
-          expect(Words::Data.install("princeton-3.0")).to eq destination
-        end
+    it "refuses a file that is already there, rather than writing over it" do
+      body = File.binread(archive)
+      planted = File.join(@data_dir, "download.tar.gz")
+      File.write(planted, "not an archive\n")
+      answer_with(body)
 
-        expect(File.read(victim)).to eq "precious\n"
-      ensure
-        File.unlink(planted) if File.symlink?(planted)
-      end
+      expect { Words::Data::Fetch.to(release, planted) }.to raise_error(Errno::EEXIST)
+      expect(File.read(planted)).to eq "not an archive\n"
     end
 
     it "is removed, with the directory that held it, when the archive is not the one expected" do
@@ -256,6 +314,18 @@ RSpec.describe "installing a dictionary" do
   end
 
   describe "an archive of the wrong shape" do
+    # An archive is written by someone else, and a member whose name climbs out of the directory it
+    # unpacks into would be written wherever it pointed: it is passed over rather than followed.
+    it "writes nothing outside the directory it unpacks into" do
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0",
+                            archive(members.merge("WordNet-3.0/dict/../../escaped" => "nothing\n")))
+      end
+
+      expect(File).not_to exist(File.join(@data_dir, "escaped"))
+      expect(File.read(File.join(destination, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+    end
+
     it "unpacks a file that sits in a directory under the data directory" do
       with_data_dir(@data_dir) do
         Words::Data.install("princeton-3.0", archive(members.merge("WordNet-3.0/dict/dbfiles/noun.Tops" => "x\n")))
@@ -294,6 +364,24 @@ RSpec.describe "installing a dictionary" do
       end
 
       expect(File).to exist(File.join(destination, "index.noun"))
+    end
+
+    # The notice names the archive the copy came from, so a copy whose notice names another archive
+    # is not the one this version would install: it is fetched again rather than trusted.
+    it "is installed again when its notice names another archive" do
+      complete = Words::Data::Archive::REQUIRED_FILES.to_h do |name|
+        ["WordNet-3.0/dict/#{name}", "00000000 05 n 00 animal\n"]
+      end
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0",
+                            archive(complete.merge("WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")))
+        notice = File.join(destination, Words::Data::NOTICE_FILE)
+        File.write(notice, "Archive SHA-256: #{'0' * 64}\n")
+        allow(Words::Data::Fetch).to receive(:to) { raise "the archive was fetched again" }
+
+        expect { Words::Data.install("princeton-3.0") }.to raise_error(/fetched again/)
+      end
     end
   end
 end
