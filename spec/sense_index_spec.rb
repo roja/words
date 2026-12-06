@@ -138,6 +138,46 @@ RSpec.describe Words::SenseIndex do
     end
   end
 
+  describe "the counts carried beside a sense index" do
+    # A dictionary of two files, since these are the only two the sense index reads.
+    def dictionary(sense_lines, cntlist_lines = nil)
+      Dir.mktmpdir("words-senses").tap do |dir|
+        File.write(File.join(dir, "index.sense"), sense_lines.join)
+        File.write(File.join(dir, "cntlist"), cntlist_lines.join) if cntlist_lines
+        (@temporary ||= []) << dir
+      end
+    end
+
+    # Open English WordNet writes every count as zero in its own index and carries Princeton's counts
+    # in a cntlist beside it, so a count of zero in the index is the one a cntlist may fill.
+    it "fills in a count its index gives as zero" do
+      index = described_class.open(dictionary(["mouse%1:05:00:: 02330245 1 0\n"],
+                                              ["14 mouse%1:05:00:: 1\n"]))
+
+      expect(index.senses("n02330245")).to eq [{ "key" => "mouse%1:05:00::", "number" => 1, "count" => 14 }]
+    end
+
+    it "keeps the count its index gives, whatever a cntlist says" do
+      index = described_class.open(dictionary(["mouse%1:05:00:: 02330245 1 14\n"],
+                                              ["99 mouse%1:05:00:: 1\n"]))
+
+      expect(index.count_of("n02330245")).to eq 14
+    end
+
+    it "leaves a sense no cntlist names with the count its index gives" do
+      index = described_class.open(dictionary(["bat%1:05:00:: 02139199 1 0\n"],
+                                              ["14 mouse%1:05:00:: 1\n"]))
+
+      expect(index.count_of("n02139199")).to eq 0
+    end
+
+    it "reads nothing from a cntlist that is not there" do
+      index = described_class.open(dictionary(["mouse%1:05:00:: 02330245 1 14\n"]))
+
+      expect(index.count_of("n02330245")).to eq 14
+    end
+  end
+
   describe "a word's frequency" do
     let(:words) { Words::Wordnet.new(:pure, PaddedDictionary.for_fixture) }
 

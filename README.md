@@ -112,6 +112,8 @@ The gem ships no WordNet data. `words data install` fetches Princeton WordNet 3.
 
 Open English WordNet is read too, when you point the gem at a copy of it. That edition derives from Princeton WordNet under the WordNet licence, and the Open English WordNet team further develops it under the Creative Commons Attribution 4.0 International licence. Credit both. The gem reads those files and redistributes none of them.
 
+There is a second gem, `words-data-oewn`, carrying Open English WordNet 2025 already unpacked, so a machine that installs it needs no download and no zip reader. `words` looks for an installed data gem before its own fetched dictionary, and reads whichever edition it finds. Its sense tag counts are Princeton's, carried across by sense key, and a sense the edition has no count for reports none rather than zero.
+
 - `WORDS_DATA_DIR` names the directory dictionaries are fetched into, which is `~/.local/share/words` by default. An empty value says the gem keeps no dictionary of its own.
 - `WORDS_CACHE_DIR` names the directory a dictionary's lookup index is cached in, which is `~/.cache/words` by default. An empty value keeps no copy, and the index is read afresh each time.
 

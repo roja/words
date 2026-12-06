@@ -94,6 +94,37 @@ RSpec.describe Words::Data do
       end
     end
 
+    # A data gem carries an edition already unpacked, so a machine that installed it needs no
+    # download and no zip reader.
+    it "tries the edition a data gem carries before one a fetch wrote" do
+      dictionary("princeton-3.0")
+      packed = File.join(@data_dir, "gem", "data")
+      FileUtils.mkdir_p(packed)
+      FileUtils.touch(File.join(packed, "data.noun"))
+      specification = instance_double(Gem::Specification, full_gem_path: File.join(@data_dir, "gem"))
+      allow(Gem::Specification).to receive(:find_by_name).with(Words::Data::DataGem::NAME).and_return(specification)
+
+      with_data_dir(@data_dir) { expect(described_class.directories.first).to eq packed }
+    end
+
+    it "searches the data directory alone when no data gem is installed" do
+      allow(Gem::Specification).to receive(:find_by_name).and_raise(Gem::LoadError)
+      dictionary("princeton-3.0")
+
+      with_data_dir(@data_dir) do
+        expect(described_class.directories.first).to eq File.join(@data_dir, "wordnet")
+      end
+    end
+
+    it "finds a data gem's edition even when no data directory is named" do
+      packed = File.join(@data_dir, "gem", "data")
+      FileUtils.mkdir_p(packed)
+      specification = instance_double(Gem::Specification, full_gem_path: File.join(@data_dir, "gem"))
+      allow(Gem::Specification).to receive(:find_by_name).with(Words::Data::DataGem::NAME).and_return(specification)
+
+      with_data_dir("") { expect(described_class.directories).to eq [packed] }
+    end
+
     it "tries a dictionary installed on the system before one it fetched" do
       dictionary("princeton-3.0")
       system_dir = File.join(@data_dir, "system")
