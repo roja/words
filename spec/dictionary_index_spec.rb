@@ -71,6 +71,22 @@ RSpec.describe Words::DictionaryIndex do
         "synset_ids" => "n14641397|n13742573|n06832033"
       )
     end
+
+    # Open English WordNet holds lemmas whose letters lie outside ASCII, and a reader that compares
+    # the bytes of a line with the characters of a term never matches one of them.
+    it "reaches a lemma whose letters are not ASCII" do
+      dictionary = dictionary_in(temporary_dir,
+                                 extra: { "noun" => ["señor n 1 1 @ 1 0 00015388\n",
+                                                     "señora n 1 1 @ 1 0 00015388\n"] })
+      index = open_index(dictionary)
+
+      expect(index.homographs("señor")).to eq(
+        "lemma" => "señor",
+        "tagsense_counts" => "n0",
+        "synset_ids" => "n00015388"
+      )
+      expect(index.homographs("SEÑORA")).to eq(index.homographs("señora"))
+    end
   end
 
   describe "the cache" do

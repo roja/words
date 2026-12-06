@@ -134,7 +134,7 @@ module Words
 
     def entry_at(pos, offset, key, term)
       line = nil
-      File.open(index_path(pos), "rb") do |file|
+      File.open(index_path(pos), "rb:UTF-8") do |file|
         file.seek(offset)
         line = line_for(file, key, term)
       end
@@ -171,7 +171,7 @@ module Words
 
     def prefix_offsets(path)
       offsets = {}
-      File.open(path, "rb") do |file|
+      File.open(path, "rb:UTF-8") do |file|
         while (line = file.gets)
           key = group_key(line)
           next unless key
@@ -184,13 +184,18 @@ module Words
 
     # The characters an entry's lemma is grouped by: its first two, or itself when it has one.
     # A line that is not an entry, such as the notice at the head of the file, has no key.
+    #
+    # A lemma may hold letters that are not ASCII, so the characters of a line are counted as
+    # characters and never as bytes: a byte looked for at a character's position lands inside a
+    # letter such as "ñ", and the lemma was then never offered under any key.
     def group_key(line)
       return nil if line.getbyte(0) == 32 # the notice is indented
 
-      space = line.index(" ")
-      return nil unless space&.positive? && line.getbyte(space + 1).between?(97, 122)
+      lemma = self.class.lemma_of(line)
+      return nil if lemma.nil? || lemma.empty?
+      return nil unless line[lemma.length + 1]&.match?(/[a-z]/)
 
-      space > 1 ? line[0, 2] : line[0, 1]
+      lemma.length > 1 ? lemma[0, 2] : lemma
     end
 
     def index_path(pos)

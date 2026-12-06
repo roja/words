@@ -143,5 +143,16 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
       expect(synset.gloss).to start_with("nocturnal mouselike mammal")
       expect(synset.relations(:hypernym).map { |relation| relation.destination.synset_id }).to eq(%w[n01581434])
     end
+
+    # This edition holds lemmas whose letters are not ASCII, and its index files are read as
+    # characters rather than as bytes so that they can be found.
+    it "finds a lemma whose letters are not ASCII" do
+      %w[arlêng provençal señor señora señorita].each do |term|
+        found = words.find(term)
+
+        expect(found).not_to be_nil, "expected #{term.inspect} to be found"
+        expect(found.lemma).to eq term
+      end
+    end
   end
 end
