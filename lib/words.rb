@@ -66,7 +66,9 @@ module Words
     end
 
   # Locates the set of homographs within wordnet specific to the term entered. A term the
-  # dictionary does not hold is looked for again as an inflected form: "mice" finds "mouse".
+  # dictionary does not hold is looked for again as an inflected form: "mice" finds "mouse". An
+  # inflected form is answered in every part of speech it can be read in, so "dogs" finds the
+  # noun's senses and the verb's.
   #
   # @param [String] term The specific term that is desired from within wordnet. This is caps insensative & we do a small amount of cleanup.
   # @return [Homographs] An object encaptulating the homographs of the desired term. If the term cannot be located within wordnet then nil is returned.
@@ -94,7 +96,10 @@ module Words
     end
 
   # Returns the base form of a word: the form the dictionary holds, where the word entered is an
-  # inflection of it.
+  # inflection of it. A word the dictionary holds is its own base form. Where it holds none, a
+  # form an exception list names is preferred to one the rules of detachment make, and among the
+  # rules a longer ending before a shorter one, as WordNet's own tools prefer them: "was" is
+  # "be", "has" is "have" and "does" is "do".
   #
   # @param [String] term The word to lemmatize, in any case.
   # @return [String, nil] The base form the dictionary holds, or nil when it holds none.
