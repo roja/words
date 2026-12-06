@@ -7,6 +7,7 @@ require "uri"
 
 require_relative "data/releases"
 require_relative "data/archive"
+require_relative "data/data_gem"
 
 module Words
 
@@ -63,16 +64,18 @@ module Words
       end
 
       # Every directory a dictionary may have been placed in, for the search a dictionary path of
-      # :search makes: the ones this version installs, then any other the user put there by hand.
+      # :search makes: an installed data gem first, then the ones this version installs, then any
+      # other the user put there by hand.
       #
       # @return [Array<String>] The directories, in the order they are tried.
       def directories
+        packed = DataGem.directory
         root = home
-        return [] if root.nil?
+        return [packed].compact if root.nil?
 
         root = File.join(root, "wordnet")
         known = RELEASES.map { |_, release| File.join(root, release.directory) }
-        ([root] + known + Dir.glob(File.join(root, "*")).sort).uniq
+        ([packed, root] + known + Dir.glob(File.join(root, "*")).sort).compact.uniq
       end
 
       # Fetches a dictionary and unpacks it, replacing the copy already installed.
