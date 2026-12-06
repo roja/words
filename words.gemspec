@@ -20,6 +20,11 @@ Gem::Specification.new do |spec|
     "bug_tracker_uri" => "#{spec.homepage}/issues"
   }
 
+  # `words data install` fetches a dictionary, so that the gem answers without a WordNet install
+  # of the user's own.
+  spec.bindir = "bin"
+  spec.executables = ["words"]
+
   # The gem ships what git tracks, minus the test suite and the CI configuration.
   spec.files = Dir.chdir(__dir__) do
     `git ls-files -z`.split("\x0").reject do |path|

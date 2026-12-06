@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# The gem's one command: it fetches a dictionary, so that `words` answers without a WordNet
+# install of the user's own.
+lib = File.expand_path("../lib", __dir__)
+$LOAD_PATH.unshift(lib) if File.directory?(lib) && !$LOAD_PATH.include?(lib)
+
+require "words"
+
+exit Words::Command.run(ARGV)
