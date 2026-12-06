@@ -22,7 +22,7 @@ module Words
     # speech. They are taken in the order written, and the base form a rule makes is only an
     # answer when the dictionary holds it.
     RULES = {
-      "noun" => [["s", ""], ["ses", "s"], ["ves", "f"], ["xes", "x"], ["zes", "z"], ["ches", "ch"],
+      "noun" => [["s", ""], ["ses", "s"], ["xes", "x"], ["zes", "z"], ["ches", "ch"],
                  ["shes", "sh"], ["men", "man"], ["ies", "y"]],
       "verb" => [["s", ""], ["ies", "y"], ["es", "e"], ["es", ""], ["ed", "e"], ["ed", ""],
                  ["ing", "e"], ["ing", ""]],
