@@ -4,11 +4,15 @@ module Words
 
   # Reads a dictionary's lookup index from that dictionary's own files.
   #
-  # WordNet's index files are sorted by lemma, so a term is found by seeking to the first entry
-  # whose lemma begins with the same characters and reading forward from there. Where that entry
-  # sits differs from one edition to the next, so the positions are read from the dictionary
-  # being opened rather than carried in this code. Reading them costs a pass over the index
-  # files, so the result is kept in Words::IndexCache for the next reader of the same files.
+  # WordNet's index files hold one entry per lemma, and the columns of an entry are the ones
+  # Princeton's WordNet file format manual describes: the lemma, its part of speech, how many
+  # synsets it has, how many pointer symbols follow, the sense and tag sense counts, and the
+  # offsets of its synsets. The file is sorted by lemma, so a term is found by seeking to the
+  # first entry whose lemma begins with the same characters and reading forward from there.
+  # Where that entry sits differs from one edition to the next, so the positions are read from
+  # the dictionary being opened rather than carried in this code. Reading them costs a pass over
+  # the index files, so the result is kept in Words::IndexCache for the next reader of the same
+  # files.
   class DictionaryIndex
 
     # The parts of speech WordNet ships, in the order a lookup reports them.
