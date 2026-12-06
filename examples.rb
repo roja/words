@@ -3,7 +3,7 @@
 
 # require 'rubygems'
 # require 'words'
-require "words"
+require_relative "lib/words"
 
 if __FILE__ == $PROGRAM_NAME
 

@@ -30,6 +30,12 @@ Style/StringLiterals:
 Naming/VariableNumber:
   Enabled: false
 
+# The examples file is run from a checkout, beside the library it shows, so it loads that one
+# rather than a copy installed on the machine.
+Packaging/RequireRelativeHardcodingLib:
+  Exclude:
+    - 'examples.rb'
+
 # A specification describes behaviour in nested blocks, which is RSpec's own shape rather than a
 # method of ours that wants breaking up.
 Metrics/BlockLength:
