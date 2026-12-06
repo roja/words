@@ -3,7 +3,7 @@
 
 #require 'rubygems'
 #require 'words'
-require 'lib/words.rb'
+require_relative "lib/words"
 
 if __FILE__ == $0
 

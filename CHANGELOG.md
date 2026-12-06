@@ -40,7 +40,7 @@ about each.
 
 ### Added
 
-- `words data install` fetches Princeton WordNet 3.0, about 12 MB, into the user's own data
+- `words data install` fetches Princeton WordNet 3.0 into the user's own data
   directory and unpacks it there with the licence notice it travels under. A lookup finds it
   after the usual system locations, so a `gem install words` on a machine with nothing else
   installed answers out of the box. `WORDS_DATA_DIR` names the directory.

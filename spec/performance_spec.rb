@@ -17,6 +17,9 @@ RSpec.describe "the cost of a dictionary", :slow do
   # A word the connection has answered already is read out of what it remembers: a hash read,
   # which is microseconds, so a repeat that costs an index read of 2 ms stands out.
   let(:repeat_lookup_ms) { 0.5 }
+  # The read of the whole sense index, which the README states as 1.8 to 2.5 s: a ceiling of four
+  # times that, against the 2.1 s it cost at open before.
+  let(:first_index_read_ms) { 10_000 }
   # A fraction of the 110 MB an open used to hold, and many times what it holds now.
   let(:open_memory_mb) { 40 }
 
@@ -83,6 +86,20 @@ RSpec.describe "the cost of a dictionary", :slow do
 
     ENV["WORDS_WORDNET"] = dataset
     expect(memory_of_two_opens).to be < open_memory_mb
+  end
+
+  # The README states the first lookup of a word as 3 to 6 ms and the read of the sense index as 1.8
+  # to 2.5 s once. Both are ceilings here, wide enough for a busy machine and narrow enough to catch
+  # a read of the index at open, which took 2.1 s.
+  it "answers a word it has not met, and reads the sense index once for all of them" do
+    words = Words::Wordnet.new(:pure, dataset)
+    words.find("mouse")
+
+    expect(milliseconds { words.find("aardvark") }).to be < 100
+    expect(milliseconds { words.find("mouse").nouns.first.frequency }).to be < first_index_read_ms
+    expect(milliseconds { words.find("dog").nouns.first.sense_keys }).to be < 100
+  ensure
+    words&.close!
   end
 
   it "answers a word it has answered already out of what the connection remembers" do

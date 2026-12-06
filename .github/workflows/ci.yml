@@ -27,7 +27,7 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - name: Run the fast tier
-        run: bundle exec rspec --tag ~slow --tag ~nightly
+        run: bundle exec rspec --tag ~slow
 
   lint:
     name: RuboCop
@@ -108,6 +108,11 @@ jobs:
               system(command) or abort("a quick start command failed: #{command}")
             end
           '
+      # The README points at examples.rb, so a machine that has just fetched a dictionary runs it:
+      # the file is a claim, and a file that cannot run is a claim broken.
+      - name: Run the examples the README points at
+        shell: bash
+        run: ruby examples.rb
 
   # The tier that reads a real dictionary, on the three systems the quick start covers. Both
   # editions are read with seeks and byte offsets, so a file read in text mode, a path separator
