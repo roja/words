@@ -20,6 +20,18 @@ Layout/EmptyLineAfterGuardClause:
 Style/StringLiterals:
   EnforcedStyle: double_quotes
 
+# An edition of WordNet is named with its version number, as :princeton_30: that is a name read
+# from the dataset rather than a variable with a numeral in it.
+Naming/VariableNumber:
+  Enabled: false
+
+# A specification describes behaviour in nested blocks, which is RSpec's own shape rather than a
+# method of ours that wants breaking up.
+Metrics/BlockLength:
+  Exclude:
+    - 'spec/**/*'
+    - '**/*.gemspec'
+
 # The frozen byte-offset table in the pure connector is data rather than code: an index
 # built from the dataset replaces it, so its layout is left alone until then. The dataset
 # builder beside it is left alone too, since it goes with the Tokyo backend.

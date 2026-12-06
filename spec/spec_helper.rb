@@ -2,6 +2,8 @@
 
 $LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
 
+require "fileutils"
+require "tmpdir"
 require "words"
 
 RSpec.configure do |config|
@@ -26,4 +28,14 @@ RSpec.configure do |config|
                            Words::DEFAULT_WORDNET_LOCATIONS.find do |dir|
                              File.exist?(File.join(dir, "data.noun"))
                            end
+
+  # A second dictionary in another edition, for the examples that read both.
+  config.add_setting :oewn_dataset
+  config.oewn_dataset = ENV["WORDS_OEWN"]
+
+  # The lookup index is cached under the user's cache directory; keep a suite's copies in a
+  # directory of its own, so a test run never writes over what a real use of the gem cached.
+  spec_cache = Dir.mktmpdir("words-spec-cache")
+  ENV["WORDS_CACHE_DIR"] = spec_cache if ENV["WORDS_CACHE_DIR"].to_s.empty?
+  config.after(:suite) { FileUtils.remove_entry(spec_cache) }
 end
