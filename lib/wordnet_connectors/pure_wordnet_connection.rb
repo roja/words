@@ -15,6 +15,11 @@ module Words
   # The letter a part of speech answers in the index files and in a synset id.
     POS_LETTER = { 'noun' => 'n', 'verb' => 'v', 'adj' => 'a', 'adv' => 'r' }
 
+  # How many lookups a connection remembers. A program that walks a text asks for the same words
+  # again and again, and the memory answers them without the read of an index file; the count keeps
+  # a program that walks a whole dictionary from holding every word it met.
+    LOOKUP_CACHE_SIZE = 1000
+
   ## Returns the current connection status of the wordnet object.
   #
   # @return [true, false] The current connection status of the wordnet object.
@@ -81,7 +86,7 @@ module Words
   #
     def close!
 
-      @connected, @dictionary, @morphology, @senses, @edition = false, nil, nil, nil, nil
+      @connected, @dictionary, @morphology, @senses, @edition, @lookups = false, nil, nil, nil, nil, nil
         return nil
 
     end
@@ -90,6 +95,11 @@ module Words
   # dictionary does not hold is looked for again as an inflected form, in every part of speech
   # the form can be read in: "mice" finds "mouse", and "dogs" finds the noun and the verb both.
   #
+  # A term already looked up is answered from what the connection remembers of it, in any case and
+  # with spaces or underscores, so the second lookup of a word costs a hash read rather than the
+  # read of an index file. A word the dictionary does not hold is remembered as well, since a text
+  # names its names over and over.
+  #
   # @param [String] term The specific term that is desired from within wordnet.
   # @result [Hash, nil] A hash in the format { 'lemma' => ..., 'lemmas' => ..., 'tagsense_counts' => ..., 'synset_ids' => ...  }, or nil if no homographs are available.
   # @raise [NoWordnetConnection] If there is currently no wordnet connection.
@@ -97,7 +107,13 @@ module Words
 
       raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
 
-        homographs_of(term)
+        term = term.to_s.gsub(" ", "_").downcase
+        cache = (@lookups ||= {})
+        return cache[term] if cache.key?(term)
+
+        found = homographs_of(term)
+        cache.clear if cache.size >= LOOKUP_CACHE_SIZE
+        cache[term] = found
 
     end
 
