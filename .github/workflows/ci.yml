@@ -85,11 +85,18 @@ jobs:
             end
           '
 
+  # The tier that reads a real dictionary, on the three systems the quick start covers. Both
+  # editions are read with seeks and byte offsets, so a file read in text mode, a path separator
+  # or a line ending has somewhere to show here that the fast tier's fixture cannot reach.
   wordnet:
-    name: WordNet datasets
-    runs-on: ubuntu-latest
+    name: WordNet datasets, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     env:
       BUNDLE_WITHOUT: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
@@ -97,18 +104,33 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
       # The distribution, rather than the data-only archive: it carries the exception lists the
-      # morphology reads and the files NLTK needs, so the tier tests a dictionary as shipped.
-      - name: Fetch Princeton WordNet 3.0
+      # morphology reads and the files NLTK needs, so the tier tests a dictionary as shipped. It
+      # is fetched by the gem's own command, so this job also covers what a first install does, and
+      # where it landed is asked of the gem rather than written out here.
+      - name: Fetch Princeton WordNet 3.0 with the gem
+        shell: bash
+        env:
+          WORDS_DATA_DIR: ${{ runner.temp }}/words-data
         run: |
-          curl -sSLo wn30.tar.gz https://wordnetcode.princeton.edu/3.0/WordNet-3.0.tar.gz
-          tar xzf wn30.tar.gz -C "$RUNNER_TEMP"
+          echo "WORDS_DATA_DIR=$WORDS_DATA_DIR" >> "$GITHUB_ENV"
+          bundle exec words data install princeton-3.0
+          echo "WORDS_WORDNET=$(bundle exec ruby -Ilib -rwords -e 'puts Words::Data.directory(Words::Data::RELEASES["princeton-3.0"])')" >> "$GITHUB_ENV"
       - name: Fetch Open English WordNet 2025
+        shell: bash
         run: |
           curl -sSLo oewn.zip https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025.zip
           mkdir -p "$RUNNER_TEMP/oewn"
           unzip -q oewn.zip -d "$RUNNER_TEMP/oewn"
           echo "WORDS_OEWN=$(dirname "$(find "$RUNNER_TEMP/oewn" -name data.noun | head -n 1)")" >> "$GITHUB_ENV"
+      # The edition each directory holds, named in the log: a green run then says which dictionary
+      # it read rather than only that something passed.
+      - name: Name the editions the tier reads
+        shell: bash
+        run: |
+          bundle exec ruby -Ilib -rwords -e '
+            [["Princeton", ENV["WORDS_WORDNET"]], ["Open English", ENV["WORDS_OEWN"]]].each do |label, dir|
+              puts "#{label}: #{Words::Edition::NAMES.fetch(Words::Edition.of(dir))} at #{dir}"
+            end
+          '
       - name: Run the slow tier against both editions
-        env:
-          WORDS_WORDNET: ${{ runner.temp }}/WordNet-3.0/dict
         run: bundle exec rspec --tag slow
