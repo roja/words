@@ -18,11 +18,14 @@ module PaddedDictionary
     end
   end
 
-  # Writes a data file's entries at the offsets they name, keeping the notice at its head.
+  # Writes a data file's entries at the offsets they name, keeping the notice at its head. A line
+  # ending a checkout may have converted is written back as the file writes one: a synset's offset
+  # is counted in bytes, so a carriage return before the newline would move every line after it.
   def self.pad(path)
     return unless File.exist?(path)
 
-    notice, entries = File.readlines(path, mode: "rb").partition { |line| !line.match?(/\A\d{8} /) }
+    lines = File.readlines(path, mode: "rb").map { |line| line.sub(/\r\n\z/, "\n") }
+    notice, entries = lines.partition { |line| !line.match?(/\A\d{8} /) }
 
     File.open(path, "wb") do |file|
       notice.each { |line| file.write(line) }

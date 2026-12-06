@@ -33,3 +33,6 @@ nbproject
 
 ## BUILD OUTPUT
 tmp/
+
+# Mutation testing reports, kept out of the tree.
+.mutant/
