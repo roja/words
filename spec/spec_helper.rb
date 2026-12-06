@@ -24,6 +24,10 @@ RSpec.configure do |config|
   config.order = :random
   Kernel.srand config.seed
 
+  # A warning about a call that has gone is given once in the life of a process, so an example
+  # that watches one being given starts from none having been given.
+  config.before { Words::Deprecation.forget }
+
   # A dictionary directory holding the WordNet data files, if this machine has one.
   config.add_setting :wordnet_dataset
   config.wordnet_dataset = ENV["WORDS_WORDNET"] ||

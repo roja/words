@@ -267,6 +267,20 @@ module Words
 
     end
 
+    # The evocations of a sense, which this version does not build. WordNet's own evocation dataset
+    # was a WordNet 2.x extra that the project stopped publishing, so a dictionary here never
+    # carried one, and this answered nil whenever it was called. It answers nil still, so a
+    # program that guards its use of them goes on running, and says once what to read instead.
+    #
+    # @return [nil] Nothing, as before.
+    def evocations
+
+      Deprecation.warn_once(no_evocations_message)
+
+      nil
+
+    end
+
     def to_s
 
       @to_s ||= "#{synset_type.to_s.capitalize} including word(s): #{words.map { |word| '"' + word + '"' }.join(', ')} meaning: #{gloss}"
@@ -276,6 +290,15 @@ module Words
     alias word lemma
 
   private
+
+    # What is said the first time a program asks a sense for its evocations: that they are not
+    # built here, and what a dictionary does publish about a sense's company.
+    def no_evocations_message
+
+      "sense evocations are no longer built, and #evocations answers nil; a dictionary's own " \
+        "relations are read with #relations, #derivationally_related_forms and #antonyms"
+
+    end
 
     # The sense key of each lemma of the synset, in the order the data file writes them, with nil
     # where the dictionary's sense index names none for a lemma.

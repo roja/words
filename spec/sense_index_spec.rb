@@ -127,6 +127,37 @@ RSpec.describe Words::SenseIndex do
     end
   end
 
+  # Opening a dictionary used to read the whole of index.sense, 7 MB of it, before answering
+  # anything: about 1.9 s and 110 MB for a program that only wanted a word's glosses.
+  describe "when the index is read" do
+    it "reads the sense index the first time a sense is asked for, not when it is opened" do
+      dir = Dir.mktmpdir("words-senses")
+      (@temporary ||= []) << dir
+      File.write(File.join(dir, "index.sense"), "")
+
+      opened = described_class.new(dir)
+      File.write(File.join(dir, "index.sense"), "mouse%1:05:00:: 02330245 1 14\n")
+
+      expect(opened.senses("n02330245").map { |sense| sense["key"] }).to eq %w[mouse%1:05:00::]
+    end
+
+    it "hands one dictionary's index to every reader of that dictionary" do
+      expect(described_class.open(fixture)).to be(described_class.open(fixture))
+    end
+
+    it "reads a dictionary's index again when the file beside it is rewritten" do
+      dir = Dir.mktmpdir("words-senses")
+      (@temporary ||= []) << dir
+      path = File.join(dir, "index.sense")
+      File.write(path, "mouse%1:05:00:: 02330245 1 14\n")
+      described_class.open(dir)
+
+      File.write(path, "mouse%1:05:00:: 02330245 1 14\nmouse%1:05:01:: 02330245 1 2\n")
+
+      expect(described_class.open(dir).senses("n02330245").length).to eq 2
+    end
+  end
+
   describe "a dictionary that ships no sense index" do
     it "answers no senses and no count rather than guessing" do
       bare = described_class.open(dictionary_without_a_sense_index)

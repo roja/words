@@ -24,14 +24,50 @@ module Words
     # head adjective in the same data file, and its keys are read with the adjectives'.
     LETTER_OF = { "n" => "n", "v" => "v", "a" => "a", "s" => "a", "r" => "r" }.freeze
 
+    # The sense indexes already read, by the file they were read from, and the lock that guards
+    # them: a program that opens one dictionary per request or per job reads its index once.
+    @open = {}
+    @open_lock = Mutex.new
+
     class << self
 
-      # Reads the sense index of the dictionary in the directory given.
+      # How many dictionaries' sense indexes are held at once. An index is read-only once it is
+      # built, so the same one is handed to every reader of the same dictionary, and the count
+      # keeps a program that opens many dictionaries from holding all of them.
+      KEPT = 4
+
+      # Reads the sense index of the dictionary in the directory given, or answers with the one
+      # already read for that dictionary.
       #
       # @param [String, Pathname] directory The directory holding the dictionary's data files.
       # @return [SenseIndex] The sense index of that dictionary, empty when it ships none.
       def open(directory)
-        new(directory)
+        key = key_for(directory)
+        held = @open_lock.synchronize { @open[key] }
+        return held unless held.nil?
+
+        index = new(directory)
+        @open_lock.synchronize do
+          @open.shift while @open.size >= KEPT
+          @open[key] ||= index
+        end
+      end
+
+      # What an index is remembered by: the directory it was read from, and the sense index file as
+      # it stood, so that a dictionary rewritten in place is read again rather than answered from
+      # the copy of its former self.
+      #
+      # @param [String, Pathname] directory The directory holding the dictionary's data files.
+      # @return [Array] The key.
+      def key_for(directory)
+        directory = File.expand_path(directory.to_s)
+        path = File.join(directory, "index.sense")
+        stat = begin
+          File.stat(path)
+        rescue SystemCallError
+          nil
+        end
+        [directory, stat&.mtime&.to_f, stat&.size]
       end
 
       # The lemma a sense key names: what comes before the first `%`.
@@ -83,8 +119,6 @@ module Words
     # @param [String, Pathname] directory The directory holding the dictionary's data files.
     def initialize(directory)
       @directory = File.expand_path(directory.to_s)
-      @by_synset = read
-      fill_counts
     end
 
     # The senses of a synset, in the order the dictionary numbers them.
@@ -97,7 +131,7 @@ module Words
     # @param [String] synset_id The id of the synset.
     # @return [Array<Hash>] The senses, each with its key, its number and its count.
     def senses(synset_id)
-      @by_synset.fetch([letter_of(synset_id), offset_of(synset_id)], []).sort_by { |sense| sense["number"] }
+      by_synset.fetch([letter_of(synset_id), offset_of(synset_id)], []).sort_by { |sense| sense["number"] }
     end
 
     # The sense keys of the lemmas of a synset, one for each, in the order the lemmas are given.
@@ -178,6 +212,19 @@ module Words
       LETTER_OF.fetch(synset_id.to_s[0, 1]) { synset_id.to_s[0, 1] }
     end
 
+    # The senses of the dictionary, by the pair each is kept under, read the first time one is
+    # asked for. A program that looks words up and reads their glosses never asks for a sense key or
+    # a count, and so never pays for the read of a file of seven megabytes.
+    #
+    # @return [Hash] The senses, by part of speech letter and offset.
+    def by_synset
+      @by_synset ||= begin
+        table = read
+        fill_counts(table)
+        table
+      end
+    end
+
     def read
       path = File.join(@directory, "index.sense")
       return {} unless File.exist?(path)
@@ -202,14 +249,14 @@ module Words
     # Princeton holds for its senses travel in a cntlist, in Princeton's own shape, carried across by
     # sense key. A count the index already holds is never replaced, so this can only add what the
     # edition lacks, and a sense no cntlist names keeps the count its index gives.
-    def fill_counts
+    def fill_counts(table)
       path = File.join(@directory, "cntlist")
       return unless File.exist?(path)
 
       counts = counts_in(path)
       return if counts.empty?
 
-      @by_synset.each_value { |senses| senses.each { |sense| fill(sense, counts) } }
+      table.each_value { |senses| senses.each { |sense| fill(sense, counts) } }
     end
 
     # The counts a cntlist holds, by sense key.

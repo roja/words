@@ -12,8 +12,14 @@ RSpec.describe Words::Wordnet do
       expect { described_class.new(:pure, "/lib") }.to raise_error(Words::BadWordnetDataset)
     end
 
-    it "rejects the Tokyo Cabinet backend, which is no longer one of the connectors" do
-      expect { described_class.new(:tokyo, :search, "/lib") }.to raise_error(Words::BadWordnetConnector)
+    it "answers a request for the Tokyo Cabinet backend with the pure one, and says so" do
+      words = nil
+      warnings = capture_warnings { words = described_class.new(:tokyo, fixture) }
+
+      expect(words.connection_type).to eq :pure
+      expect(warnings.join).to match(/rufus-tokyo/)
+    ensure
+      words&.close!
     end
   end
 
@@ -81,6 +87,44 @@ RSpec.describe Words::Wordnet do
 
     it "holds no evocation support on the connector either" do
       expect(words.wordnet_connection).not_to respond_to(:evocations)
+    end
+
+    # A text names its words over and over, and reading the index files again for each is what made
+    # a lookup of a word already seen cost as much as the first: the connection remembers what it
+    # found, up to a count, so that a program walking a dictionary does not hold every word it met.
+    describe "a word looked up more than once" do
+      before { allow(words.wordnet_connection).to receive(:homographs_of).and_call_original }
+
+      it "answers a word it has answered already from what it remembers" do
+        first = words.find("mouse")
+        second = words.find("mouse")
+
+        expect(second.synset_ids).to eq first.synset_ids
+        expect(words.wordnet_connection).to have_received(:homographs_of).once
+      end
+
+      it "remembers a word in any case and with a space for the underscore" do
+        words.find("computer mouse")
+        words.find("Computer Mouse")
+
+        expect(words.wordnet_connection).to have_received(:homographs_of).once
+      end
+
+      it "remembers a word the dictionary does not hold, since a text names its names again" do
+        expect(words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf")).to be_nil
+        expect(words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf")).to be_nil
+
+        expect(words.wordnet_connection).to have_received(:homographs_of).once
+      end
+
+      it "forgets what it remembers when the connection is closed and opened again" do
+        words.find("mouse")
+        words.close!
+        words.open!
+        words.find("mouse")
+
+        expect(words.wordnet_connection).to have_received(:homographs_of).twice
+      end
     end
   end
 end

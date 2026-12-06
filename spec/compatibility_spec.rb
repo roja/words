@@ -1,0 +1,104 @@
+# frozen_string_literal: true
+
+# The calls version 0.4.6 documented in its README, run against this version. Anything a program
+# written in 2010 does is meant to go on working, or to be answered with a warning that says what
+# to use instead, so this is where a break shows.
+RSpec.describe "the calls version 0.4.6 documented" do
+  let(:fixture) { PaddedDictionary.for_fixture }
+
+  def wordnet(*arguments)
+    Words::Wordnet.new(*arguments)
+  end
+
+  after { @wordnet&.close! }
+
+  it "opens, closes and reopens a connection, and names its type" do
+    @wordnet = wordnet(:pure, fixture)
+
+    expect(@wordnet.connected?).to be true
+    expect(@wordnet.connection_type).to eq :pure
+
+    @wordnet.close!
+    expect(@wordnet.connected?).to be false
+
+    @wordnet.open!
+    expect(@wordnet.connected?).to be true
+  end
+
+  # The Tokyo Cabinet backend, and the rufus-tokyo dependency that drove it, are gone. A program
+  # that asks for it is answered by the pure backend rather than refused.
+  it "answers a request for the Tokyo backend from the pure one, and says so once" do
+    warnings = capture_warnings { @wordnet = wordnet(:tokyo, fixture) }
+
+    expect(@wordnet.connection_type).to eq :pure
+    expect(@wordnet.connected?).to be true
+    expect(warnings.join).to match(/tokyo/)
+    expect(warnings.join).to match(/rufus-tokyo/)
+  end
+
+  # The README showed "bat, noun/verb" for a word the dictionary holds as both, so this walks one
+  # of those: a lemma whose parts of speech are named in the order the index writes them.
+  it "walks a word the way the README walked it" do
+    @wordnet = wordnet(:pure, fixture)
+    lemma = @wordnet.find("dog")
+
+    expect(lemma.to_s).to eq "dog, noun/verb"
+    expect(lemma.available_pos).to eq %i[noun verb]
+    expect(lemma.nouns).to all(be_a(Words::Synset))
+    expect(lemma.noun_ids).to eq %w[n02084071 n10114209 n10023039 n09886220 n07676602 n03901548 n02710044]
+    expect(lemma.verb_ids).to eq %w[v02001858]
+    expect(lemma.verbs?).to be true
+    expect(lemma.synsets(:noun).map(&:synset_id)).to eq lemma.noun_ids
+  end
+
+  it "reads a sense's gloss, its words and its lexical description" do
+    @wordnet = wordnet(:pure, fixture)
+    sense = @wordnet.find("mouse").nouns.last
+
+    expect(sense.gloss).to start_with "a hand-operated electronic device"
+    expect(sense.words).to eq ["mouse", "computer mouse"]
+    expect(sense.lexical_description).to eq "nouns denoting man-made objects"
+  end
+
+  it "walks a semantic relation and a word-to-word one" do
+    @wordnet = wordnet(:pure, fixture)
+    semantic = @wordnet.synset("n02806379").relations.first
+
+    expect(semantic.to_s).to eq "Semantic hypernym relation between n02806379 and n03053474"
+    expect(semantic.is_semantic?).to be true
+    expect(semantic.source_word).to be_nil
+    expect(semantic.destination).to be_a Words::Synset
+
+    word_to_word = @wordnet.find("mouse").nouns.last.derivationally_related_forms.first
+
+    expect(word_to_word.is_semantic?).to be false
+    expect(word_to_word.source_word).to eq "mouse"
+    expect(word_to_word.destination_word).to eq "mouse"
+    expect(word_to_word.destination).to be_a Words::Synset
+  end
+
+  # Evocations read a dataset WordNet stopped publishing, and a dictionary built without one
+  # answered nil, which was every dictionary a program would meet.
+  it "answers a sense's evocations with nil, as it did, and says what to use instead" do
+    @wordnet = wordnet(:pure, fixture)
+    sense = @wordnet.find("bat").nouns.first
+
+    warnings = capture_warnings { expect(sense.evocations).to be_nil }
+
+    expect(@wordnet.evocations?).to be false
+    expect(warnings.join).to match(/evocations/)
+  end
+
+  it "gives each warning once, however often the call is made" do
+    @wordnet = wordnet(:pure, fixture)
+    sense = @wordnet.find("bat").nouns.first
+
+    warnings = capture_warnings do
+      3.times { sense.evocations }
+      3.times { wordnet(:tokyo, fixture).close! }
+    end
+
+    expect(warnings.count { |line| line.include?("evocations") }).to eq 1
+    expect(warnings.count { |line| line.include?("tokyo") }).to eq 1
+  end
+end
