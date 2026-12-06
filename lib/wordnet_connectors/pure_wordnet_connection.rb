@@ -162,7 +162,13 @@ module Words
     # names its senses nowhere, and answers no sense key and no frequency.
     #
     # @result [true, false] Whether it ships one.
+    # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def ships_sense_index?
+
+      unless connected?
+        raise NoWordnetConnection,
+              Words::NOT_CONNECTED
+      end
 
       @senses.present?
 

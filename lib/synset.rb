@@ -137,9 +137,10 @@ module Words
 
     end
 
-    # The definition a gloss begins with, without the examples that follow it and without the
-    # names they were quoted from. The data files put the examples in double quotes after the
-    # definition, and they do not always put a separator before the first of them.
+    # The definition a gloss begins with, without the examples that follow it. The data files put
+    # the examples in double quotes after the definition, and they do not always put a separator
+    # before the first of them, so the definition is read out of the gloss by the one reader of it
+    # that the comparison against another reader uses too.
     #
     # @return [String] The definition of the synset.
     def definition
@@ -168,7 +169,7 @@ module Words
     def sense_keys
 
       @sense_keys ||= if @wordnet_connection.ships_sense_index?
-                        words_with_lexical_ids.map { |lemma| sense_key_of(lemma) }
+                        words_with_lexical_ids.filter_map { |lemma| sense_key_of(lemma) }
                       else
                         []
                       end
@@ -260,18 +261,27 @@ module Words
 
     # One lemma's sense key, in the shape the data line holds it: the lemma as the file spells it,
     # the part of speech's number, the lexicographer's file, and the lemma's own id, which the file
-    # writes in hexadecimal. A satellite adjective's key names the adjective it hangs from.
+    # writes in hexadecimal. A satellite adjective's key names the adjective it hangs from. A
+    # synset whose line names a part of speech the files do not have answers no key, since the
+    # number its key would carry is the one the letter stands for.
     def sense_key_of(lemma)
+
+      type = SYNSET_TYPE_TO_NUMBER[@synset_hash["synset_type"]]
+      return nil if type.nil?
+
+      format("%<lemma>s%%%<type>d:%<file>02d:%<id>02d:%<head>s:%<head_id>s",
+             **key_fields(lemma, type)).downcase
+
+    end
+
+    # The parts of a sense key, by name, among them the lemma a satellite adjective hangs from.
+    def key_fields(lemma, type)
 
       head = head_lemma
 
-      format("%<lemma>s%%%<type>d:%<file>02d:%<id>02d:%<head>s:%<head_id>s",
-             lemma: lemma[:word].tr(" ", "_"),
-             type: SYNSET_TYPE_TO_NUMBER.fetch(@synset_hash["synset_type"]),
-             file: lexical_filenum.to_i,
-             id: lemma[:lexical_id].to_i(16),
-             head: head ? head[:word].tr(" ", "_") : "",
-             head_id: head ? format("%02d", head[:lexical_id].to_i(16)) : "").downcase
+      { lemma: lemma[:word].tr(" ", "_"), type: type, file: lexical_filenum.to_i,
+        id: lemma[:lexical_id].to_i(16), head: head ? head[:word].tr(" ", "_") : "",
+        head_id: head ? format("%02d", head[:lexical_id].to_i(16)) : "" }
 
     end
 
@@ -288,7 +298,7 @@ module Words
 
     def all_relations
 
-      @all_relations ||= @synset_hash["relations"].split("|").map do |relation|
+      @all_relations ||= @synset_hash["relations"].to_s.split("|").map do |relation|
         Relation.new(relation, self, @wordnet_connection)
       end
 

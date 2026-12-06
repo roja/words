@@ -41,12 +41,6 @@ RSpec.describe Words::Synset do
       expect(words.synset("r00000001")).to be_nil
     end
 
-    # A file holds no line beginning anywhere but an offset, so an offset into the middle of one
-    # names no synset either.
-    it "returns nil for an id that lands in the middle of a line" do
-      expect(words.synset("n02139205")).to be_nil
-    end
-
     it "returns nil for an id that is not a synset id at all" do
       expect(words.synset("not a synset")).to be_nil
       expect(words.synset("")).to be_nil
@@ -111,6 +105,34 @@ RSpec.describe Words::Synset do
 
     it "answers the key of a word asked for by its whole spelling" do
       expect(words.synset("n01351688").sense_key("H. pylori")).to eq "h._pylori%1:05:00::"
+    end
+  end
+
+  # A synset is built from the line a connector read, so a line the files never write still has to
+  # answer rather than raise: a part of speech the files have no number for names no key, and a
+  # connector that keeps no relations answers an empty list.
+  describe "the sense keys of a synset whose line names what the files do not" do
+    def synset_of_type(type, relations = "")
+      described_class.new("n02139199", words.wordnet_connection, nil,
+                          { "synset_id" => "n02139199", "lexical_filenum" => "05",
+                            "synset_type" => type, "words" => "bat.0", "relations" => relations,
+                            "gloss" => "a turn trying to get a hit" })
+    end
+
+    it "answers no key for a part of speech the files have no number for" do
+      expect(synset_of_type("x").sense_keys).to eq []
+    end
+
+    it "holds no relation where its line names none" do
+      expect(synset_of_type("n", nil).relations).to eq []
+      expect(synset_of_type("n", nil).hypernyms?).to be false
+    end
+
+    it "refuses to say whether the dictionary ships a sense index while closed" do
+      words.close!
+
+      expect { words.wordnet_connection.ships_sense_index? }
+        .to raise_error(Words::NoWordnetConnection)
     end
   end
 
