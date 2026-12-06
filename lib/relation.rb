@@ -46,11 +46,13 @@ module Words
 
     def relation_type?(type)
 
+      return false if type.nil?
+
       case
       when SYMBOL_TO_RELATION.include?(type.to_sym)
         type.to_sym == @symbol
-      when RELATION_TO_SYMBOL.include?(pos.to_s)
-        POINTER_TO_SYMBOL[type.to_sym] == @symbol
+      when RELATION_TO_SYMBOL.include?(type.to_s)
+        RELATION_TO_SYMBOL[type.to_s] == @symbol
       else
         false
       end

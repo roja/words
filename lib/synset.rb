@@ -2,7 +2,6 @@
 
 # local includes
 require File.join(File.dirname(__FILE__), 'relation.rb')
-require File.join(File.dirname(__FILE__), 'evocations.rb')
 
 module Words
 
@@ -56,21 +55,34 @@ module Words
                   { :lex => :verb_weather, :description => "verbs of raining, snowing, thawing, thundering" },
                   { :lex => :adj_ppl, :description => "participial adjectives" }]
 
-    def initialize(synset_id, wordnet_connection, homographs)
+    # A question and an array for each relation type, defined once here rather than on the class
+    # for every synset built: #hypernyms? asks whether a synset has such a relation, #hypernyms
+    # answers them.
+    Relation::SYMBOL_TO_RELATION.keys.each do |relation_type|
 
-      @wordnet_connection = wordnet_connection
-        @synset_hash = wordnet_connection.synset(synset_id)
-        @homographs = homographs
+      define_method("#{relation_type}s?") do
+        relations(relation_type).any?
+      end
 
-        # construct some conveniance menthods for relation type access
-        Relation::SYMBOL_TO_RELATION.keys.each do |relation_type|
-          self.class.send(:define_method, "#{relation_type}s?") do
-            relations(relation_type).size > 0
-          end
-      self.class.send(:define_method, "#{relation_type}s") do
+      define_method("#{relation_type}s") do
         relations(relation_type)
       end
-        end
+
+    end
+
+    # Builds a synset from a dictionary.
+    #
+    # @param [String] synset_id The id of the synset wanted.
+    # @param [PureWordnetConnection] wordnet_connection The connection to read it through.
+    # @param [Homographs, nil] homographs The homographs it was found under, or nil when it was
+    #   reached by its id.
+    # @param [Hash, nil] synset_hash The synset as the connection already read it, when it has
+    #   been read, so that reaching a synset by its id reads its line once.
+    def initialize(synset_id, wordnet_connection, homographs, synset_hash = nil)
+
+      @wordnet_connection = wordnet_connection
+        @synset_hash = synset_hash || wordnet_connection.synset(synset_id)
+        @homographs = homographs
 
     end
 
@@ -88,7 +100,7 @@ module Words
 
     def lexical_ids
 
-      @words ||= map_from_words_with_lexical_ids(:lexical_id)
+      @lexical_ids ||= map_from_words_with_lexical_ids(:lexical_id)
 
     end
 
@@ -100,7 +112,7 @@ module Words
 
     def words_with_lexical_ids
 
-      @words_with_num ||= @synset_hash["words"].split('|').map { |word| word_parts = word.split('.'); { :word => word_parts[0].gsub('_', ' '), :lexical_id => word_parts[1] } }
+      @words_with_num ||= @synset_hash["words"].split('|').map { |word| word_parts = word.split('.'); { :word => word_parts[0].gsub('_', ' ').sub(/\([a-z]\)\z/, ''), :lexical_id => word_parts[1] } }
 
     end
 
@@ -110,11 +122,13 @@ module Words
 
     end
 
-    def lexical_catagory
+    def lexical_category
 
       lexical[:lex]
 
     end
+    # The spelling this method had until 1.0, kept so a call written against it goes on working.
+    alias lexical_catagory lexical_category
 
     def lexical_description
 
@@ -134,9 +148,35 @@ module Words
 
     end
 
+    # The whole gloss the data file carries: the definition and, after it, any examples, in the
+    # file's own punctuation.
+    #
+    # @return [String] The gloss of the synset.
     def gloss
 
       @synset_hash["gloss"]
+
+    end
+
+    # The definition a gloss begins with, without the examples that may follow it. The data files
+    # put the examples in double quotes after the definition, and they do not always put a
+    # separator before the first of them, so the definition is what comes before the first quote,
+    # less the punctuation that held it.
+    #
+    # @return [String] The definition of the synset.
+    def definition
+
+      @definition ||= gloss.to_s.split('"').first.to_s.sub(/[;,\s]+\z/, "")
+
+    end
+
+    # The examples a gloss quotes after its definition. A quote holds one example, and the files
+    # separate two of them with a semicolon or a comma, or with nothing at all.
+    #
+    # @return [Array<String>] The examples, or an empty array when the gloss quotes none.
+    def examples
+
+      @examples ||= gloss.to_s.scan(/"([^"]*)"/).flatten
 
     end
 
@@ -170,13 +210,6 @@ module Words
         else
           @relations
         end
-
-    end
-
-    def evocations
-
-      evocations_arr = @wordnet_connection.evocations(synset_id)
-        Evocations.new(evocations_arr, self, @wordnet_connection) unless evocations_arr.nil?
 
     end
 

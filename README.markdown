@@ -2,7 +2,7 @@
 
 ## About ##
 
-Words implements a fast interface to [Wordnet®](http://wordnet.princeton.edu) which provides both a pure ruby and an FFI powered backend over the same easy-to-use API. The FFI backend makes use of [Tokyo Cabinet](http://1978th.net/tokyocabinet/) and the FFI interface, [rufus-tokyo](http://github.com/jmettraux/rufus-tokyo), to provide cross ruby distribution compatibility and blistering speed. The pure ruby interface operates on a special ruby optimised index along with the basic dictionary files provided by WordNet®. I have attempted to provide ease of use in the form of a simple yet powerful api and installation is a sintch!
+Words implements a fast interface to [Wordnet®](http://wordnet.princeton.edu) in pure Ruby, over the dictionary files WordNet® itself ships. It has no compiled extension and no runtime dependency, and the lookup index it reads is built from whichever dictionary you point it at.
 
 * Version 0.2 Introduced Pure Ruby Backend
 * Version 0.3 Introduced Evocation Support (see examples & below) as developed by the [Wordnet® Evocation Project](http://wordnet.cs.princeton.edu/downloads/evocation/release-0.4/README.TXT) 
@@ -40,21 +40,6 @@ or (Windows)
         # due to the way windows tends not to have a folder for things you will
         # have to specify the location of the wordnet files when using the gem
 
-## For Tokyo Backend Only ##
-
-Unless you want to use the tokyo backend you are now ready to install Words (and build the data if you want extras), otherwise if you want to use the tokyo backend (FAST!) you will also need [Tokyo Cabinet](http://1978th.net/tokyocabinet/) installed. It should be nice and easy... something like:
-
-    # osx users should, if ports is installed, simply do
-    sudo ports install tokyocabinet
-
-    # otherwise the best route is from source
-    wget http://1978th.net/tokyocabinet/tokyocabinet-1.4.41.tar.gz
-    tar -xzf tokyocabinet-1.4.41.tar.gz
-    cd tokyocabinet-1.4.41/
-    ./configure
-    make
-    sudo make install
-    
 ## GEM Installation ##
 
 After this it should be just a gem to install. For those of you with old rubygems versions first:
@@ -68,27 +53,6 @@ Otherwise and after it's simply:
 	
 Then your ready to rock and roll. :)
 
-## Build Data ##
-
-If all you want to do is use wordnet in it's standard form you don't have to do any databuilding and can skip this section. If however you either
-want to take advantage of evocations ([Wordnet® Evocation Project](http://wordnet.cs.princeton.edu/downloads/evocation/release-0.4/README.TXT)) or want to use the tokyo backend, read on!
-
-To build the wordnet dataset file yourself, from the original wordnet files, you can use the bundled "build_wordnet" command
-
-	build_wordnet -h # this will give you the usage information & additional options/features
-	
-	# this would attempt to build the tokyo backend data locating the original wordnet
-        # files through a search...
-	sudo build_wordnet --build-tokyo
-	
-	# this would attempt to build the tokyo backend locating the original wordnet files
-        # through a search with the addition of evocation support...
-	sudo build_wordnet --build-tokyo-with-evocations
-	
-	# this would attempt to build evocation support for the pure backend
-        # (remember no dataset needs to be built to use wordnet with the pure backend)
-	sudo build_wordnet --build-pure-evocations
-
 ## Usage ##
 
 Heres a few little examples of using words within your programs.
@@ -96,10 +60,9 @@ Heres a few little examples of using words within your programs.
     require 'rubygems'
     require 'words'
     
-    data = Words::Wordnet.new # or: data = Words::Wordnet.new(:tokyo) for the tokyo backend
+    data = Words::Wordnet.new
 
-    # to specify a wordnet path Words::Words.new(:pure, '/path/to/wordnet')
-    # to specify the tokyo dataset Words::Words.new(:pure, :search, '/path/to/data.tct')
+    # to specify a wordnet path Words::Wordnet.new(:pure, '/path/to/wordnet')
 
     # The dictionary may be Princeton WordNet 3.0 or 3.1, or Open English WordNet. Its edition
     # is read from the dictionary itself, and an edition this gem does not know is refused
@@ -112,7 +75,7 @@ Heres a few little examples of using words within your programs.
     data.connected? # => false
     data.open!
     data.connected? # => true
-    data.connection_type # => :pure or :tokyo depending...
+    data.connection_type # => :pure
 
     # locate a word
     lemma = data.find("bat")
@@ -131,7 +94,10 @@ Heres a few little examples of using words within your programs.
     sense2 = lemma.nouns[2]
     
     sense.gloss # => a club used for hitting a ball in various games
+    sense.definition # => a club used for hitting a ball in various games
+    sense.examples # => []
     sense2.words # => ["cricket bat", "bat"]
+    sense2.lexical_category # => :noun_artifact
     sense2.lexical_description # => a description of the lexical meaning of the synset
     sense.relations.first # => "Semantic hypernym relation between n02806379 and n03053474"
 
@@ -149,11 +115,10 @@ Heres a few little examples of using words within your programs.
     sense.derivationally_related_forms.first.destination_word # => "bat"
     sense.derivationally_related_forms.first.destination # => the synset of v01413191
 
-    if data.evocations? # check for evocation support
-       data.find("broadcast").senses.first.evocations # => sense relevant evocations
-       data.find("broadcast").senses.first.evocations[1] # => the evocation at index 1
-       data.find("broadcast").senses.first.evocations[1][:destination].words # => synset
-    end
+    # reach a synset by its id, without looking a word up first
+    synset = data.synset("n02806379")
+    synset.words # => ["bat"]
+    synset.definition # => a club used for hitting a ball in various games
 
     data.close!
     

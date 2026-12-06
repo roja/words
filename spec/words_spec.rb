@@ -12,10 +12,8 @@ RSpec.describe Words::Wordnet do
       expect { described_class.new(:pure, "/lib") }.to raise_error(Words::BadWordnetDataset)
     end
 
-    it "rejects a Tokyo dataset directory that holds no dataset" do
-      skip "the Tokyo Cabinet backend is removed with the dataset rework"
-
-      expect { described_class.new(:tokyo, :search, "/lib") }.to raise_error(Words::BadWordnetDataset)
+    it "rejects the Tokyo Cabinet backend, which is no longer one of the connectors" do
+      expect { described_class.new(:tokyo, :search, "/lib") }.to raise_error(Words::BadWordnetConnector)
     end
   end
 
@@ -77,10 +75,12 @@ RSpec.describe Words::Wordnet do
       expect(words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf")).to be_nil
     end
 
-    it "has no evocations unless their dataset is installed" do
-      skip "evocations are removed with the dataset rework"
-
+    it "answers its evocation guard with false, since evocations are gone" do
       expect(words.evocations?).to be false
+    end
+
+    it "holds no evocation support on the connector either" do
+      expect(words.wordnet_connection).not_to respond_to(:evocations)
     end
   end
 end
