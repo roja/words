@@ -12,6 +12,9 @@ module Words
   # adjective data file with the rest.
     SHORT_TO_POS_FILE_TYPE = { 'a' => 'adj', 's' => 'adj', 'r' => 'adv', 'n' => 'noun', 'v' => 'verb' }
 
+  # The letter a part of speech answers in the index files and in a synset id.
+    POS_LETTER = { 'noun' => 'n', 'verb' => 'v', 'adj' => 'a', 'adv' => 'r' }
+
   ## Returns the current connection status of the wordnet object.
   #
   # @return [true, false] The current connection status of the wordnet object.
@@ -84,17 +87,17 @@ module Words
     end
 
   # Locates from a term any relevent homographs and constructs a homographs hash. A term the
-  # dictionary does not hold is tried again as an inflected form, through the dictionary's own
-  # exception lists and WordNet's rules of detachment.
+  # dictionary does not hold is looked for again as an inflected form, in every part of speech
+  # the form can be read in: "mice" finds "mouse", and "dogs" finds the noun and the verb both.
   #
   # @param [String] term The specific term that is desired from within wordnet.
-  # @result [Hash, nil] A hash in the format { 'lemma' => ..., 'tagsense_counts' => ..., 'synset_ids' => ...  }, or nil if no homographs are available.
+  # @result [Hash, nil] A hash in the format { 'lemma' => ..., 'lemmas' => ..., 'tagsense_counts' => ..., 'synset_ids' => ...  }, or nil if no homographs are available.
   # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def homographs(term)
 
       raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
 
-        @dictionary.homographs(term) || homographs_of_a_base_form(term)
+        homographs_of(term)
 
     end
 
@@ -172,24 +175,64 @@ module Words
         "and one somewhere else is named as the second argument to Words::Wordnet.new."
     end
 
-  # The homographs of the base form a term inflects, if the dictionary holds one. The parts of
-  # speech are taken in the order a lookup reports them, and within one of them the forms the
-  # exception list or the rules of detachment give, in the order WordNet tries them.
+  # The homographs of a term: the dictionary's entries for the term itself, in every part of
+  # speech it holds it in, and the entries of every base form it inflects, each read in the part
+  # of speech it was detached for. A form is read in every part of speech it can be, because an
+  # inflection belongs to each of them: "dogs" is both a plural noun and a third person verb.
   #
-  # @param [String] term The term that was not found.
-  # @result [Hash, nil] The homographs of its base form, or nil if the dictionary holds none.
-    def homographs_of_a_base_form(term)
+  # @param [String] term The term to read.
+  # @result [Hash, nil] The homographs, or nil if the dictionary holds neither the term nor a
+  #   base form of it.
+    def homographs_of(term)
 
       term = term.to_s.gsub(" ", "_").downcase
-      DictionaryIndex::POS.each do |pos|
-        @morphology.base_forms(term, pos).each do |base|
-          next unless @dictionary.group?(base)
-
-          found = @dictionary.homographs(base, pos: pos)
-          return found if found
+      readings = DictionaryIndex::POS.each_with_object({}) do |pos, found|
+        ([term] + @morphology.base_forms(term, pos)).each do |word|
+          homographs = @dictionary.homographs(word, pos: pos)
+          (found[POS_LETTER[pos]] ||= []) << [word, homographs] unless homographs.nil?
         end
       end
-      nil
+      return nil if readings.empty?
+
+        homographs_hash(term, readings)
+
+    end
+
+  # The homographs hash the connectors hand to Words::Homographs, from what each part of speech
+  # answered. The senses are listed part of speech by part of speech, as the index files hold
+  # them, and the lemma is the term itself where the dictionary holds it, otherwise the first
+  # base form Words::Morphology prefers.
+  #
+  # @param [String] term The term that was read.
+  # @param [Hash] readings The entries found, by the letter of their part of speech.
+  # @result [Hash] The homographs hash.
+    def homographs_hash(term, readings)
+
+      lemmas = readings.transform_values { |entries| entries.first[0] }
+      counts = readings.values.flat_map { |entries| entries.flat_map { |_, homographs| homographs["tagsense_counts"].split("|") } }
+
+      { "lemma" => primary_lemma(term, readings),
+        "lemmas" => lemmas,
+        "tagsense_counts" => counts.uniq.join("|"),
+        "synset_ids" => readings.values.flat_map { |entries| entries.flat_map { |_, homographs| homographs["synset_ids"].split("|") } }.uniq.join("|") }
+
+    end
+
+  # The base form a lookup answers with: the term itself where the dictionary holds it, and
+  # otherwise the first base form the morphology prefers that the dictionary holds in the part of
+  # speech the morphology found it for.
+  #
+  # @param [String] term The term that was read.
+  # @param [Hash] readings The entries found, by the letter of their part of speech.
+  # @result [String] The base form.
+    def primary_lemma(term, readings)
+
+      answered = [[term, nil]] + @morphology.base_forms_with_pos(term)
+      found = answered.find do |word, pos|
+        entries = pos.nil? ? readings.values.flatten(1) : readings.fetch(POS_LETTER[pos], [])
+        entries.any? { |read| read[0] == word }
+      end
+      found[0]
 
     end
 

@@ -32,9 +32,10 @@ RSpec.describe Words::Morphology do
       expect(morphology.base_forms("dishes", "noun")).to eq %w[dishe dish]
     end
 
-    it "detaches a plural noun ending in -men and -ies" do
+    it "detaches a plural noun ending in -men, -ies and -ves" do
       expect(morphology.base_forms("workmen", "noun")).to eq ["workman"]
       expect(morphology.base_forms("batteries", "noun")).to eq %w[batterie battery]
+      expect(morphology.base_forms("calves", "noun")).to eq %w[calve calf]
     end
 
     it "detaches a verb ending in s, ies, es, ed and ing" do
@@ -85,6 +86,32 @@ RSpec.describe Words::Morphology do
     end
   end
 
+  describe "the order the parts of speech are tried in" do
+    let(:morphology) { described_class.new(dictionary_with(extra: { "verb" => ["was be\n"] })) }
+
+    # The list of exceptions is the dictionary's own answer about a form; the rules are a guess
+    # from its ending. Where both answer, in different parts of speech, the dictionary's answer
+    # is preferred, so "was" is the past of "be" before it is a plural of "wa".
+    it "answers a form an exception list names before one the rules make" do
+      expect(morphology.base_forms_with_pos("was")).to start_with %w[be verb]
+    end
+
+    # Where only the rules answer, the longer ending is the more specific reading of the form:
+    # "does" is the third person of "do", whose ending is -es, before it is a plural of "doe".
+    it "answers a longer ending before a shorter one" do
+      pairs = morphology.base_forms_with_pos("does")
+
+      expect(pairs.index(%w[do verb])).to be < pairs.index(%w[doe noun])
+    end
+
+    it "names the part of speech each base form was found for" do
+      pairs = morphology.base_forms_with_pos("dogs")
+
+      expect(pairs.map(&:size).uniq).to eq [2]
+      expect(%w[noun verb adj adv]).to include(*pairs.map(&:last))
+    end
+  end
+
   describe "a lookup that reaches a base form" do
     let(:words) { Words::Wordnet.new(:pure, dictionary_with(extra: { "noun" => ["mice mouse\n"] })) }
 
@@ -122,11 +149,13 @@ RSpec.describe Words::Morphology do
       expect(words.lemmatize("notaword")).to be_nil
     end
 
-    # A base form can be more than one part of speech, but the inflection decides which one was
-    # meant: "dogs" is the plural of the noun, not the third person of the verb.
-    it "answers in the part of speech the inflection belongs to" do
-      expect(words.find("dogs").available_pos).to eq [:noun]
+    # A base form can be more than one part of speech, and an inflection of it belongs to every
+    # one of them: "dogs" is both the plural of the noun and the third person of the verb, so a
+    # lookup answers in both, as WordNet's own reader does.
+    it "answers in every part of speech the inflection can be read in" do
+      expect(words.find("dogs").available_pos).to eq %i[noun verb]
       expect(words.find("dog").available_pos).to eq %i[noun verb]
+      expect(words.lemmatize("dogs")).to eq "dog"
     end
 
     it "answers in the part of speech the exception list names" do

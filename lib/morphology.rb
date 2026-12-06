@@ -22,7 +22,7 @@ module Words
     # speech. They are taken in the order written, and the base form a rule makes is only an
     # answer when the dictionary holds it.
     RULES = {
-      "noun" => [["s", ""], ["ses", "s"], ["xes", "x"], ["zes", "z"], ["ches", "ch"],
+      "noun" => [["s", ""], ["ses", "s"], ["ves", "f"], ["xes", "x"], ["zes", "z"], ["ches", "ch"],
                  ["shes", "sh"], ["men", "man"], ["ies", "y"]],
       "verb" => [["s", ""], ["ies", "y"], ["es", "e"], ["es", ""], ["ed", "e"], ["ed", ""],
                  ["ing", "e"], ["ing", ""]],
@@ -76,6 +76,20 @@ module Words
       detached(term, pos)
     end
 
+    # The base forms a word may come from in every part of speech, each with the part of speech
+    # it was found for, in the order the answers are preferred. An exception list is the
+    # dictionary's own answer about a form, and the rules are a reading of its ending, so a form
+    # a list names comes before one a rule makes, whichever part of speech either belongs to.
+    # Among the rules a longer ending is the more specific reading of the form, so it comes
+    # first: "does" is the third person of "do" before it is a plural of "doe".
+    #
+    # @param [String] term The word to find the base forms of.
+    # @return [Array<Array(String, String)>] Each base form with its part of speech.
+    def base_forms_with_pos(term)
+      term = term.to_s.downcase
+      (listed_with_pos(term) + ruled_with_pos(term)).uniq
+    end
+
     # Whether a word is a form the exception list of a part of speech holds.
     #
     # @param [String] term The word to look for.
@@ -87,14 +101,39 @@ module Words
 
   private
 
-    # The base forms the rules of detachment make for a word in one part of speech.
-    def detached(term, pos)
+    # The base forms the exception lists name for a word, each with its part of speech.
+    def listed_with_pos(term)
+      POS.flat_map do |pos|
+        @exceptions.fetch(pos, {}).fetch(term, []).map { |base| [base, pos] }
+      end
+    end
+
+    # The base forms the rules make for a word, in every part of speech, the longest ending
+    # first and a part of speech before the next.
+    def ruled_with_pos(term)
+      ruled = POS.each_with_index.flat_map do |pos, order|
+        detached_with_endings(term, pos).each_with_index.map do |(base, ending), position|
+          [base, pos, ending.length, order, position]
+        end
+      end
+      ruled.sort_by { |_, _, length, order, position| [-length, order, position] }
+           .map { |base, pos, _, _, _| [base, pos] }
+    end
+
+    # The base forms the rules of detachment make for a word in one part of speech, each with the
+    # ending it detached.
+    def detached_with_endings(term, pos)
       RULES.fetch(pos, []).filter_map do |ending, replacement|
         next unless term.end_with?(ending)
 
         base = term[0, term.length - ending.length] + replacement
-        base unless base == term || base.empty?
-      end.uniq
+        [base, ending] unless base == term || base.empty?
+      end
+    end
+
+    # The base forms the rules of detachment make for a word in one part of speech.
+    def detached(term, pos)
+      detached_with_endings(term, pos).map(&:first).uniq
     end
 
     def read_exceptions(pos)
