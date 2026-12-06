@@ -140,7 +140,8 @@ module Words
 
     end
 
-  # How often a synset's senses were tagged in the semantic concordance.
+  # How often a synset's senses were tagged in the semantic concordance: the counts of every lemma
+  # it holds, added up.
   #
   # @param [String] synset_id The id of the synset.
   # @result [Integer] The count, zero when the dictionary ships no sense index.
@@ -150,6 +151,22 @@ module Words
       raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
 
         @senses.count_of(synset_id)
+
+    end
+
+  # How often one lemma of a synset was tagged in the semantic concordance, which is the count a
+  # word's frequency in the corpus is made of.
+  #
+  # @param [String] synset_id The id of the synset.
+  # @param [String] lemma The lemma inside it, in any case and with spaces or underscores.
+  # @result [Integer] The count, zero when the dictionary ships no sense index or names no
+  #   such sense.
+  # @raise [NoWordnetConnection] If there is currently no wordnet connection.
+    def lemma_frequency(synset_id, lemma)
+
+      raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
+
+        @senses.count_of_lemma(synset_id, lemma)
 
     end
 

@@ -37,10 +37,12 @@ released version is the one in `lib/words/version.rb`.
 - `Words::Morphology` reads a dictionary's exception lists and applies the rules of detachment.
 - Sense keys, read from the dictionary's `index.sense`: `Synset#sense_keys` gives the key of each
   lemma of a synset (`mouse%1:05:00::`) and `Synset#sense_key(word)` gives one of them.
-- Word frequencies, the feature asked for in 2011: `Synset#frequency` is how often a sense was
-  tagged in the semantic concordance, and `Homographs#frequency` adds that up over a word's
-  senses. An edition that carries no such counts answers zero, which is what Open English WordNet
-  2025's files hold.
+- Word frequencies, the feature asked for in 2011: `Synset#frequency` is how often the senses of a
+  synset were tagged in the semantic concordance, added up over the lemmas it holds, and
+  `Homographs#frequency` is how often the word looked up was tagged, or the base form it was found
+  under, and not the other words that share its synsets: `find("mouse").frequency` is 14. An
+  edition that carries no such counts answers zero, which is what Open English WordNet 2025's
+  files hold.
 
 ### Changed
 
@@ -53,6 +55,13 @@ released version is the one in `lib/words/version.rb`.
   as a deprecated alias, so a call written against the old name goes on working.
 
 ### Fixed
+
+- A word's frequency counts the word asked for. It used to add up every lemma of the synsets it
+  shares, so `mouse` answered 21 rather than the 14 of its own senses, and `car` 91 rather than
+  73.
+- A synset's senses are read by the part of speech its id begins with as well as by the byte
+  offset it sits at. Offsets are per data file, so 282 of them named two synsets of different
+  parts of speech, and `entity`, `breathe`, `able` and `a cappella` each reported the same 106.
 
 - `Words::Synset#lexical_ids` answers with the lexical ids of a synset's words rather than with
   the words themselves, and no longer overwrites the list of words when it is called first.

@@ -12,6 +12,14 @@ RSpec.describe Words::SenseIndex do
     end
   end
 
+  # A sense index holding the lines given, and nothing else.
+  def index_with(lines)
+    dir = Dir.mktmpdir("words-sense-lines")
+    (@temporary ||= []) << dir
+    File.write(File.join(dir, "index.sense"), lines.join)
+    described_class.open(dir)
+  end
+
   after { Array(@temporary).each { |dir| FileUtils.remove_entry(dir) } }
 
   describe "the senses of a synset" do
@@ -37,6 +45,24 @@ RSpec.describe Words::SenseIndex do
     it "answers nothing for a synset the index does not hold" do
       expect(index.senses("n99999999")).to eq []
     end
+
+    # Byte offsets are per data file, so the same offset names a different synset in each part of
+    # speech: at 00001740 the noun is "entity", the verb "breathe", the adjective "able" and the
+    # adverb "a cappella". A sense belongs to the synset its key's own part of speech names.
+    it "keeps the synsets of two parts of speech that share an offset apart" do
+      shared = index_with(["entity%1:03:00:: 00001740 1 11\n",
+                           "breathe%2:29:00:: 00001740 1 22\n",
+                           "able%3:00:00:: 00001740 1 70\n",
+                           "a_cappella%4:02:00:: 00001740 1 0\n"])
+
+      expect(shared.senses("n00001740").map { |sense| sense["key"] }).to eq %w[entity%1:03:00::]
+      expect(shared.senses("v00001740").map { |sense| sense["key"] }).to eq %w[breathe%2:29:00::]
+      expect(shared.senses("a00001740").map { |sense| sense["key"] }).to eq %w[able%3:00:00::]
+      expect(shared.count_of("n00001740")).to eq 11
+      expect(shared.count_of("v00001740")).to eq 22
+      expect(shared.count_of("a00001740")).to eq 70
+      expect(shared.count_of("r00001740")).to eq 0
+    end
   end
 
   describe "the key of one lemma" do
@@ -56,13 +82,6 @@ RSpec.describe Words::SenseIndex do
   end
 
   describe "pairing keys with the lemmas of a synset" do
-    def index_with(lines)
-      dir = Dir.mktmpdir("words-sense-lines")
-      (@temporary ||= []) << dir
-      File.write(File.join(dir, "index.sense"), lines.join)
-      described_class.open(dir)
-    end
-
     it "gives two lemmas spelled alike the two keys that name them" do
       index = index_with(["a%1:10:00:: 06197551 1 0\n", "a%1:10:01:: 06197551 2 0\n"])
 
@@ -100,6 +119,12 @@ RSpec.describe Words::SenseIndex do
     it "is zero for a synset never tagged" do
       expect(index.count_of("n02806379")).to eq 0
     end
+
+    it "adds the counts of one lemma of a synset, and no other" do
+      expect(index.count_of_lemma("n00458456", "bat")).to eq 1
+      expect(index.count_of_lemma("n00458456", "at-bat")).to eq 1
+      expect(index.count_of_lemma("n00458456", "dog")).to be_zero
+    end
   end
 
   describe "a dictionary that ships no sense index" do
@@ -122,8 +147,18 @@ RSpec.describe Words::SenseIndex do
       expect(words.find("mouse").nouns.first.frequency).to eq 14
     end
 
-    it "adds the counts of every sense of the word" do
-      expect(words.find("bat").frequency).to eq words.find("bat").synsets.sum(&:frequency)
+    # A word's count is the count of its own senses. "mouse" was tagged 14 times; the counts that
+    # "black eye", "creep" and "sneak" carry in the synsets it shares with them are theirs, and
+    # adding them up was how the gem used to answer 21.
+    it "counts the word asked for, and not the other lemmas of its synsets" do
+      expect(words.find("mouse").frequency).to eq 14
+      expect(words.find("bat").frequency).to eq 3
+      expect(words.find("dog").frequency).to eq 44
+    end
+
+    it "counts a word once in each part of speech it is used in" do
+      expect(words.find("dog").frequency(:noun)).to eq 42
+      expect(words.find("dog").frequency(:verb)).to eq 2
     end
   end
 end
