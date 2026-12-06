@@ -25,10 +25,12 @@ Gem::Specification.new do |spec|
   spec.bindir = "bin"
   spec.executables = ["words"]
 
-  # The gem ships what git tracks, minus the test suite and the CI configuration.
+  # The gem ships what git tracks, minus the test suite, the CI configuration, and the data gem,
+  # which is built and published on its own.
   spec.files = Dir.chdir(__dir__) do
     `git ls-files -z`.split("\x0").reject do |path|
-      path.start_with?("spec/", ".github/", ".") || %w[Gemfile Gemfile.lock].include?(path)
+      path.start_with?("spec/", ".github/", "words-data-oewn/", ".") ||
+        %w[Gemfile Gemfile.lock].include?(path)
     end
   end
 

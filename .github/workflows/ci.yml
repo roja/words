@@ -50,7 +50,31 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
       - run: gem build words.gemspec
-      - run: gem install ./words-*.gem && ruby -rwords -e "puts Words::Wordnet.name"
+      - run: gem install ./words-[0-9]*.gem && ruby -rwords -e "puts Words::Wordnet.name"
+      # The data gem carries an edition unpacked, so it is built here too: the release is fetched and
+      # its digest verified, the counts are carried across, and the built gem is installed beside the
+      # one above and asked to read a dictionary with nothing fetched and no system WordNet.
+      - name: Build the data gem
+        run: |
+          ruby words-data-oewn/build.rb
+          (cd words-data-oewn && gem build words-data-oewn.gemspec)
+          gem install ./words-data-oewn/words-data-oewn-*.gem
+      # A gem built without the edition would still install and answer nothing, so the built gem is
+      # asked what it holds before it is used.
+      - name: Check the data gem holds the edition
+        run: |
+          gem spec ./words-data-oewn/words-data-oewn-*.gem files > files.txt
+          grep -qx -- "- data/index.sense" files.txt
+          grep -qx -- "- data/cntlist" files.txt
+          grep -qx -- "- data/NOTICE.txt" files.txt
+      - name: Read the edition the data gem carries
+        run: |
+          ruby -rwords -e '
+            directory = Words::Data.directories.first
+            words = Words::Wordnet.new(:pure, directory)
+            puts "reading #{Words::Edition::NAMES.fetch(words.wordnet_connection.edition)} at #{directory}"
+            abort("no senses for dog") if words.find("dog").nil?
+          '
 
   # The quick start as the README prints it, from the built gem, on a machine with no WordNet
   # installed: the dictionary it needs is the one the gem fetches for itself.

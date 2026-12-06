@@ -1,0 +1,35 @@
+# frozen_string_literal: true
+
+require_relative "lib/words/data/oewn/version"
+
+# The data gem for Open English WordNet: the edition's own files, unpacked, so that a machine needs
+# no zip reader and no download to read it.
+#
+# The data is not in the repository: `words-data-oewn/build` fetches the release, checks its digest,
+# unpacks it here and generates the tag-sense counts that Open English WordNet does not ship. This
+# file therefore lists whatever data the directory holds, and says nothing about whether there is
+# any: a gemspec is loaded by Bundler as well as by `gem build`, and refusing here would stop every
+# command in the repository for a gem that has not been built yet. `build` refuses instead, and CI
+# checks that the gem it builds holds the edition.
+Gem::Specification.new do |spec|
+  spec.name = "words-data-oewn"
+  spec.version = Words::Data::Oewn::VERSION
+  spec.authors = ["Roja Buck"]
+  spec.email = ["roja@arbia.co.uk"]
+
+  spec.summary = "Open English WordNet 2025 for the words gem, unpacked."
+  spec.description = "The WordNet 2025 edition's data files, ready to read, with the sense tag " \
+                     "counts Princeton WordNet 3.0 holds for its senses carried across by sense key. " \
+                     "Installing it beside the words gem means no download and no zip reader."
+  spec.homepage = "https://github.com/roja/words"
+  spec.license = "CC-BY-4.0"
+  spec.required_ruby_version = ">= 3.1"
+
+  spec.metadata = {
+    "bug_tracker_uri" => "#{spec.homepage}/issues"
+  }
+
+  spec.files = Dir.chdir(__dir__) { Dir["data/**/*", "lib/**/*.rb", "NOTICE.txt", "README.md"] }
+                  .select { |path| File.file?(path) }
+  spec.require_paths = ["lib"]
+end

@@ -1,0 +1,24 @@
+# words-data-oewn
+
+Open English WordNet 2025, unpacked, for the [words](https://github.com/roja/words) gem. Installing it
+beside `words` means no download and no zip reader: `words` finds an installed data gem by name and
+reads the edition it carries.
+
+```sh
+gem install words words-data-oewn
+```
+
+The edition is not in this repository. `ruby words-data-oewn/build` fetches the release, refuses it
+unless its SHA-256 is the one the build records, unpacks it, and writes the sense tag counts Princeton
+WordNet 3.0 holds for these senses, carried across by sense key. Then build the gem from its own
+directory:
+
+```sh
+cd words-data-oewn && gem build words-data-oewn.gemspec
+```
+
+## Licences
+
+Open English WordNet 2025 is licensed CC BY 4.0; its attribution is in `NOTICE.txt` beside the data.
+The tag counts come from Princeton WordNet 3.0, whose licence travels with them in
+`LICENSE-princeton`. A sense the edition has no count for has none, rather than zero.

@@ -23,6 +23,8 @@ nbproject
 
 ## PROJECT::SPECIFIC
 /data
+# The data gem's edition is fetched and unpacked when that gem is built, never committed.
+/words-data-oewn/data
 
 ## BUNDLER
 /.bundle/
