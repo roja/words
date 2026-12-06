@@ -134,7 +134,7 @@ RSpec.describe Words::Morphology do
       pairs = morphology.base_forms_with_pos("dogs")
 
       expect(pairs.map(&:size).uniq).to eq [2]
-      expect(pairs.map(&:last)).to all(be_in(%w[noun verb adj adv]))
+      expect(pairs.map(&:last) - %w[noun verb adj adv]).to be_empty
     end
   end
 
