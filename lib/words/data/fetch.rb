@@ -1,0 +1,107 @@
+# frozen_string_literal: true
+
+require "net/http"
+require "uri"
+
+module Words
+  module Data
+
+    # Fetches a dictionary's archive from the address its release records.
+    #
+    # A download is written to a file of its own, created exclusively, so a name that is already
+    # there (a link another program planted, among others) is refused rather than written through.
+    # A reply that is not a success, is longer than a dictionary can be, or redirects too often is
+    # refused too. What the network says it cannot do becomes the gem's own complaint, with what to
+    # do about it, rather than a socket error out of the middle of a download.
+    module Fetch
+
+      # The largest archive this version will read, so a reply from the network that is not a
+      # dictionary is refused before it is written.
+      MAXIMUM_BYTES = 64 * 1024 * 1024
+      # How many redirects a download follows before it gives up.
+      REDIRECTS = 5
+      # What a fetch fails with when the network, or the name it was asked for, does not answer.
+      NETWORK_FAILURES = [
+        SocketError, OpenSSL::SSL::SSLError, Net::OpenTimeout, Net::ReadTimeout, Net::HTTPBadResponse,
+        Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH, Errno::ENETUNREACH,
+        Errno::ETIMEDOUT, Errno::EPIPE
+      ].freeze
+
+      class << self
+
+        # Fetches the release's archive to the file named, following its redirects.
+        #
+        # @param [Release] release The dictionary to fetch.
+        # @param [String] path Where to write the archive, which must not exist yet.
+        # @return [String] The path fetched to.
+        # @raise [BadWordnetDataset] If the reply is not the archive, redirects too often, or the
+        #   network does not answer.
+        def to(release, path)
+          uri = URI.parse(release.url)
+
+          REDIRECTS.times do
+            redirect = fetch(uri, path)
+            return path if redirect.nil?
+
+            uri = redirect
+          end
+
+          raise BadWordnetDataset, "the download of #{release.name} redirected more than #{REDIRECTS} " \
+                                   "times: #{release.url}"
+        end
+
+      private
+
+        # Fetches one address into a file: nil when the body was written there, or the address a
+        # redirect points at.
+        def fetch(uri, path)
+          redirect = nil
+          Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https") do |http|
+            http.request(Net::HTTP::Get.new(uri.request_uri)) do |response|
+              redirect = answer(response, uri, path)
+            end
+          end
+          redirect
+        rescue *NETWORK_FAILURES => e
+          raise BadWordnetDataset, network_message(uri: uri, error: e)
+        end
+
+        def answer(response, uri, path)
+          case response
+          when Net::HTTPSuccess then write_body(response, path, uri)
+          when Net::HTTPRedirection then URI.join(uri.to_s, response["location"])
+          else
+            raise BadWordnetDataset, "#{uri} answered #{response.code} #{response.message}, so there " \
+                                     "is no archive to unpack."
+          end
+        end
+
+        # Writes the body of a reply to a file of its own, created exclusively: a file that is
+        # already there is refused rather than written through, which is what stops a link planted
+        # at the name from being followed.
+        def write_body(response, path, uri)
+          size = 0
+          File.open(path, File::WRONLY | File::CREAT | File::EXCL | File::BINARY, 0o600) do |file|
+            response.read_body do |chunk|
+              size += chunk.bytesize
+              raise BadWordnetDataset, "#{uri} answered more than #{MAXIMUM_BYTES} bytes" if size > MAXIMUM_BYTES
+
+              file.write(chunk)
+            end
+          end
+          nil
+        end
+
+        # What to do when the network does not answer, rather than only that it did not.
+        def network_message(uri:, error:)
+          "could not fetch #{uri}: #{error.message} (#{error.class}). Check the network and any " \
+            "proxy this machine needs, HTTPS_PROXY among them, or install an archive you already " \
+            "have with Words::Data.install(\"princeton-3.0\", \"path/to/WordNet-3.0.tar.gz\")."
+        end
+
+      end
+
+    end
+
+  end
+end

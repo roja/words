@@ -1,0 +1,299 @@
+# frozen_string_literal: true
+
+require "stringio"
+
+# Installing a dictionary is the one part of the gem that touches the network and the user's file
+# system, so these examples feed it the failures a machine has: no network, a full disk, a
+# directory it cannot write, a second install at the same moment, an archive of the wrong shape,
+# and a file planted where the download would be written. None of them uses the network.
+RSpec.describe "installing a dictionary" do
+  around do |example|
+    Dir.mktmpdir("words-install-spec") do |directory|
+      @data_dir = directory
+      example.run
+    end
+  end
+
+  after { Array(@temporary).each { |directory| FileUtils.remove_entry(directory) } }
+
+  # The archives these examples write are not the dictionary itself, so the digest check has a test
+  # of its own and these pass it.
+  before { allow(Words::Data).to receive(:verify).and_return(true) }
+
+  let(:release) { Words::Data::RELEASES.fetch("princeton-3.0") }
+  let(:destination) { File.join(@data_dir, "wordnet", "princeton-3.0") }
+  let(:members) do
+    { "WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n",
+      "WordNet-3.0/dict/index.noun" => "animal n 1 1 @ 00000000\n",
+      "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n" }
+  end
+
+  def with_data_dir(value)
+    original = ENV.fetch("WORDS_DATA_DIR", nil)
+    ENV["WORDS_DATA_DIR"] = value
+    yield
+  ensure
+    ENV["WORDS_DATA_DIR"] = original
+  end
+
+  def archive(members = self.members)
+    write_archive_at(File.join(@data_dir, "archive.tar.gz"), members)
+  end
+
+  # Records every temporary directory the install makes, so that an example can say it was gone.
+  def watch_temporary_directories(into)
+    allow(Dir).to receive(:mktmpdir).and_wrap_original do |original, *arguments, &block|
+      original.call(*arguments) do |directory|
+        into << directory
+        block.call(directory)
+      end
+    end
+  end
+
+  # An answer from the network carrying the body given, as a successful reply does.
+  def answer_with(body, code: 200)
+    response = Net::HTTPResponse::CODE_TO_OBJ.fetch(code.to_s).new("1.1", code.to_s, "OK")
+    allow(response).to receive(:read_body).and_yield(body)
+    allow_http_to_answer(response)
+    response
+  end
+
+  def allow_http_to_answer(response)
+    http = instance_double(Net::HTTP)
+    allow(Net::HTTP).to receive(:start).and_yield(http)
+    allow(http).to receive(:request).and_yield(response)
+  end
+
+  describe "a machine with no network" do
+    it "says what to do about it in one line, and exits 1" do
+      out = StringIO.new
+      err = StringIO.new
+
+      with_data_dir(@data_dir) do
+        allow(Net::HTTP).to receive(:start).and_raise(SocketError, "getaddrinfo: name or service not known")
+
+        expect(Words::Command.run(%w[data install], out: out, err: err)).to eq 1
+      end
+
+      expect(err.string.lines.length).to eq 1
+      expect(err.string).to match(/could not fetch/)
+      expect(err.string).to match(/proxy/)
+      expect(err.string).to match(/Data\.install\(/)
+    end
+
+    it "raises the gem's own complaint rather than the socket's" do
+      with_data_dir(@data_dir) do
+        allow(Net::HTTP).to receive(:start).and_raise(Errno::ECONNREFUSED)
+
+        expect { Words::Data.install("princeton-3.0") }
+          .to raise_error(Words::BadWordnetDataset, /could not fetch .*ECONNREFUSED/)
+      end
+    end
+
+    it "answers with the complaint the server gave, when the server refuses" do
+      with_data_dir(@data_dir) do
+        answer_with("", code: 404)
+
+        expect { Words::Data.install("princeton-3.0") }
+          .to raise_error(Words::BadWordnetDataset, /answered 404/)
+      end
+    end
+  end
+
+  describe "a disk that fills while the archive is written" do
+    it "says which directory to give it, and leaves no part of the archive behind" do
+      created = []
+
+      with_data_dir(@data_dir) do
+        response = answer_with("half an archive")
+        allow(response).to receive(:read_body).and_raise(Errno::ENOSPC)
+        watch_temporary_directories(created)
+
+        expect { Words::Data.install("princeton-3.0") }
+          .to raise_error(Words::BadWordnetDataset, /WORDS_DATA_DIR/)
+      end
+
+      expect(created.length).to eq 1
+      expect(File).not_to exist(created.first)
+    end
+  end
+
+  describe "a directory it cannot write" do
+    it "says which directory to give it rather than printing a stack trace" do
+      skip "no permission bits on Windows" if Gem.win_platform?
+
+      locked = File.join(@data_dir, "locked")
+      FileUtils.mkdir_p(locked)
+      File.chmod(0o500, locked)
+
+      begin
+        with_data_dir(File.join(locked, "words")) do
+          expect { Words::Data.install("princeton-3.0", archive) }
+            .to raise_error(Words::BadWordnetDataset, /WORDS_DATA_DIR/)
+        end
+      ensure
+        File.chmod(0o700, locked)
+      end
+    end
+  end
+
+  describe "the file a download is written to" do
+    it "is not the name a stranger could plant a link at" do
+      victim = File.join(@data_dir, "precious")
+      File.write(victim, "precious\n")
+      planted = File.join(Dir.tmpdir, "words-princeton-3.0-#{Process.pid}.tar.gz")
+      File.symlink(victim, planted)
+
+      begin
+        with_data_dir(@data_dir) do
+          answer_with(File.binread(archive))
+
+          expect(Words::Data.install("princeton-3.0")).to eq destination
+        end
+
+        expect(File.read(victim)).to eq "precious\n"
+      ensure
+        File.unlink(planted) if File.symlink?(planted)
+      end
+    end
+
+    it "is removed, with the directory that held it, when the archive is not the one expected" do
+      created = []
+
+      with_data_dir(@data_dir) do
+        answer_with("half an archive")
+        watch_temporary_directories(created)
+        allow(Words::Data).to receive(:verify).and_raise(Words::BadWordnetDataset, "not the archive")
+
+        expect { Words::Data.install("princeton-3.0") }.to raise_error(Words::BadWordnetDataset, /not the archive/)
+      end
+
+      expect(created.length).to eq 1
+      expect(File).not_to exist(created.first)
+    end
+  end
+
+  describe "two installs at the same moment" do
+    it "unpacks one at a time, so the two never write into the same place at once" do
+      path = archive
+      spans = []
+
+      with_data_dir(@data_dir) do
+        allow_any_instance_of(Words::Data::Archive).to receive(:unpack).and_wrap_original do |original, *arguments|
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          sleep 0.02
+          result = original.call(*arguments)
+          spans << [started, Process.clock_gettime(Process::CLOCK_MONOTONIC)]
+          result
+        end
+
+        Array.new(2) { Thread.new { Words::Data.install("princeton-3.0", path) } }.each(&:join)
+      end
+
+      first, second = spans.sort_by(&:first)
+      expect(spans.length).to eq 2
+      expect(second.first).to be >= first.last
+    end
+
+    # The copy that is there is renamed aside, not deleted where it stands: a reader that opens
+    # the dictionary during a re-install finds one copy or the other.
+    it "moves the copy that is there aside rather than deleting it first" do
+      path = archive
+      deleted = []
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", path)
+        allow(FileUtils).to receive(:rm_rf).and_wrap_original do |original, target, *rest|
+          deleted << target
+          original.call(target, *rest)
+        end
+
+        Words::Data.install("princeton-3.0", path)
+      end
+
+      expect(deleted).not_to include(destination)
+      expect(File).to exist(File.join(destination, "data.noun"))
+    end
+
+    it "both succeed, and the dictionary is whole afterwards" do
+      path = archive
+
+      with_data_dir(@data_dir) do
+        results = Array.new(2) { Thread.new { Words::Data.install("princeton-3.0", path) } }.map(&:value)
+
+        expect(results).to all(eq(destination))
+      end
+
+      expect(File.read(File.join(destination, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+      expect(File).not_to exist("#{destination}.new")
+      expect(File).not_to exist("#{destination}.old")
+    end
+
+    # A reader that opens the dictionary while a re-install runs sees the old copy or the new one,
+    # never a directory that has been emptied first.
+    it "never leaves the dictionary missing for a reader" do
+      path = archive
+      changed = archive(members.merge("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 beast\n"))
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", path)
+
+        missing = 0
+        reader = Thread.new do
+          20.times do
+            missing += 1 unless File.exist?(File.join(destination, "data.noun"))
+            sleep 0.001
+          end
+        end
+        Words::Data.install("princeton-3.0", changed)
+        reader.join
+
+        expect(missing).to eq 0
+      end
+
+      expect(File.read(File.join(destination, "data.noun"))).to eq "00000000 05 n 00 beast\n"
+    end
+  end
+
+  describe "an archive of the wrong shape" do
+    it "unpacks a file that sits in a directory under the data directory" do
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", archive(members.merge("WordNet-3.0/dict/dbfiles/noun.Tops" => "x\n")))
+      end
+
+      expect(File.read(File.join(destination, "dbfiles", "noun.Tops"))).to eq "x\n"
+    end
+
+    it "refuses an archive that carries the licence and no data" do
+      with_data_dir(@data_dir) do
+        expect { Words::Data.install("princeton-3.0", archive("WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")) }
+          .to raise_error(Words::BadWordnetDataset, /data\.noun/)
+      end
+    end
+
+    it "refuses an archive that carries the data and no licence" do
+      without_licence = members.reject { |name, _| name.end_with?("LICENSE") }
+
+      with_data_dir(@data_dir) do
+        expect { Words::Data.install("princeton-3.0", archive(without_licence)) }
+          .to raise_error(Words::BadWordnetDataset, /LICENSE/)
+      end
+    end
+  end
+
+  describe "a dictionary that is installed" do
+    it "is installed again when it has lost a file a dictionary needs" do
+      path = archive
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", path)
+        FileUtils.rm(File.join(destination, "index.noun"))
+        allow(Words::Data::Fetch).to receive(:to) { |_release, target| FileUtils.cp(path, target) }
+
+        expect(Words::Data.install("princeton-3.0")).to eq destination
+      end
+
+      expect(File).to exist(File.join(destination, "index.noun"))
+    end
+  end
+end

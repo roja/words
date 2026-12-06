@@ -12,6 +12,13 @@ module Words
     # which a dictionary does not need.
     class Archive
 
+      # The files a dictionary needs before it can be read: the data and index files of each part
+      # of speech.
+      REQUIRED_FILES = %w[
+        data.noun data.verb data.adj data.adv
+        index.noun index.verb index.adj index.adv
+      ].freeze
+
       # @param [Release] release The dictionary this archive holds.
       def initialize(release)
         @release = release
@@ -24,7 +31,8 @@ module Words
       # @return [true, false] Whether the copy there is the one this version would fetch.
       def self.installed?(destination, release)
         notice = File.join(destination, NOTICE_FILE)
-        File.exist?(File.join(destination, "data.noun")) && File.exist?(notice) &&
+        required = REQUIRED_FILES.map { |name| File.join(destination, name) }
+        required.all? { |path| File.exist?(path) } && File.exist?(notice) &&
           File.read(notice).include?(release.sha256)
       end
 
@@ -36,9 +44,7 @@ module Words
       # @return [String] The directory written.
       # @raise [BadWordnetDataset] If the archive holds none of the release's data files.
       def unpack(path, destination)
-        staging = "#{destination}.#{Process.pid}"
-        FileUtils.rm_rf(staging)
-        FileUtils.mkdir_p(staging)
+        staging = empty_directory("#{destination}.new")
         write_data(path, staging)
         write_notice(staging)
         replace(staging, destination)
@@ -47,22 +53,36 @@ module Words
         FileUtils.rm_rf(staging) if staging && File.exist?(staging)
       end
 
+      # An empty directory to unpack into, in place of one a run that was killed left behind.
+      def empty_directory(path)
+        FileUtils.rm_rf(path)
+        FileUtils.mkdir_p(path)
+        path
+      end
+
     private
 
-      # Writes the dictionary's own files, and its licence, out of the archive.
+      # Writes the dictionary's own files, and its licence, out of the archive. A dictionary is
+      # only one that carries both: data files to read, and the licence they are read under.
       def write_data(path, staging)
         prefix = "#{@release.archive_directory}/"
-        written = 0
+        written = []
 
-        each_member(path) do |name, body|
-          target = target_of(name, prefix, staging)
-          next if target.nil?
+        each_member(path) { |name, body| write_member(name, body, prefix, staging, written) }
 
-          File.binwrite(target, body)
-          written += 1
-        end
+        raise BadWordnetDataset, no_files_message(path) unless written.include?("data.noun")
+        raise BadWordnetDataset, no_licence_message(path) unless written.include?(LICENCE_FILE)
+      end
 
-        raise BadWordnetDataset, no_files_message(path) if written.zero?
+      # Writes one member of the archive where it belongs, noting what it was, or passes over the
+      # members a dictionary does not need.
+      def write_member(name, body, prefix, staging, written)
+        target = target_of(name, prefix, staging)
+        return if target.nil?
+
+        FileUtils.mkdir_p(File.dirname(target))
+        File.binwrite(target, body)
+        written << File.basename(target)
       end
 
       def each_member(path)
@@ -95,15 +115,27 @@ module Words
         File.write(File.join(staging, NOTICE_FILE), notice)
       end
 
-      # Puts the unpacked copy where the dictionary belongs, in place of the one there.
+      # Puts the unpacked copy where the dictionary belongs, in place of the one there. The copy
+      # there is renamed aside rather than deleted first, so a reader opening the dictionary
+      # during the swap finds one or the other, and the window in which it finds neither is the
+      # time two renames take rather than the time an unpacking takes.
       def replace(staging, destination)
+        previous = "#{destination}.old"
         FileUtils.mkdir_p(File.dirname(destination))
-        FileUtils.rm_rf(destination)
+        FileUtils.rm_rf(previous)
+        File.rename(destination, previous) if File.exist?(destination)
         File.rename(staging, destination)
+        FileUtils.rm_rf(previous)
       end
 
       def no_files_message(path)
-        "#{path} holds no files under #{@release.archive_directory}"
+        "#{path} holds no data files under #{@release.archive_directory}: a dictionary is the files " \
+          "of its parts of speech, and this archive does not carry data.noun among them."
+      end
+
+      def no_licence_message(path)
+        "#{path} carries the dictionary's data files and not the licence they are read under " \
+          "(#{@release.licence}). A dictionary is only installed with the terms it travels with."
       end
 
     end
