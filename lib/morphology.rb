@@ -99,7 +99,7 @@ module Words
       @exceptions.fetch(pos, {}).key?(term.to_s.downcase)
     end
 
-  private
+    private
 
     # The base forms the exception lists name for a word, each with its part of speech.
     def listed_with_pos(term)

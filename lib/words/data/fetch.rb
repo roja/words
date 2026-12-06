@@ -50,7 +50,7 @@ module Words
                                    "times: #{release.url}"
         end
 
-      private
+        private
 
         # Fetches one address into a file: nil when the body was written there, or the address a
         # redirect points at.

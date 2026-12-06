@@ -83,6 +83,33 @@ RSpec.describe Words::Morphology do
       expect(morphology.exceptions.values).to all(be_empty)
       expect(morphology.listed?("mice", "noun")).to be false
     end
+
+    # A form is read however it is written: a capital is no different from a small letter, and a
+    # symbol is read as its name.
+    it "reads a form however it is written" do
+      morphology = described_class.new(dictionary_with(extra: { "noun" => ["mice mouse\n"] }))
+
+      expect(morphology.base_forms("Mice", "noun")).to eq ["mouse"]
+      expect(morphology.base_forms("MICE")).to eq ["mouse"]
+      expect(morphology.base_forms(:mice, "noun")).to eq ["mouse"]
+    end
+
+    # The list a dictionary ships is the dictionary's: what a caller does with the answer to one
+    # ask does not change what the next ask answers.
+    it "answers a copy of a listed form, which a caller cannot change" do
+      morphology = described_class.new(dictionary_with(extra: { "noun" => ["mice mouse\n"] }))
+      forms = morphology.base_forms("mice", "noun")
+      forms << "mouses"
+
+      expect(morphology.base_forms("mice", "noun")).to eq ["mouse"]
+    end
+
+    # A part of speech the dictionary holds no list for answers nothing rather than raising.
+    it "answers nothing for a part of speech it holds no list for" do
+      morphology = described_class.new(dictionary_with)
+
+      expect(morphology.base_forms("mice", :pronoun)).to eq []
+    end
   end
 
   describe "the order the parts of speech are tried in" do
@@ -107,7 +134,7 @@ RSpec.describe Words::Morphology do
       pairs = morphology.base_forms_with_pos("dogs")
 
       expect(pairs.map(&:size).uniq).to eq [2]
-      expect(%w[noun verb adj adv]).to include(*pairs.map(&:last))
+      expect(pairs.map(&:last)).to all(be_in(%w[noun verb adj adv]))
     end
   end
 

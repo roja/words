@@ -41,7 +41,7 @@ module Build
     is reproduced verbatim in LICENSE-princeton beside this notice.
   NOTICE
 
-module_function
+  module_function
 
   def main(arguments)
     options = parse(arguments)

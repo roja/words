@@ -123,7 +123,16 @@ about each.
 - The methods for each part of speech and each relation type are defined once, when the gem loads,
   rather than on the class for every object built out of the dictionary.
 - `Words::Wordnet#synset` answers `nil` for an id the dictionary does not hold, rather than reading
-  whichever synset happens to lie at that offset.
+  whichever synset happens to lie at that offset, and for an id that lands in the licence at the
+  head of a data file rather than in a synset.
+- A sense key is built from the line the sense is written on, as WordNet defines one: the lemma,
+  the number of its part of speech, the lexicographer's file and the lemma's own id. It used to be
+  read out of `index.sense`, which names one key for a synset that holds two lemmas spelled alike:
+  eight senses reported another sense's key rather than their own. A dictionary that ships no sense
+  index still answers no key.
+- A definition leaves out the examples a gloss quotes without taking the phrase they sit inside:
+  `significant progress (especially in the phrase "make a dent")` reads as
+  `significant progress (especially in the phrase )` rather than losing its closing bracket.
 
 ### Removed
 

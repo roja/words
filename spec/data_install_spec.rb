@@ -237,7 +237,7 @@ RSpec.describe "installing a dictionary" do
       spans = []
 
       with_data_dir(@data_dir) do
-        allow_any_instance_of(Words::Data::Archive).to receive(:unpack).and_wrap_original do |original, *arguments|
+        allow(Words::Data).to receive(:unpack).and_wrap_original do |original, *arguments|
           started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           sleep 0.02
           result = original.call(*arguments)

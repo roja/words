@@ -33,7 +33,7 @@ RSpec.describe Words::Wordnet do
     end
 
     it "holds a pure connection" do
-      expect(words.wordnet_connection).to be_kind_of Words::PureWordnetConnection
+      expect(words.wordnet_connection).to be_a Words::PureWordnetConnection
     end
 
     it "is open" do

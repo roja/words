@@ -35,7 +35,7 @@ module Words
         from(notice) || raise(BadWordnetDataset, unknown_message(directory))
       end
 
-    private
+      private
 
       # The numbered notice WordNet prints at the head of the files it ships.
       def notice_in(directory)
@@ -47,9 +47,9 @@ module Words
 
       # Open English WordNet carries Princeton's notice as well, so it is recognised first.
       def from(notice)
-        return :oewn if notice =~ /open english wordnet/i
-        return :princeton_31 if notice =~ /wordnet 3\.1/i
-        return :princeton_30 if notice =~ /wordnet 3\.0/i
+        return :oewn if /open english wordnet/i.match?(notice)
+        return :princeton_31 if /wordnet 3\.1/i.match?(notice)
+        return :princeton_30 if /wordnet 3\.0/i.match?(notice)
 
         nil
       end

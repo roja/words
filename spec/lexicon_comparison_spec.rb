@@ -1,0 +1,72 @@
+# frozen_string_literal: true
+
+# The comparison behind the whole-lexicon claim is an instrument, so it is fed answers with a known
+# fault and has to report it, and to report it against the right block: a comparison that passed
+# everything would pass the claim too.
+RSpec.describe Lexicon do
+  # A recording of the lines given, in the shape the recorder writes: how many there are, how many
+  # one digest covers, and the digest of each block.
+  def recording(lines, size: 2)
+    { "count" => lines.length, "block" => size, "digests" => described_class.digests(lines, size) }
+  end
+
+  let(:lines) do
+    ["n00000001\ta rodent\tmouse\u001frat\tmouse%1:05:00::\t",
+     "n00000002\ta pest\tpest\tpest%1:05:00::\ta pest ran"]
+  end
+
+  it "reports no difference between an answer and itself" do
+    expect(described_class.differences(recording(lines), lines)).to be_empty
+  end
+
+  it "reports the block a changed sense is in, and how many senses it holds" do
+    changed = [lines.first, "n00000002\ta nuisance\tpest\tpest%1:05:00::\ta pest ran"]
+
+    expect(described_class.differences(recording(lines), changed).join)
+      .to match(/senses 1 of 1 differ: 2 of them, n00000001 to n00000002/)
+  end
+
+  it "reports a block of its own for each two senses, and the one that differs" do
+    four = lines + ["n00000003\tone more\tone\tone%1:05:00::\t", "n00000004\tanother\ttwo\ttwo%1:05:00::\t"]
+    changed = four.dup
+    changed[2] = "n00000003\tones\tone\tone%1:05:00::\t"
+
+    differences = described_class.differences(recording(four), changed)
+
+    expect(differences.length).to eq 1
+    expect(differences.first).to match(/senses 2 of 2 differ: 2 of them, n00000003 to n00000004/)
+  end
+
+  it "reports two recordings that hold a different number of answers" do
+    expect(described_class.differences(recording(lines), lines.first(1)).join)
+      .to match(/2 senses were recorded and 1 were answered/)
+  end
+
+  it "reports a changed lemma, naming the block it is in" do
+    lemmas = ["mouse\tn02330245, n02330246\t14", "rat\tn02331000\t3"]
+    changed = ["mouse\tn02330245, n02330246\t21", lemmas.last]
+
+    expect(described_class.differences(recording(lemmas), changed, label: "lemma").join)
+      .to match(/lemmas 1 of 1 differ: 2 of them, mouse to rat/)
+  end
+
+  # The definition the two readers are compared by: the reader leaves out the examples it quotes,
+  # where a cut at the first quote would also take the phrase the quote sits inside, and neither
+  # keeps a quote the file left unpaired.
+  it "compares the definition with the examples quoted in it taken out" do
+    expect(described_class.definition("significant progress (especially in the phrase \"make a dent\")"))
+      .to eq "significant progress (especially in the phrase )"
+    expect(described_class.definition("a turn trying to get a hit; \"he was at bat\""))
+      .to eq "a turn trying to get a hit"
+    expect(described_class.definition("having a toe or toes of a specified kind; five-toed\""))
+      .to eq "having a toe or toes of a specified kind; five-toed"
+  end
+
+  # The id of a sense, as a data file writes it: the type letter and the offset it sits at. The
+  # notice a file begins with names no sense.
+  it "reads the id of a sense out of its line, and none out of the notice" do
+    expect(described_class.sense_id_of("02139199 05 n 02 bat 0 chiropteran 0 001 @ 02083316 n 0000 | x\n"))
+      .to eq "n02139199"
+    expect(described_class.sense_id_of("  1 This software and database is being provided to you\n")).to be_nil
+  end
+end

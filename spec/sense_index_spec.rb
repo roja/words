@@ -65,45 +65,19 @@ RSpec.describe Words::SenseIndex do
     end
   end
 
-  describe "the key of one lemma" do
-    it "names the sense the lemma has in that synset" do
-      expect(index.key_of("n00458456", "bat")).to eq "bat%1:04:00::"
-      expect(index.key_of("n00458456", "at-bat")).to eq "at-bat%1:04:00::"
+  # The index spells a lemma its own way: a space becomes an underscore, a hyphen inside a word is
+  # written as two, and a character a key cannot hold is written as an escape. A count is found by
+  # that spelling, so it is read back before comparing.
+  describe "the spelling a sense key uses for a lemma" do
+    it "reads a space as an underscore, and a run of hyphens as one" do
+      expect(described_class.normalise_lemma("computer mouse")).to eq "computer_mouse"
+      expect(described_class.normalise_lemma("3--D")).to eq "3-d"
     end
 
-    it "takes a lemma spelled with a space" do
-      expect(index.key_of("n02139199", "bat")).to eq "bat%1:05:00::"
-      expect(index.key_of("n03793489", "computer mouse")).to eq "computer_mouse%1:06:00::"
-    end
-
-    it "answers nil for a word the synset does not hold" do
-      expect(index.key_of("n00458456", "dog")).to be_nil
-    end
-  end
-
-  describe "pairing keys with the lemmas of a synset" do
-    it "gives two lemmas spelled alike the two keys that name them" do
-      index = index_with(["a%1:10:00:: 06197551 1 0\n", "a%1:10:01:: 06197551 2 0\n"])
-
-      expect(index.keys_for("n06197551", %w[a A])).to eq %w[a%1:10:00:: a%1:10:01::]
-    end
-
-    it "gives both lemmas the one key the index names for them" do
-      index = index_with(["a%1:10:00:: 06831177 6 0\n"])
-
-      expect(index.keys_for("n06831177", %w[A a])).to eq %w[a%1:10:00:: a%1:10:00::]
-    end
-
-    it "reads back the escape a key uses for an apostrophe" do
-      index = index_with(["o-apos-clock%4:02:00:: 00198551 1 0\n"])
-
-      expect(index.keys_for("r00198551", ["o'clock"])).to eq ["o-apos-clock%4:02:00::"]
-    end
-
-    it "reads back the escape a key uses for a hyphen inside a word" do
-      index = index_with(["3--d%1:09:00:: 05325079 2 0\n"])
-
-      expect(index.keys_for("n05325079", ["3-D"])).to eq ["3--d%1:09:00::"]
+    it "reads back the escapes a key uses for an apostrophe, a slash and a plus" do
+      expect(described_class.normalise_lemma("o-apos-clock")).to eq "o'clock"
+      expect(described_class.normalise_lemma("a-sol-b")).to eq "a/b"
+      expect(described_class.normalise_lemma("a-plus-b")).to eq "a+b"
     end
   end
 
@@ -142,7 +116,10 @@ RSpec.describe Words::SenseIndex do
     end
 
     it "hands one dictionary's index to every reader of that dictionary" do
-      expect(described_class.open(fixture)).to be(described_class.open(fixture))
+      first = described_class.open(fixture)
+      second = described_class.open(fixture)
+
+      expect(second).to be(first)
     end
 
     it "reads a dictionary's index again when the file beside it is rewritten" do
@@ -165,7 +142,6 @@ RSpec.describe Words::SenseIndex do
       expect(bare.present?).to be false
       expect(bare.senses("n02330245")).to eq []
       expect(bare.count_of("n02330245")).to eq 0
-      expect(bare.key_of("n02330245", "mouse")).to be_nil
     end
   end
 

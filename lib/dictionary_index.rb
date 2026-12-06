@@ -86,7 +86,7 @@ module Words
     #   that is what the form is an inflection of.
     # @return [Hash, nil] The homographs, or nil when the dictionary holds no such term.
     def homographs(term, pos: nil)
-      term = term.to_s.gsub(" ", "_").downcase
+      term = term.to_s.tr(" ", "_").downcase
       return nil if term.empty?
 
       parts = pos.nil? ? POS : [pos]
@@ -101,14 +101,14 @@ module Words
     # @param [String] term The word to look for.
     # @return [true, false] Whether any part of speech holds an entry in the term's group.
     def group?(term)
-      term = term.to_s.gsub(" ", "_").downcase
+      term = term.to_s.tr(" ", "_").downcase
       return false if term.empty?
 
       key = self.class.key_for(term)
       POS.any? { |pos| @prefixes[pos]&.key?(key) }
     end
 
-  private
+    private
 
     # The homographs hash the connectors expect, from the entries a term was found under.
     def homograph_hash(term, entries)

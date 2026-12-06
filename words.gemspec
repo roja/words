@@ -25,13 +25,12 @@ Gem::Specification.new do |spec|
   spec.bindir = "bin"
   spec.executables = ["words"]
 
-  # The gem ships what git tracks, minus the test suite, the CI configuration, and the data gem,
-  # which is built and published on its own.
+  # What the gem ships: the library, the command, the documents and the logo. It is read from the
+  # tree rather than from git, so the gem builds from a copy that has no repository behind it: the
+  # test suite, the CI configuration and the data gem, which is published on its own, are left out.
   spec.files = Dir.chdir(__dir__) do
-    `git ls-files -z`.split("\x0").reject do |path|
-      path.start_with?("spec/", ".github/", "words-data-oewn/", ".") ||
-        %w[Gemfile Gemfile.lock].include?(path)
-    end
+    Dir["{lib,bin}/**/*.rb", "bin/words", "docs/assets/*.svg", "*.md", "LICENSE", "CHANGELOG.md",
+        "examples.rb"]
   end
 
   spec.extra_rdoc_files = %w[CHANGELOG.md LICENSE README.md]

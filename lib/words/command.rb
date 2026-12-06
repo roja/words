@@ -33,7 +33,7 @@ module Words
         end
       end
 
-    private
+      private
 
       def help(out)
         out.puts(USAGE)

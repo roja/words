@@ -1,19 +1,23 @@
-# coding: utf-8
+# frozen_string_literal: true
 
 # local includes
-require File.join(File.dirname(__FILE__), 'synset.rb')
+require File.join(File.dirname(__FILE__), "synset.rb")
 
 module Words
 
+  # A word looked up in a dictionary: the senses it has, in each part of speech, and the base form
+  # it was found under. A word that is also an inflection of another answers both.
   class Homographs
 
-    POS_TO_SYMBOL = {"n" => :noun, "v" => :verb, "a" => :adjective, "r" => :adverb}
-    SYMBOL_TO_POS = POS_TO_SYMBOL.invert
+    # The part of speech each letter of the index files names.
+    POS_TO_SYMBOL = { "n" => :noun, "v" => :verb, "a" => :adjective, "r" => :adverb }.freeze
+    # The letter each part of speech is written with.
+    SYMBOL_TO_POS = POS_TO_SYMBOL.invert.freeze
 
     # A question, its synsets, their count and their ids for each part of speech, defined once
     # here rather than on the class for every set of homographs built: #nouns? asks whether the
     # lemma is used as a noun, #nouns answers its noun senses.
-    SYMBOL_TO_POS.keys.each do |pos|
+    SYMBOL_TO_POS.each_key do |pos|
 
       define_method("#{pos}s?") do
         size(pos).positive?
@@ -42,7 +46,9 @@ module Words
 
     def tagsense_counts
 
-      @tagsense_counts ||= @raw_homographs["tagsense_counts"].split('|').map { |count| { POS_TO_SYMBOL[count[0, 1]] => count[1..-1].to_i }  }
+      @tagsense_counts ||= @raw_homographs["tagsense_counts"].split("|").map do |count|
+        { POS_TO_SYMBOL[count[0, 1]] => count[1..].to_i }
+      end
 
     end
 
@@ -54,7 +60,7 @@ module Words
     # @return [String] The base form, with spaces for the underscores the index writes.
     def lemma(pos = nil)
 
-      @lemma ||= @raw_homographs["lemma"].gsub('_', ' ')
+      @lemma ||= @raw_homographs["lemma"].tr("_", " ")
       return @lemma if pos.nil?
 
       lemmas.fetch(letter_of(pos)) { @lemma }
@@ -67,7 +73,7 @@ module Words
     # @return [Hash<String, String>] The base form of each part of speech.
     def lemmas
 
-      @lemmas ||= (@raw_homographs["lemmas"] || {}).transform_values { |lemma| lemma.gsub('_', ' ') }
+      @lemmas ||= (@raw_homographs["lemmas"] || {}).transform_values { |lemma| lemma.tr("_", " ") }
 
     end
 
@@ -79,7 +85,7 @@ module Words
 
     def to_s
 
-      @to_s ||= [lemma, " " + available_pos.join("/")].join(",")
+      @to_s ||= [lemma, " #{available_pos.join('/')}"].join(",")
 
     end
 
@@ -110,12 +116,11 @@ module Words
 
     def synset_ids(pos = :all)
 
-      @synset_ids ||= @raw_homographs["synset_ids"].split('|')
+      @synset_ids ||= @raw_homographs["synset_ids"].split("|")
 
-      case
-      when SYMBOL_TO_POS.include?(pos.to_sym)
+      if SYMBOL_TO_POS.include?(pos.to_sym)
         @synset_ids.select { |synset_id| synset_id[0, 1] == SYMBOL_TO_POS[pos.to_sym] }
-      when POS_TO_SYMBOL.include?(pos.to_s)
+      elsif POS_TO_SYMBOL.include?(pos.to_s)
         @synset_ids.select { |synset_id| synset_id[0, 1] == pos.to_s }
       else
         @synset_ids
@@ -134,7 +139,7 @@ module Words
     alias senses synsets
     alias sense_ids synset_ids
 
-  private
+    private
 
     # The letter a part of speech is written with in the index files and in a synset id. A
     # satellite adjective answers with the adjectives it hangs from.

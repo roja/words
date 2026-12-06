@@ -140,7 +140,7 @@ module Words
         Archive.new(release).unpack(archive, destination)
       end
 
-    private
+      private
 
       def unknown_name_message(name)
         "there is no dictionary called #{name}. This version fetches: #{RELEASES.keys.join(', ')}."

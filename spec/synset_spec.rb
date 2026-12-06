@@ -114,10 +114,10 @@ RSpec.describe Words::Synset do
     end
   end
 
-  # A dictionary may name no sense for one lemma of a synset, as a sense index that holds the other
-  # lemmas' keys does: the keys that exist are the ones answered, so a caller reading a key per word
-  # gets no nil in the list.
-  describe "the sense keys of a synset the index names one key of" do
+  # A sense key is built from the line the synset is read from, which is where WordNet writes the
+  # lemma, the lexicographer's file and the lemma's own id, so a sense index that names no key for
+  # one lemma leaves the synset's keys whole rather than leaving a nil in the list.
+  describe "the sense keys of a synset its sense index names one key of" do
     # A copy of the fixture with one lemma's line taken out of its sense index.
     def dictionary_without_key(lemma)
       Dir.mktmpdir("words-without-key") do |directory|
@@ -131,15 +131,15 @@ RSpec.describe Words::Synset do
       end
     end
 
-    it "answers the keys it names, and no nil for the lemma it does not" do
+    it "answers a key for every lemma the line names, and no nil" do
       dictionary_without_key("chiropteran") do |directory|
         held = Words::Wordnet.new(:pure, directory)
         synset = held.synset("n02139199")
 
         expect(synset.words).to eq %w[bat chiropteran]
-        expect(synset.sense_keys).to eq ["bat%1:05:00::"]
+        expect(synset.sense_keys).to eq %w[bat%1:05:00:: chiropteran%1:05:00::]
         expect(synset.sense_keys).not_to include nil
-        expect(synset.sense_key("chiropteran")).to be_nil
+        expect(synset.sense_key("chiropteran")).to eq "chiropteran%1:05:00::"
       ensure
         held&.close!
       end

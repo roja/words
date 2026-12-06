@@ -134,33 +134,6 @@ module Words
       by_synset.fetch([letter_of(synset_id), offset_of(synset_id)], []).sort_by { |sense| sense["number"] }
     end
 
-    # The sense keys of the lemmas of a synset, one for each, in the order the lemmas are given.
-    #
-    # Every key is used once, so two lemmas spelled alike take the two keys that name them rather
-    # than the same one twice.
-    #
-    # @param [String] synset_id The id of the synset.
-    # @param [Array<String>] words The lemmas of the synset, as the data file writes them.
-    # @return [Array<String, nil>] The key of each lemma, in order, or nil where the index names none.
-    def keys_for(synset_id, words)
-      unused = senses(synset_id).dup
-      Array(words).map { |word| take_key(unused, synset_id, word) }
-    end
-
-    # The sense key of one lemma in a synset.
-    #
-    # @param [String] synset_id The id of the synset.
-    # @param [String] lemma The lemma inside it, in any case and with spaces or underscores.
-    # @return [String, nil] The sense key, or nil when the dictionary holds no such sense.
-    def key_of(synset_id, lemma)
-      wanted = self.class.normalise_lemma(lemma)
-      senses(synset_id).each do |sense|
-        key = self.class.lemma_of(sense["key"])
-        return sense["key"] if self.class.normalise_lemma(key) == wanted
-      end
-      nil
-    end
-
     # The number of times the senses of a synset were tagged in the semantic concordance.
     #
     # @param [String] synset_id The id of the synset.
@@ -188,20 +161,7 @@ module Words
       File.exist?(File.join(@directory, "index.sense"))
     end
 
-  private
-
-    # The key for one lemma, taken out of the keys not yet used. A lemma whose key has been taken
-    # already keeps the one key the index names for both, as it does for the letter "A" and the
-    # word "a".
-    def take_key(unused, synset_id, word)
-      wanted = self.class.normalise_lemma(word)
-      position = unused.index do |sense|
-        self.class.normalise_lemma(self.class.lemma_of(sense["key"])) == wanted
-      end
-      return key_of(synset_id, word) if position.nil?
-
-      unused.delete_at(position)["key"]
-    end
+    private
 
     def offset_of(synset_id)
       synset_id.to_s[1..].to_i
