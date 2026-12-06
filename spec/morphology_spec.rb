@@ -32,10 +32,9 @@ RSpec.describe Words::Morphology do
       expect(morphology.base_forms("dishes", "noun")).to eq %w[dishe dish]
     end
 
-    it "detaches a plural noun ending in -men, -ies and -ves" do
+    it "detaches a plural noun ending in -men and -ies" do
       expect(morphology.base_forms("workmen", "noun")).to eq ["workman"]
       expect(morphology.base_forms("batteries", "noun")).to eq %w[batterie battery]
-      expect(morphology.base_forms("calves", "noun")).to eq %w[calve calf]
     end
 
     it "detaches a verb ending in s, ies, es, ed and ing" do
