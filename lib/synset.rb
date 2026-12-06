@@ -158,23 +158,25 @@ module Words
 
     end
 
-    # The definition a gloss begins with, without the examples that may follow it. A definition
-    # may hold a semicolon of its own, so the examples are the quoted parts that follow, which
-    # is how the data file marks them.
+    # The definition a gloss begins with, without the examples that may follow it. The data files
+    # put the examples in double quotes after the definition, and they do not always put a
+    # separator before the first of them, so the definition is what comes before the first quote,
+    # less the punctuation that held it.
     #
     # @return [String] The definition of the synset.
     def definition
 
-      @definition ||= gloss.to_s[0, gloss.to_s.index('; "') || gloss.to_s.length].strip
+      @definition ||= gloss.to_s.split('"').first.to_s.sub(/[;,\s]+\z/, "")
 
     end
 
-    # The examples a gloss quotes after its definition.
+    # The examples a gloss quotes after its definition. A quote holds one example, and the files
+    # separate two of them with a semicolon or a comma, or with nothing at all.
     #
     # @return [Array<String>] The examples, or an empty array when the gloss quotes none.
     def examples
 
-      @examples ||= gloss.to_s.scan(/;\s*"([^"]*)"/).flatten
+      @examples ||= gloss.to_s.scan(/"([^"]*)"/).flatten
 
     end
 

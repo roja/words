@@ -91,8 +91,36 @@ RSpec.describe Words::Synset do
       expect(words.synset("n07676602").examples).to eq []
     end
 
-    it "keeps the semicolon a definition ends with where the gloss quotes no example" do
-      expect(words.synset("s00020103").definition).to eq "inaccessible and sparsely populated;"
+    it "drops the punctuation that held the examples the gloss quotes" do
+      expect(words.synset("s00020103").definition).to eq "inaccessible and sparsely populated"
+    end
+
+    # The two glosses below are the shape the data files write where the separator between two
+    # examples is a comma, and where the first example follows the definition with no separator
+    # at all. Both are read through a synset built from a hash the connection would have answered.
+    def synset_with_gloss(gloss)
+      described_class.new("n02139199", words.wordnet_connection, nil,
+                          { "synset_id" => "n02139199", "lexical_filenum" => "05",
+                            "synset_type" => "n", "words" => "bat.0", "relations" => "",
+                            "gloss" => gloss })
+    end
+
+    it "reads examples the data file separates with a comma" do
+      synset = synset_with_gloss("thoroughly or completely; fully; often used as a combining form; " \
+                                 '"well-done beef", "well-satisfied customers"; "well-educated"')
+
+      expect(synset.examples).to eq ["well-done beef", "well-satisfied customers", "well-educated"]
+      expect(synset.definition).to eq "thoroughly or completely; fully; often used as a combining form"
+    end
+
+    it "reads an example that follows the definition with no separator" do
+      synset = synset_with_gloss("set down according to a plan:" \
+                                 '"a carefully laid table with places set for four people"; ' \
+                                 '"stones laid in a pattern"')
+
+      expect(synset.definition).to eq "set down according to a plan:"
+      expect(synset.examples).to eq ["a carefully laid table with places set for four people",
+                                     "stones laid in a pattern"]
     end
 
     it "still reports the whole gloss, which is what it always did" do
