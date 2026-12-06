@@ -77,7 +77,6 @@ PLATFORMS
   x86_64-linux-musl
 
 DEPENDENCIES
-  parallel (~> 1.26)
   rake (~> 13.0)
   rspec (~> 3.13)
   rubocop (~> 1.0)

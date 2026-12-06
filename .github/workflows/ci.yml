@@ -25,6 +25,8 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - name: Run the fast tier
+        env:
+          BUNDLE_WITHOUT: lint
         run: bundle exec rspec --tag ~slow --tag ~nightly
 
   lint:

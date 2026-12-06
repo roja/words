@@ -4,6 +4,9 @@ source "https://rubygems.org/"
 
 gemspec
 
-# RuboCop resolves its dependencies to releases that need Ruby 3.3 or newer. The suite
-# runs from one lockfile down to Ruby 3.1, so its helper is held at its 1.x line.
-gem "parallel", "~> 1.26"
+# The linter needs a newer Ruby than the oldest version the gem supports, so it lives in
+# its own group: the suite runs everywhere with `BUNDLE_WITHOUT=lint`, and the lint job
+# installs it.
+group :lint do
+  gem "rubocop", "~> 1.0", require: false
+end
