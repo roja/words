@@ -17,6 +17,13 @@ module Words
     # The first digit of a sense key names the part of speech, which the file writes as a number.
     SENSE_TYPE_TO_POS = { "1" => "n", "2" => "v", "3" => "a", "4" => "r", "5" => "s" }.freeze
 
+    # The letter each part of speech answers in a synset id, in the order a lookup reports them.
+    POS_LETTERS = %w[n v a r].freeze
+
+    # The letter a sense of that part of speech is kept under. A satellite adjective hangs from a
+    # head adjective in the same data file, and its keys are read with the adjectives'.
+    LETTER_OF = { "n" => "n", "v" => "v", "a" => "a", "s" => "a", "r" => "r" }.freeze
+
     class << self
 
       # Reads the sense index of the dictionary in the directory given.
@@ -76,18 +83,20 @@ module Words
     # @param [String, Pathname] directory The directory holding the dictionary's data files.
     def initialize(directory)
       @directory = File.expand_path(directory.to_s)
-      @by_offset = read
+      @by_synset = read
     end
 
     # The senses of a synset, in the order the dictionary numbers them.
     #
-    # A synset id names its synset by the offset of its line, which is what the sense index
-    # holds, so the part of speech letter it begins with is not needed to find them.
+    # A byte offset is what the sense index holds, and it is per data file: the same offset names
+    # one synset in `data.noun` and another in `data.verb`. A synset is therefore found by the
+    # part of speech its id begins with as well as by its offset, and the part of speech comes
+    # from each sense key rather than from the line it shares an offset with.
     #
     # @param [String] synset_id The id of the synset.
     # @return [Array<Hash>] The senses, each with its key, its number and its count.
     def senses(synset_id)
-      @by_offset.fetch(offset_of(synset_id), []).sort_by { |sense| sense["number"] }
+      @by_synset.fetch([letter_of(synset_id), offset_of(synset_id)], []).sort_by { |sense| sense["number"] }
     end
 
     # The sense keys of the lemmas of a synset, one for each, in the order the lemmas are given.
@@ -125,6 +134,20 @@ module Words
       senses(synset_id).sum { |sense| sense["count"] }
     end
 
+    # The number of times one lemma of a synset was tagged, which is the count a word's frequency
+    # is made of. A synset carries the counts of every word it lists, and a lookup of one of them
+    # takes only that one's.
+    #
+    # @param [String] synset_id The id of the synset.
+    # @param [String] lemma The lemma inside it, in any case and with spaces or underscores.
+    # @return [Integer] The count, zero when the synset holds no such sense.
+    def count_of_lemma(synset_id, lemma)
+      wanted = self.class.normalise_lemma(lemma)
+      senses(synset_id)
+        .select { |sense| self.class.normalise_lemma(self.class.lemma_of(sense["key"])) == wanted }
+        .sum { |sense| sense["count"] }
+    end
+
     # @return [true, false] Whether the dictionary ships a sense index.
     def present?
       File.exist?(File.join(@directory, "index.sense"))
@@ -149,19 +172,27 @@ module Words
       synset_id.to_s[1..].to_i
     end
 
+    # The part of speech a synset id is of, as the letter its senses are kept under.
+    def letter_of(synset_id)
+      LETTER_OF.fetch(synset_id.to_s[0, 1]) { synset_id.to_s[0, 1] }
+    end
+
     def read
       path = File.join(@directory, "index.sense")
       return {} unless File.exist?(path)
 
       File.readlines(path, chomp: true).each_with_object({}) do |line, table|
-        fields = line.split
-        next if fields.length < 2
-
         sense = self.class.parse_line(line)
         next if sense.nil?
 
-        (table[fields[1].to_i] ||= []) << sense
+        (table[kept_under(sense["key"], line.split[1])] ||= []) << sense
       end
+    end
+
+    # The synset a sense belongs to, as the pair its senses are kept under: the letter of the part
+    # of speech its key names, and the offset of the line it sits at.
+    def kept_under(key, offset)
+      [LETTER_OF[self.class.pos_of(key)], offset.to_i]
     end
 
   end
