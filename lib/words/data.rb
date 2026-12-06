@@ -85,6 +85,8 @@ module Words
       def install(name, archive = nil)
         release = self.release(name)
         destination = directory(release)
+        return destination if archive.nil? && Archive.installed?(destination, release)
+
         archive ||= download(release)
         verify(archive, release.sha256)
         unpack(release, archive, destination)

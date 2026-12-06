@@ -201,6 +201,22 @@ RSpec.describe Words::Data do
     end
   end
 
+  # A dictionary is 12 MB, so a second ask for one that is already installed answers without
+  # fetching it again.
+  it "does not fetch a dictionary that is already installed" do
+    release = described_class::RELEASES.fetch("princeton-3.0")
+    destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+    FileUtils.mkdir_p(destination)
+    FileUtils.touch(File.join(destination, "data.noun"))
+    File.write(File.join(destination, Words::Data::NOTICE_FILE), "Archive SHA-256: #{release.sha256}\n")
+
+    with_data_dir(@data_dir) do
+      allow(described_class).to receive(:download).and_raise("the archive was fetched again")
+
+      expect(described_class.install("princeton-3.0")).to eq destination
+    end
+  end
+
   it "refuses the name of a dictionary it does not fetch" do
     expect { described_class.install("princeton-9.9") }
       .to raise_error(Words::BadWordnetDataset, /there is no dictionary called princeton-9.9.*princeton-3.0/)

@@ -17,6 +17,17 @@ module Words
         @release = release
       end
 
+      # Whether a release is installed where it belongs, as the notice beside it records it.
+      #
+      # @param [String] destination The directory a release is installed in.
+      # @param [Release] release The dictionary wanted.
+      # @return [true, false] Whether the copy there is the one this version would fetch.
+      def self.installed?(destination, release)
+        notice = File.join(destination, NOTICE_FILE)
+        File.exist?(File.join(destination, "data.noun")) && File.exist?(notice) &&
+          File.read(notice).include?(release.sha256)
+      end
+
       # Unpacks the dictionary's data files, its licence and the notice it travels with into the
       # directory given, replacing what was there.
       #
@@ -79,7 +90,8 @@ module Words
       # Writes the notice the dictionary travels with: what it is, where it came from, and the
       # terms it is distributed under.
       def write_notice(staging)
-        notice = "#{@release.name}, fetched from #{@release.url}\n\n#{@release.attribution}\n"
+        notice = "#{@release.name}, fetched from #{@release.url}\n\n" \
+                 "Archive SHA-256: #{@release.sha256}\n\n#{@release.attribution}\n"
         File.write(File.join(staging, NOTICE_FILE), notice)
       end
 
