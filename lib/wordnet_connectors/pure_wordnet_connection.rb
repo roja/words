@@ -6,7 +6,7 @@ module Words
   class PureWordnetConnection
 
     # A syllable of a synset id: a part of speech letter and the eight digits of its offset.
-    SYNSET_ID = /\A[nvas]\d{8}\z/
+    SYNSET_ID = /\A[nvras]\d{8}\z/
 
   # Convert single letter POS to it's multi-letter equivilent. A satellite adjective shares the
   # adjective data file with the rest.

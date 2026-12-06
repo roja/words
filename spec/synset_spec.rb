@@ -20,6 +20,10 @@ RSpec.describe Words::Synset do
       expect(words.synset("s00020103").words).to eq %w[outback remote]
     end
 
+    it "reads an adverb, whose id begins with r" do
+      expect(words.synset("r00085811").words).to eq %w[quickly rapidly speedily chop-chop apace]
+    end
+
     it "reads the same synset from the adjective letter the index gives it" do
       expect(words.synset("a00020103").words).to eq words.synset("s00020103").words
     end
