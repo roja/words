@@ -56,6 +56,19 @@ released version is the one in `lib/words/version.rb`.
 
 ### Fixed
 
+- `words data install` never writes outside the dictionary it installs: the archive is fetched
+  into a temporary directory of its own, created exclusively, removed afterwards whether the fetch
+  finished or not, and a link planted where an archive used to go is no longer followed.
+- An install of a dictionary runs under a lock, one at a time, and replaces the copy that is there
+  by renaming it aside and renaming the new one in, so two installs at once both succeed and a
+  reader opening the dictionary during a re-install finds one copy or the other rather than none.
+- A fetch or an install that cannot finish says what to do about it, in one line: a machine with
+  no network or a proxy that says no is told about `HTTPS_PROXY` and about installing an archive
+  it already has, and a directory it cannot write is named. Neither prints a stack trace.
+- An archive is a dictionary only when it carries the data files and the licence they are read
+  under, and one that lays its files out in directories under the data directory unpacks rather
+  than failing. A dictionary that has lost one of its files is installed again rather than taken
+  for whole.
 - A lemma that holds a dot of its own is read whole. Only the last dot of a synset's entry
   separates the lemma from its lexical id, so `"H. pylori"`, `"a.m."` and `"d.o.a."` are no longer
   cut at every dot, and the sense keys of 444 synsets are named again.

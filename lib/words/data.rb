@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require "fileutils"
 require "net/http"
 require "tmpdir"
 require "uri"
@@ -8,6 +9,7 @@ require "uri"
 require_relative "data/releases"
 require_relative "data/archive"
 require_relative "data/data_gem"
+require_relative "data/fetch"
 
 module Words
 
@@ -19,15 +21,14 @@ module Words
   # written out again here.
   module Data
 
-    # The largest archive this version will read, so a reply from the network that is not a
-    # dictionary is refused before it is written.
-    MAXIMUM_BYTES = 64 * 1024 * 1024
-    # How many redirects a download follows before it gives up.
-    REDIRECTS = 5
     # The file a dictionary's licence is unpacked to.
     LICENCE_FILE = "LICENSE"
     # The file naming the dictionary and the terms it is distributed under.
     NOTICE_FILE = "NOTICE.txt"
+    # What an install fails with when the file system will not take it.
+    FILE_FAILURES = [
+      SystemCallError, IOError
+    ].freeze
 
     class << self
 
@@ -80,20 +81,28 @@ module Words
 
       # Fetches a dictionary and unpacks it, replacing the copy already installed.
       #
+      # One install of a dictionary runs at a time. A second waits for the first and then answers
+      # with the copy that is there, so two programs asking at once both succeed rather than one
+      # tripping over the other's unpacking.
+      #
       # @param [String] name The name of a release, as RELEASES holds it.
       # @param [String, nil] archive An archive already downloaded, which is verified and unpacked
       #   rather than fetched again.
       # @return [String] The directory the dictionary was installed in.
-      # @raise [BadWordnetDataset] If the name is unknown or the archive is not the one expected.
+      # @raise [BadWordnetDataset] If the name is unknown, the archive is not the one expected, or
+      #   the machine cannot fetch or write it.
       def install(name, archive = nil)
         release = self.release(name)
         destination = directory(release)
-        return destination if archive.nil? && Archive.installed?(destination, release)
 
-        archive ||= download(release)
-        verify(archive, release.sha256)
-        unpack(release, archive, destination)
-        destination
+        with_install_lock(destination) do
+          next destination if archive.nil? && Archive.installed?(destination, release)
+
+          with_archive(release, archive) { |path| unpack(release, path, destination) }
+          destination
+        end
+      rescue *FILE_FAILURES => e
+        raise BadWordnetDataset, file_message(destination, e)
       end
 
       # The release of that name.
@@ -103,26 +112,6 @@ module Words
       # @raise [BadWordnetDataset] If this version fetches no dictionary of that name.
       def release(name)
         RELEASES.fetch(name) { raise BadWordnetDataset, unknown_name_message(name) }
-      end
-
-      # Fetches a release's archive into a temporary file, following redirects.
-      #
-      # @param [Release] release The dictionary to fetch.
-      # @return [String] The path of the file fetched.
-      # @raise [BadWordnetDataset] If the reply is not the archive, or redirects too often.
-      def download(release)
-        uri = URI.parse(release.url)
-        path = File.join(Dir.tmpdir, "words-#{release.directory}-#{Process.pid}.tar.gz")
-
-        REDIRECTS.times do
-          redirect = fetch(uri, path)
-          return path if redirect.nil?
-
-          uri = redirect
-        end
-
-        raise BadWordnetDataset, "the download of #{release.name} redirected more than #{REDIRECTS} " \
-                                 "times: #{release.url}"
       end
 
       # Checks an archive against the digest recorded for it.
@@ -157,39 +146,40 @@ module Words
         "there is no dictionary called #{name}. This version fetches: #{RELEASES.keys.join(', ')}."
       end
 
-      # Fetches one address into a file: nil when the body was written there, or the address a
-      # redirect points at.
-      def fetch(uri, path)
-        redirect = nil
-        Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https") do |http|
-          http.request(Net::HTTP::Get.new(uri.request_uri)) do |response|
-            redirect = answer(response, uri, path)
-          end
-        end
-        redirect
-      end
-
-      def answer(response, uri, path)
-        case response
-        when Net::HTTPSuccess then write_body(response, path, uri)
-        when Net::HTTPRedirection then URI.join(uri.to_s, response["location"])
-        else
-          raise BadWordnetDataset, "#{uri} answered #{response.code} #{response.message}, so there " \
-                                   "is no archive to unpack."
+      # Runs the block holding this dictionary's install lock, so that an install of it waits for
+      # one already running rather than unpacking into the same directory at the same time. The
+      # lock is a file beside the dictionary, and it is left in place: it holds nothing.
+      def with_install_lock(destination)
+        FileUtils.mkdir_p(File.dirname(destination))
+        File.open("#{destination}.lock", File::RDWR | File::CREAT, 0o644) do |lock|
+          lock.flock(File::LOCK_EX)
+          yield
         end
       end
 
-      def write_body(response, path, uri)
-        size = 0
-        File.open(path, "wb") do |file|
-          response.read_body do |chunk|
-            size += chunk.bytesize
-            raise BadWordnetDataset, "#{uri} answered more than #{MAXIMUM_BYTES} bytes" if size > MAXIMUM_BYTES
-
-            file.write(chunk)
-          end
+      # Yields the path of a released archive: the one named, or one fetched into a temporary
+      # directory of its own, which is removed afterwards whatever happens. A download therefore
+      # leaves no archive behind, whether it finished or not, and its name is one no other program
+      # can know in advance to plant a link at.
+      def with_archive(release, archive)
+        unless archive.nil?
+          verify(archive, release.sha256)
+          return yield(archive)
         end
-        nil
+
+        Dir.mktmpdir("words-#{release.directory}-") do |directory|
+          path = File.join(directory, "archive.tar.gz")
+          Fetch.to(release, path)
+          verify(path, release.sha256)
+          yield path
+        end
+      end
+
+      # What to do when the machine will not take the files, rather than only that it did not.
+      def file_message(destination, error)
+        "could not install a dictionary in #{destination}: #{error.message}. Name a directory this " \
+          "account can write with WORDS_DATA_DIR, and one with room for the archive and the " \
+          "dictionary beside it."
       end
 
     end

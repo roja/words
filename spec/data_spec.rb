@@ -170,7 +170,8 @@ RSpec.describe Words::Data do
 
     # The notice travels with the data: what it is, where it came from, and the terms.
     it "writes the notice the dictionary travels with" do
-      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n")
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n",
+                     "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")
       destination = File.join(@data_dir, "wordnet", "princeton-3.0")
 
       described_class.unpack(release, path, destination)
@@ -185,14 +186,15 @@ RSpec.describe Words::Data do
       path = archive("WordNet-3.0/README" => "nothing here\n")
 
       expect { described_class.unpack(release, path, File.join(@data_dir, "princeton-3.0")) }
-        .to raise_error(Words::BadWordnetDataset, %r{holds no files under WordNet-3\.0/dict})
+        .to raise_error(Words::BadWordnetDataset, %r{holds no data files under WordNet-3\.0/dict})
     end
 
     it "replaces the dictionary that was installed before" do
       destination = File.join(@data_dir, "wordnet", "princeton-3.0")
       FileUtils.mkdir_p(destination)
       FileUtils.touch(File.join(destination, "old.noun"))
-      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n")
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n",
+                     "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")
 
       described_class.unpack(release, path, destination)
 
@@ -238,11 +240,11 @@ RSpec.describe Words::Data do
     release = described_class::RELEASES.fetch("princeton-3.0")
     destination = File.join(@data_dir, "wordnet", "princeton-3.0")
     FileUtils.mkdir_p(destination)
-    FileUtils.touch(File.join(destination, "data.noun"))
+    Words::Data::Archive::REQUIRED_FILES.each { |name| FileUtils.touch(File.join(destination, name)) }
     File.write(File.join(destination, Words::Data::NOTICE_FILE), "Archive SHA-256: #{release.sha256}\n")
 
     with_data_dir(@data_dir) do
-      allow(described_class).to receive(:download).and_raise("the archive was fetched again")
+      allow(Net::HTTP).to receive(:start) { raise "the archive was fetched again" }
 
       expect(described_class.install("princeton-3.0")).to eq destination
     end
