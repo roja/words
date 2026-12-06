@@ -1,0 +1,38 @@
+# Changelog
+
+The changes a user of the gem sees. The version here is the one this work is heading for; the
+released version is the one in `VERSION`.
+
+## 1.0.0 (unreleased)
+
+### Added
+
+- `Words::Wordnet#synset(synset_id)` reaches a synset by its id, without looking a word up first.
+  This is danielrekshan's change from his fork of January 2012, folded in with thanks.
+- `Words::Synset#definition` and `Words::Synset#examples` report the definition and the examples a
+  gloss holds, one apart from the other. `#gloss` still reports the whole of it as before.
+
+### Changed
+
+- `Words::Synset#words` reports a satellite adjective's lemma without the marker the data files
+  write after it, so `fast(a)` reads `fast`, the way WordNet's own tools report it.
+- `Words::Synset#lexical_category` is spelled as the word is spelled. `#lexical_catagory` is kept
+  as a deprecated alias, so a call written against the old name goes on working.
+
+### Fixed
+
+- `Words::Synset#lexical_ids` answers with the lexical ids of a synset's words rather than with
+  the words themselves, and no longer overwrites the list of words when it is called first.
+- `Words::Relation#relation_type?` answers whether a relation is of a given type, by its name or by
+  the symbol the data files use, instead of failing on an undefined variable.
+- The methods for each part of speech and each relation type are defined once, when the gem loads,
+  rather than on the class for every object built out of the dictionary.
+- `Words::Wordnet#synset` answers `nil` for an id the dictionary does not hold, rather than reading
+  whichever synset happens to lie at that offset.
+
+### Removed
+
+- The Tokyo Cabinet backend and the `rufus-tokyo` dependency.
+- Evocations, whose dataset the WordNet Evocation Project no longer publishes.
+  `Words::Wordnet#evocations?` remains and answers `false`.
+- The `build_wordnet` command, which wrote into the installed gem.

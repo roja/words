@@ -25,9 +25,7 @@ Gem::Specification.new do |spec|
     end
   end
 
-  spec.extra_rdoc_files = %w[LICENSE README.markdown]
-  spec.bindir = "bin"
-  spec.executables = ["build_wordnet"]
+  spec.extra_rdoc_files = %w[CHANGELOG.md LICENSE README.markdown]
   spec.require_paths = ["lib"]
 
   spec.add_development_dependency "rake", "~> 13.0"

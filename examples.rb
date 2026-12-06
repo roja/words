@@ -7,7 +7,7 @@ require 'lib/words.rb'
 
 if __FILE__ == $0
 
-  wordnet = Words::Wordnet.new #:tokyo
+  wordnet = Words::Wordnet.new
 
     puts wordnet.connected?
     wordnet.close!
@@ -43,12 +43,9 @@ if __FILE__ == $0
 
     puts wordnet.find('jkashdfajkshfksjdhf')
 
-    if wordnet.evocations?
-      puts wordnet.find("broadcast").senses.first.evocations
-  puts wordnet.find("broadcast").senses.first.evocations.means
-  puts wordnet.find("broadcast").senses.first.evocations[1].inspect
-  puts wordnet.find("broadcast").senses.first.evocations[20][:destination].words
-    end
+    puts wordnet.find('bat').nouns.first.definition
+    puts wordnet.find('bat').nouns.first.examples.inspect
+    puts wordnet.synset('n02139199').words.inspect
 
     wordnet.close!
 
