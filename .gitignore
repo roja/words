@@ -23,3 +23,11 @@ nbproject
 
 ## PROJECT::SPECIFIC
 data
+
+## BUNDLER
+/.bundle/
+/vendor/bundle
+*.gem
+
+## BUILD OUTPUT
+tmp/
