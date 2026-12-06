@@ -120,6 +120,11 @@ Heres a few little examples of using words within your programs.
     synset.words # => ["bat"]
     synset.definition # => a club used for hitting a ball in various games
 
+    # an inflected form reaches the word it comes from, through the dictionary's own exception
+    # lists and WordNet's rules for regular endings
+    data.find("mice").lemma # => "mouse"
+    data.lemmatize("mice") # => "mouse"
+
     data.close!
     
 These and more examples are available from within the examples.rb file!        

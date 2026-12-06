@@ -32,16 +32,20 @@ Metrics/BlockLength:
     - 'spec/**/*'
     - '**/*.gemspec'
 
-# The frozen byte-offset table in the pure connector is data rather than code: an index
-# built from the dataset replaces it, so its layout is left alone until then. The dataset
-# builder beside it is left alone too, since it goes with the Tokyo backend.
+# The connector still carries the wide spacing of the 2010 code around its one frozen table of
+# part-of-speech letters, which is data rather than code.
 Layout/SpaceAroundOperators:
   Exclude:
     - lib/wordnet_connectors/pure_wordnet_connection.rb
-    - bin/build_wordnet
 Style/NumericLiterals:
   Exclude:
     - lib/wordnet_connectors/pure_wordnet_connection.rb
+
+# The index and a synset each read one file format: where a group of entries begins, what an entry
+# holds, the columns of one, and the parts of a synset line. Each is one object's job, so the
+# length they need is allowed rather than the work split by count.
+Metrics/ClassLength:
+  Max: 130
 
 # The offences still in the code; shrink the file by fixing them rather than by widening it.
 inherit_from: .rubocop_todo.yml

@@ -5,6 +5,7 @@ require 'pathname'
 
 # Local includes
 require File.join(File.dirname(__FILE__), 'homographs.rb')
+require File.join(File.dirname(__FILE__), 'morphology.rb')
 require File.join(File.dirname(__FILE__), 'edition.rb')
 require File.join(File.dirname(__FILE__), 'index_cache.rb')
 require File.join(File.dirname(__FILE__), 'dictionary_index.rb')
@@ -60,7 +61,8 @@ module Words
 
     end
 
-  # Locates the set of homographs within wordnet specific to the term entered.
+  # Locates the set of homographs within wordnet specific to the term entered. A term the
+  # dictionary does not hold is looked for again as an inflected form: "mice" finds "mouse".
   #
   # @param [String] term The specific term that is desired from within wordnet. This is caps insensative & we do a small amount of cleanup.
   # @return [Homographs] An object encaptulating the homographs of the desired term. If the term cannot be located within wordnet then nil is returned.
@@ -84,6 +86,20 @@ module Words
       raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
         synset_hash = @wordnet_connection.synset(synset_id)
         Synset.new(synset_id, @wordnet_connection, nil, synset_hash) unless synset_hash.nil?
+
+    end
+
+  # Returns the base form of a word: the form the dictionary holds, where the word entered is an
+  # inflection of it.
+  #
+  # @param [String] term The word to lemmatize, in any case.
+  # @return [String, nil] The base form the dictionary holds, or nil when it holds none.
+  # @raise [NoWordnetConnection] If there is currently no wordnet connection.
+    def lemmatize(term)
+
+      raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
+        homographs = @wordnet_connection.homographs(term)
+        homographs["lemma"] unless homographs.nil?
 
     end
 
