@@ -83,15 +83,16 @@ module Words
 
     end
 
-    # How often the senses of a word were tagged in the semantic concordance, which is the count
-    # a word's frequency in the corpus is made of. A dictionary that ships no sense index answers
-    # zero.
+    # How often the word was tagged in the semantic concordance, which is the count a word's
+    # frequency in the corpus is made of. It is the count of the word asked for, or of the base
+    # form it was found under, and not of the other words that share its synsets. A dictionary
+    # that ships no sense index answers zero.
     #
     # @param [Symbol, String] pos One part of speech, or :all for every one of them.
     # @return [Integer] The count.
     def frequency(pos = :all)
 
-      synsets(pos).sum(&:frequency)
+      synset_ids(pos).sum { |synset_id| @wordnet_connection.lemma_frequency(synset_id, lemma(synset_id[0])) }
 
     end
 
@@ -135,10 +136,12 @@ module Words
 
   private
 
-    # The letter a part of speech is written with in the index files and in a synset id.
+    # The letter a part of speech is written with in the index files and in a synset id. A
+    # satellite adjective answers with the adjectives it hangs from.
     def letter_of(pos)
 
-      SYMBOL_TO_POS[pos.to_sym] || pos.to_s
+      letter = SYMBOL_TO_POS[pos.to_sym] || pos.to_s
+      letter == "s" ? "a" : letter
 
     end
 

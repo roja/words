@@ -202,8 +202,10 @@ module Words
 
     end
 
-    # How often the senses of the synset were tagged in the semantic concordance, which is what
-    # its frequency in the corpus counts. A dictionary that ships no sense index answers zero.
+    # How often the senses of the synset were tagged in the semantic concordance: the counts of
+    # every lemma it holds, added up. A word's own count is `Words::Homographs#frequency`, which
+    # asks for one lemma rather than the whole synset. A dictionary that ships no sense index
+    # answers zero.
     #
     # @return [Integer] The count.
     def frequency

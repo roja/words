@@ -87,14 +87,14 @@ be
 goose
 ```
 
-- How often a word was tagged in the semantic concordance, the frequency that was asked for in 2011.
+- How often a word was tagged in the semantic concordance, the frequency that was asked for in 2011. It counts the word's own senses, not the other words that share its synsets.
 
 ```sh
 ruby -rwords -e 'puts Words::Wordnet.new.find("mouse").frequency'
 ```
 
 ```text
-21
+14
 ```
 
 Point the gem at a dictionary of your own and it reads it where it lies. It recognises the edition from the notice WordNet prints at the head of its files.
