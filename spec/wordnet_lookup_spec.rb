@@ -49,6 +49,14 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
       end
     end
 
+    it "names a sense by its key, and counts how often it was tagged" do
+      mouse = words.find("mouse").nouns.first
+
+      expect(mouse.sense_keys).to eq ["mouse%1:05:00::"]
+      expect(mouse.sense_key("mouse")).to eq "mouse%1:05:00::"
+      expect(mouse.frequency).to eq 14
+    end
+
     it "reaches a base form the rules of detachment make" do
       expect(words.find("animals").lemma).to eq "animal"
       expect(words.lemmatize("animals")).to eq "animal"
@@ -112,6 +120,13 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
                                        n01735275 n00457458 n03665363 n02508570 n02186102
                                        v01462895 v00008303 v01463283 v01463158 v01462634
                                      ])
+    end
+
+    it "names a sense by its key, and counts nothing where the edition holds no counts" do
+      mouse = words.find("mouse").nouns.first
+
+      expect(mouse.sense_keys).to eq ["mouse%1:05:00::"]
+      expect(mouse.frequency).to be_zero
     end
 
     it "reaches a base form, through the rules and through the exception lists" do

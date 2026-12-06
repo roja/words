@@ -6,6 +6,7 @@ require 'pathname'
 # Local includes
 require File.join(File.dirname(__FILE__), 'homographs.rb')
 require File.join(File.dirname(__FILE__), 'morphology.rb')
+require File.join(File.dirname(__FILE__), 'sense_index.rb')
 require File.join(File.dirname(__FILE__), 'edition.rb')
 require File.join(File.dirname(__FILE__), 'index_cache.rb')
 require File.join(File.dirname(__FILE__), 'dictionary_index.rb')
