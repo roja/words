@@ -151,12 +151,21 @@ module Words
       offsets = {}
       File.open(path, "rb") do |file|
         while (line = file.gets)
-          next unless line =~ /\A\S+ [a-z] /
+          next unless entry_line?(line)
 
           offsets[self.class.key_for(self.class.lemma_of(line))] ||= file.pos - line.bytesize
         end
       end
       offsets
+    end
+
+    # Whether a line of an index file is an entry: the notice at the head of the file is
+    # indented, and an entry is a lemma, then the part of speech it belongs to.
+    def entry_line?(line)
+      return false if line.getbyte(0) == 32
+
+      space = line.index(" ")
+      !space.nil? && space.positive? && line.getbyte(space + 1).between?(97, 122)
     end
 
     def index_path(pos)

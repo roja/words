@@ -36,8 +36,12 @@ module Words
         nil # no home directory to cache under, so the index is read afresh each time
       end
 
-      # A digest of the files an index is read from: two dictionaries that differ in any of them
-      # are never taken for one another.
+      # A digest of the files an index is read from, by their names, sizes and modification
+      # times: cheap, where reading them again would cost more than the copy it names.
+      #
+      # The digest only names the copy. What makes the copy safe to use is the check in
+      # #read: every position in it must still land on an entry that begins with the same
+      # characters, so a copy named for files it does not fit is never used, whatever its name.
       #
       # @param [String] directory The directory holding a dictionary's data files.
       # @return [String] The digest, as hexadecimal.
@@ -47,7 +51,8 @@ module Words
           path = File.join(directory, name)
           next unless File.exist?(path)
 
-          digest << name << "\n" << File.binread(path)
+          stat = File.stat(path)
+          digest << "#{name}:#{stat.size}:#{stat.mtime.to_i}.#{stat.mtime.nsec}\n"
         end
         digest.hexdigest
       end
