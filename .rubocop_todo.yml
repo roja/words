@@ -200,13 +200,6 @@ Lint/IneffectiveAccessModifier:
   Exclude:
     - 'lib/words.rb'
 
-# Offence count: 2
-# This cop supports safe autocorrection (--autocorrect).
-Lint/ScriptPermission:
-  Exclude:
-    - 'bin/build_wordnet'
-    - 'examples.rb'
-
 # Offence count: 1
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: ContextCreatingMethods, MethodCreatingMethods.
