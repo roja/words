@@ -101,6 +101,11 @@ Heres a few little examples of using words within your programs.
     # to specify a wordnet path Words::Words.new(:pure, '/path/to/wordnet')
     # to specify the tokyo dataset Words::Words.new(:pure, :search, '/path/to/data.tct')
 
+    # The dictionary may be Princeton WordNet 3.0 or 3.1, or Open English WordNet. Its edition
+    # is read from the dictionary itself, and an edition this gem does not know is refused
+    # rather than guessed at. The lookup index is built from the dictionary's own files the
+    # first time it is opened, and kept under ~/.cache/words after that.
+
     # play with connections
     data.connected? # => true
     data.close!
