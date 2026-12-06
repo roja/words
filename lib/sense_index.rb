@@ -84,6 +84,7 @@ module Words
     def initialize(directory)
       @directory = File.expand_path(directory.to_s)
       @by_synset = read
+      fill_counts
     end
 
     # The senses of a synset, in the order the dictionary numbers them.
@@ -193,6 +194,41 @@ module Words
     # of speech its key names, and the offset of the line it sits at.
     def kept_under(key, offset)
       [LETTER_OF[self.class.pos_of(key)], offset.to_i]
+    end
+
+    # Fills in the counts an edition's own sense index does not carry, from the cntlist beside it.
+    #
+    # Open English WordNet writes every count as zero, and has no concordance of its own; the counts
+    # Princeton holds for its senses travel in a cntlist, in Princeton's own shape, carried across by
+    # sense key. A count the index already holds is never replaced, so this can only add what the
+    # edition lacks, and a sense no cntlist names keeps the count its index gives.
+    def fill_counts
+      path = File.join(@directory, "cntlist")
+      return unless File.exist?(path)
+
+      counts = counts_in(path)
+      return if counts.empty?
+
+      @by_synset.each_value { |senses| senses.each { |sense| fill(sense, counts) } }
+    end
+
+    # The counts a cntlist holds, by sense key.
+    def counts_in(path)
+      counts = {}
+      File.foreach(path) do |line|
+        count, key, = line.split
+        counts[key] = count.to_i if key
+      end
+      counts
+    end
+
+    # A sense whose index gives no count takes the one the cntlist carries for it, and a sense the
+    # cntlist does not name keeps the count its index gives.
+    def fill(sense, counts)
+      return unless sense["count"].zero?
+
+      carried = counts[sense["key"]]
+      sense["count"] = carried if carried
     end
 
   end
