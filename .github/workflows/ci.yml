@@ -73,9 +73,8 @@ jobs:
           curl -sSLo oewn.zip https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025.zip
           mkdir -p "$RUNNER_TEMP/oewn"
           unzip -q oewn.zip -d "$RUNNER_TEMP/oewn"
-          mv "$RUNNER_TEMP/oewn/english-wordnet-2025" "$RUNNER_TEMP/oewn/dict"
+          echo "WORDS_OEWN=$(dirname "$(find "$RUNNER_TEMP/oewn" -name data.noun | head -n 1)")" >> "$GITHUB_ENV"
       - name: Run the slow tier against both editions
         env:
           WORDS_WORDNET: ${{ runner.temp }}/wn30/dict
-          WORDS_OEWN: ${{ runner.temp }}/oewn/dict
         run: bundle exec rspec --tag slow
