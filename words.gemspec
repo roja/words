@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
+require_relative "lib/words/version"
+
 Gem::Specification.new do |spec|
   spec.name = "words"
-  spec.version = File.read(File.expand_path("VERSION", __dir__)).strip
+  spec.version = Words::VERSION
   spec.authors = ["Roja Buck"]
   spec.email = ["roja@arbia.co.uk"]
 
