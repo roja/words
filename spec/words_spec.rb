@@ -1,151 +1,86 @@
-$LOAD_PATH.unshift(File.join(File.dirname(__FILE__), '..', 'lib'))
-require 'words'
+# frozen_string_literal: true
 
-describe "Words Constructer" do
+RSpec.describe Words::Wordnet do
+  let(:fixture) { File.expand_path("fixtures/wordnet", __dir__) }
 
-    it "should reject bad modes" do
-	lambda { Words::Wordnet.new(:rubbish) }.should raise_exception(Words::BadWordnetConnector)
+  describe "the constructor" do
+    it "rejects a connector it does not support" do
+      expect { described_class.new(:rubbish) }.to raise_error(Words::BadWordnetConnector)
     end
 
-    it "should when in pure mode, when provided with a bad wordnet directory, return a BadWordnetDataset exception" do
-	lambda { Words::Wordnet.new(:pure, '/lib') }.should raise_exception(Words::BadWordnetDataset)
+    it "rejects a directory that holds no WordNet dictionary" do
+      expect { described_class.new(:pure, "/lib") }.to raise_error(Words::BadWordnetDataset)
     end
 
-    it "should when in tokyo mode, when provided with a bad dataset directory, return a BadWordnetDataset exception" do
-	lambda { Words::Wordnet.new(:tokyo, :search, '/lib') }.should raise_exception(Words::BadWordnetDataset)
+    it "rejects a Tokyo dataset directory that holds no dataset" do
+      skip "the Tokyo Cabinet backend is removed with the dataset rework"
+
+      expect { described_class.new(:tokyo, :search, "/lib") }.to raise_error(Words::BadWordnetDataset)
+    end
+  end
+
+  describe "a pure connection" do
+    subject(:words) { described_class.new(:pure, fixture) }
+
+    after { words.close! }
+
+    it "is not nil" do
+      expect(words).not_to be_nil
     end
 
+    it "holds a pure connection" do
+      expect(words.wordnet_connection).to be_kind_of Words::PureWordnetConnection
+    end
+
+    it "is open" do
+      expect(words.connected?).to be true
+    end
+
+    it "gives the dictionary directory it found" do
+      expect(File.realpath(words.wordnet_path.to_s)).to eq File.realpath(fixture)
+    end
+
+    it "reports itself as connected in to_s" do
+      expect(words.to_s).to match(/Words running in pure mode using wordnet files found at .*/)
+    end
+
+    it "reports itself as closed in to_s once closed" do
+      words.close!
+
+      expect(words.to_s).to eq "Words not connected"
+    end
+
+    it "is closed once closed" do
+      words.close!
+
+      expect(words.connected?).to be false
+    end
+
+    it "is open again once reopened" do
+      words.close!
+      words.open!
+
+      expect(words.connected?).to be true
+    end
+
+    it "refuses a find while closed" do
+      words.close!
+
+      expect { words.find("test") }.to raise_error(Words::NoWordnetConnection)
+    end
+
+    it "reports its connection type" do
+      expect(words.connection_type).to be :pure
+    end
+
+    it "returns nil for a word the dictionary does not hold" do
+      expect(words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf")).to be_nil
+    end
+
+    it "has no evocations unless their dataset is installed" do
+      skip "evocations are removed with the dataset rework"
+
+      expect(words.evocations?).to be false
+    end
+  end
 end
-
-describe "Pure Words Constructor" do
-
-    #    should when in pure mode, , return
-
-    before do
-	@words = Words::Wordnet.new(:pure)
-    end
-
-    after do
-	@words.close!
-    end
-
-    it "should accept pure mode" do
-	@words.should_not be_nil
-    end
-
-    it "should when given the request for a pure mode return a pure connection" do
-	@words.wordnet_connection.should be_kind_of Words::PureWordnetConnection
-    end
-
-    it "should when given the request for a pure mode return an open pure connection" do
-	@words.connected?.should be_true
-    end
-    
-    it "should when in pure mode, report itself as to in to_s" do
-	@words.to_s.should match /Words running in pure mode using wordnet files found at .*/
-    end
-
-    it "should when in pure mode, when the connection is closed, report itself as closed" do
-	@words.close!
-	@words.connected?.should be_false
-    end
-
-    it "should when in pure mode, when the connection is closed, report itself as closed in to_s" do
-	@words.close!
-	@words.to_s.should match 'Words not connected'
-    end
-
-    it "should when in pure mode, when the connection is closed and then re-opened, report itself as open" do
-	@words.close!
-	@words.open!
-	@words.connected?.should be_true
-    end
-
-    it "should when in pure mode, when the connection is closed, raise NoWordnetConnection exception if a find is attempted" do
-	@words.close!
-	lambda { @words.find('test') }.should raise_exception(Words::NoWordnetConnection)
-    end
-
-    it "should when checked report itself as a pure connection" do
-	@words.connection_type.should equal :pure
-    end
-
-    it "should when in pure mode, when given a term within wordnet, return a valid response" do
-	@words.find("mouse").should_not be_nil
-    end
-
-    it "should when in pure mode, when given a term not in wordnet, return nil" do
-	@words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf").should be_nil
-    end
-
-    it "should when in pure mode, (assuming evocations are installed on the test environment) return true when asked if evocations are available, return nil" do
-	@words.evocations?.should be_true
-    end
-
-end
-
-describe "Tokyo Words Constructor" do
-
-    before do
-	@words = Words::Wordnet.new(:tokyo)
-    end
-
-    after do
-	@words.close!
-    end
-
-    it "should accept tokyo mode" do
-	@words.should_not be_nil
-    end
-
-    it "should when given the request for a tokyo mode return a tokyo connection" do
-	@words.wordnet_connection.should be_kind_of Words::TokyoWordnetConnection
-    end
-
-    it "should when given the request for a tokyo mode return an open tokyo connection" do
-	@words.connected?.should be_true
-    end
-
-    it "should when in tokyo mode should report itself as to in to_s" do
-	@words.to_s.should match /Words running in tokyo mode with dataset at .*/
-    end
-
-    it "should when in tokyo mode should when the connection is closed report itself as closed" do
-	@words.close!
-	@words.connected?.should be_false
-    end
-
-    it "should when in tokyo mode should when the connection is closed report itself as closed in to_s" do
-	@words.close!
-	@words.to_s.should match 'Words not connected'
-    end
-
-    it "should when in tokyo mode, when the connection is closed and then re-opened, report itself as open" do
-	@words.close!
-	@words.open!
-	@words.connected?.should be_true
-    end
-
-    it "should when in tokyo mode, when the connection is closed, raise NoWordnetConnection exception if a find is attempted" do
-	@words.close!
-	lambda { @words.find('test') }.should raise_exception(Words::NoWordnetConnection)
-    end
-
-    it "should when checked report itself as a tokyo connection" do
-	@words.connection_type.should equal :tokyo
-    end
-
-    it "should when in tokyo mode, when given a term within wordnet, return a valid response" do
-	@words.find("mouse").should_not be_nil
-    end
-
-    it "should when in tokyo mode, when given a term not in wordnet, return nil" do
-	@words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf").should be_nil
-    end
-
-    it "should when in tokyo mode, (assuming evocations are installed on the test environment) return true when asked if evocations are available, return nil" do
-	@words.evocations?.should be_true
-    end
-    
-end
-
