@@ -11,6 +11,12 @@ released version is the one in `VERSION`.
   This is danielrekshan's change from his fork of January 2012, folded in with thanks.
 - `Words::Synset#definition` and `Words::Synset#examples` report the definition and the examples a
   gloss holds, one apart from the other. `#gloss` still reports the whole of it as before.
+- Morphology: a lookup of an inflected word reaches its base form, so `find("mice")` answers with
+  the senses of `mouse`. It reads the exception lists a dictionary ships (`noun.exc` and the like)
+  and, for a form they do not hold, the rules of detachment WordNet documents. A base form is
+  answered in the part of speech the inflection belongs to.
+- `Words::Wordnet#lemmatize` answers with the base form of a word: `lemmatize("mice")` is `"mouse"`.
+- `Words::Morphology` reads a dictionary's exception lists and applies the rules of detachment.
 
 ### Changed
 

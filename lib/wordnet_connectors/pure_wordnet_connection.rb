@@ -66,6 +66,7 @@ module Words
         # Read the lookup index from the dictionary itself: the positions of its index entries are
         # not the same from one edition to the next, so they cannot be carried in this code.
         @dictionary = DictionaryIndex.open(@wordnet_path.to_s)
+        @morphology = Morphology.open(@wordnet_path.to_s)
         @edition = @dictionary.edition
         @connected = true
         return nil
@@ -76,12 +77,14 @@ module Words
   #
     def close!
 
-      @connected, @dictionary, @edition = false, nil, nil
+      @connected, @dictionary, @morphology, @edition = false, nil, nil, nil
         return nil
 
     end
 
-  # Locates from a term any relevent homographs and constructs a homographs hash.
+  # Locates from a term any relevent homographs and constructs a homographs hash. A term the
+  # dictionary does not hold is tried again as an inflected form, through the dictionary's own
+  # exception lists and WordNet's rules of detachment.
   #
   # @param [String] term The specific term that is desired from within wordnet.
   # @result [Hash, nil] A hash in the format { 'lemma' => ..., 'tagsense_counts' => ..., 'synset_ids' => ...  }, or nil if no homographs are available.
@@ -90,7 +93,7 @@ module Words
 
       raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
 
-        @dictionary.homographs(term)
+        @dictionary.homographs(term) || homographs_of_a_base_form(term)
 
     end
 
@@ -128,6 +131,27 @@ module Words
     end
 
   private
+
+  # The homographs of the base form a term inflects, if the dictionary holds one. The parts of
+  # speech are taken in the order a lookup reports them, and within one of them the forms the
+  # exception list or the rules of detachment give, in the order WordNet tries them.
+  #
+  # @param [String] term The term that was not found.
+  # @result [Hash, nil] The homographs of its base form, or nil if the dictionary holds none.
+    def homographs_of_a_base_form(term)
+
+      term = term.to_s.gsub(" ", "_").downcase
+      DictionaryIndex::POS.each do |pos|
+        @morphology.base_forms(term, pos).each do |base|
+          next unless @dictionary.group?(base)
+
+          found = @dictionary.homographs(base, pos: pos)
+          return found if found
+        end
+      end
+      nil
+
+    end
 
   # The line of a data file at an offset, or nil when the offset lies past its end.
   #

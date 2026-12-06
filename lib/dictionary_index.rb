@@ -81,13 +81,31 @@ module Words
     # The homographs of a term, in the shape the connectors hand to Words::Homographs.
     #
     # @param [String] term The term to look up, in any case and with spaces or underscores.
+    # @param [String, nil] pos One part of speech to read, or nil for all of them. A base form the
+    #   morphology reached through one part of speech is read in that part of speech alone, since
+    #   that is what the form is an inflection of.
     # @return [Hash, nil] The homographs, or nil when the dictionary holds no such term.
-    def homographs(term)
+    def homographs(term, pos: nil)
       term = term.to_s.gsub(" ", "_").downcase
       return nil if term.empty?
 
-      entries = POS.map { |pos| entry(pos, term) }.compact
+      parts = pos.nil? ? POS : [pos]
+      entries = parts.map { |each| entry(each, term) }.compact
       homograph_hash(term, entries) unless entries.empty?
+    end
+
+    # Whether a part of speech holds any entry whose lemma begins the way a term does. A caller
+    # that has a candidate word to try, such as a base form the morphology made, can ask this
+    # first and skip the read of a file that holds no such entry.
+    #
+    # @param [String] term The word to look for.
+    # @return [true, false] Whether any part of speech holds an entry in the term's group.
+    def group?(term)
+      term = term.to_s.gsub(" ", "_").downcase
+      return false if term.empty?
+
+      key = self.class.key_for(term)
+      POS.any? { |pos| @prefixes[pos]&.key?(key) }
     end
 
   private

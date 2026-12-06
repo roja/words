@@ -49,6 +49,13 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
       end
     end
 
+    it "reaches the base form of an inflected word" do
+      expect(words.find("mice").lemma).to eq "mouse"
+      expect(words.find("geese").lemma).to eq "goose"
+      expect(words.lemmatize("mice")).to eq "mouse"
+      expect(words.find("ran").available_pos).to eq [:verb]
+    end
+
     it "reaches the terms the table of two characters could not" do
       golden["missed"].each do |term, expected|
         found = words.find(term)
@@ -96,6 +103,11 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
                                        n01735275 n00457458 n03665363 n02508570 n02186102
                                        v01462895 v00008303 v01463283 v01463158 v01462634
                                      ])
+    end
+
+    it "reaches the base form of an inflected word" do
+      expect(words.find("mice").lemma).to eq "mouse"
+      expect(words.lemmatize("children")).to eq "child"
     end
 
     it "reads a synset through the offsets its own index files give" do
