@@ -1,0 +1,195 @@
+# frozen_string_literal: true
+
+RSpec.describe Words::Synset do
+  # The fixture laid out at the offsets its synsets name, which is where a data file puts them.
+  let(:fixture) { PaddedDictionary.for_fixture }
+  let(:words) { Words::Wordnet.new(:pure, fixture) }
+
+  after { words.close! }
+
+  describe "a synset found by its id" do
+    it "answers with the synset the dictionary holds under that id" do
+      synset = words.synset("n02139199")
+
+      expect(synset).to be_a described_class
+      expect(synset.synset_id).to eq "n02139199"
+      expect(synset.words).to eq %w[bat chiropteran]
+    end
+
+    it "reads a satellite adjective, whose id begins with s" do
+      expect(words.synset("s00020103").words).to eq %w[outback remote]
+    end
+
+    it "reads the same synset from the adjective letter the index gives it" do
+      expect(words.synset("a00020103").words).to eq words.synset("s00020103").words
+    end
+
+    it "returns nil for an id the dictionary does not hold" do
+      expect(words.synset("n99999999")).to be_nil
+    end
+
+    it "returns nil for an id that is not a synset id at all" do
+      expect(words.synset("not a synset")).to be_nil
+      expect(words.synset("")).to be_nil
+      expect(words.synset(nil)).to be_nil
+    end
+
+    it "refuses a lookup while closed" do
+      words.close!
+
+      expect { words.synset("n02139199") }.to raise_error(Words::NoWordnetConnection)
+    end
+
+    it "names the words a caller can reach from it, as a lookup does" do
+      through_lookup = words.find("bat").synset_ids.find { |id| id == "n02139199" }
+      through_id = words.synset(through_lookup)
+
+      expect(through_id.words).to eq words.find("bat").synsets.find { |s| s.synset_id == "n02139199" }.words
+      expect(through_id.gloss).to eq words.find("bat").synsets.find { |s| s.synset_id == "n02139199" }.gloss
+    end
+  end
+
+  describe "the words of a synset" do
+    it "drops the marker a satellite adjective's lemma carries in the data files" do
+      expect(words.synset("s00020103").words).to eq %w[outback remote]
+    end
+
+    it "drops the marker from a lemma's lexical id entry too" do
+      expect(words.synset("s00020103").words_with_lexical_ids.map { |word| word[:word] })
+        .to eq %w[outback remote]
+    end
+
+    it "leaves a lemma of an ordinary adjective as it is" do
+      expect(words.find("batty").synsets.first.words).to include("batty")
+    end
+  end
+
+  describe "what a synset says it means" do
+    it "reports the definition on its own" do
+      expect(words.synset("n00458456").definition).to eq "(baseball) a turn trying to get a hit"
+    end
+
+    it "reports the examples on their own" do
+      expect(words.synset("n00458456").examples)
+        .to eq(["he was at bat when it happened", "he got four hits in four at-bats"])
+    end
+
+    it "reports no examples when the gloss holds none" do
+      expect(words.synset("n02806379").examples).to eq []
+    end
+
+    it "keeps a semicolon inside a definition, which separates no example" do
+      expect(words.find("dog").synset_ids).to include "n07676602"
+
+      expect(words.synset("n07676602").definition)
+        .to eq "a smooth-textured sausage of minced beef or pork usually smoked; " \
+               "often served on a bread roll"
+      expect(words.synset("n07676602").examples).to eq []
+    end
+
+    it "keeps the semicolon a definition ends with where the gloss quotes no example" do
+      expect(words.synset("s00020103").definition).to eq "inaccessible and sparsely populated;"
+    end
+
+    it "still reports the whole gloss, which is what it always did" do
+      expect(words.synset("n00458456").gloss)
+        .to eq "(baseball) a turn trying to get a hit; \"he was at bat when it happened\"; " \
+               "\"he got four hits in four at-bats\""
+    end
+  end
+
+  describe "the lexical ids of a synset" do
+    it "returns the ids rather than the words" do
+      synset = words.synset("n02139199")
+
+      expect(synset.lexical_ids).to eq %w[0 0]
+      expect(synset.lexical_ids).not_to eq synset.words
+    end
+
+    it "leaves the words alone, whichever is asked for first" do
+      synset = words.synset("n02139199")
+
+      expect(synset.lexical_ids).to eq %w[0 0]
+      expect(synset.words).to eq %w[bat chiropteran]
+    end
+  end
+
+  describe "the lexical category of a synset" do
+    it "is spelled as the word is spelled" do
+      expect(words.synset("n02139199").lexical_category).to be :noun_animal
+    end
+
+    it "still answers to the spelling it had, which is kept as a deprecated alias" do
+      expect(words.synset("n02139199").lexical_catagory).to be :noun_animal
+    end
+  end
+
+  describe "the helpers for the relations of a synset" do
+    it "answers for each relation type the data files name" do
+      Words::Relation::SYMBOL_TO_RELATION.each_key do |relation_type|
+        expect(words.synset("n02139199")).to respond_to("#{relation_type}s?")
+        expect(words.synset("n02139199")).to respond_to("#{relation_type}s")
+      end
+    end
+
+    it "defines them once, at load, rather than on the class for every synset built" do
+      before_build = described_class.instance_methods(false).sort
+      words.synset("n02139199")
+      words.find("bat").synsets.each(&:relations)
+
+      expect(described_class.instance_methods(false).sort).to eq before_build
+    end
+
+    it "finds the hypernyms of a synset" do
+      expect(words.synset("n02139199").hypernyms?).to be true
+      expect(words.synset("n02139199").hypernyms.map { |r| r.destination.synset_id }).to eq %w[n01886756]
+    end
+
+    it "answers false for a relation the synset has none of" do
+      expect(words.synset("n02139199").antonyms?).to be false
+      expect(words.synset("n02139199").antonyms).to eq []
+    end
+  end
+
+  describe "a relation" do
+    let(:hypernym) { words.synset("n02139199").hypernyms.first }
+
+    it "answers whether it is of a relation type named in words" do
+      expect(hypernym.relation_type?(:hypernym)).to be true
+      expect(hypernym.relation_type?(:hyponym)).to be false
+    end
+
+    it "answers whether it is of a relation type named by the symbol in the data files" do
+      expect(hypernym.relation_type?("@")).to be true
+      expect(hypernym.relation_type?("~")).to be false
+    end
+
+    it "answers false for something that names no relation" do
+      expect(hypernym.relation_type?(:nonsense)).to be false
+      expect(hypernym.relation_type?(nil)).to be false
+    end
+  end
+
+  describe "two connections on two dictionaries" do
+    it "reads each dictionary's own index rather than sharing one" do
+      first = fixture
+      second = Dir.mktmpdir("words-second")
+      begin
+        FileUtils.cp_r("#{first}/.", second)
+        File.write(File.join(second, "index.noun"),
+                   "#{File.read(File.join(second, 'index.noun'))}zebra n 1 1 @ 1 0 02139199\n")
+
+        one = Words::Wordnet.new(:pure, first)
+        two = Words::Wordnet.new(:pure, second)
+
+        expect(one.find("zebra")).to be_nil
+        expect(two.find("zebra")).not_to be_nil
+        expect(two.find("zebra").synsets.first.synset_id).to eq "n02139199"
+      ensure
+        one&.close!
+        two&.close!
+        FileUtils.remove_entry(second)
+      end
+    end
+  end
+end

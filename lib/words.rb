@@ -35,7 +35,7 @@ module Words
 
   # Constructs a new wordnet connection object.
   #
-  # @param [Symbol] connector_type Specifies the connector type or mode desired. Current supported connectors are :pure and :tokyo.
+  # @param [Symbol] connector_type Specifies the connector type or mode desired. The supported connector is :pure.
   # @param [String, Symbol] wordnet_path Specifies the directory within which the wordnet dictionary can be found. It can be set to :search to attempt to locate wordnet automatically.
   # @param [String, Symbol] data_path Specifies the directory within which constructed datasets can be found (tokyo index, evocations etc...) It can be set to :default to use the standard location inside the gem directory.
   # @return [Wordnet] The wordnet connection object.
@@ -73,9 +73,23 @@ module Words
 
     end
 
+  # Locates a synset by its id, without looking a word up first. This is the change
+  # danielrekshan contributed in January 2012, folded in here with his credit.
+  #
+  # @param [String] synset_id The id of the synset wanted, such as "n02139199".
+  # @return [Synset, nil] The synset, or nil when the dictionary holds no synset of that id.
+  # @raise [NoWordnetConnection] If there is currently no wordnet connection.
+    def synset(synset_id)
+
+      raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
+        synset_hash = @wordnet_connection.synset(synset_id)
+        Synset.new(synset_id, @wordnet_connection, nil, synset_hash) unless synset_hash.nil?
+
+    end
+
   # Returns the type of the current wordnet connection.
   #
-  # @return [Symbol] The current wordnet connection type. Currently supported :pure & :tokyo.
+  # @return [Symbol] The current wordnet connection type. Currently supported :pure.
     def connection_type
 
       @wordnet_connection.connection_type
@@ -125,12 +139,14 @@ module Words
 
     end
 
-  # Returns wheter evocations are currently avalable to use with the current wordnet object. (More information on setting these up can be found within the README)
+  # Whether evocations are available. They were a WordNet 2.x extra drawn from a dataset the
+  # project no longer publishes, so this answers false; it stays because callers guard their
+  # use of evocations with it.
   #
-  # @return [true, false] Whether evocations are currently available or not.
+  # @return [false] Whether evocations are currently available, which here is never.
     def evocations?
 
-      @wordnet_connection.evocations?
+      false
 
     end
 

@@ -10,26 +10,33 @@ module Words
     POS_TO_SYMBOL = {"n" => :noun, "v" => :verb, "a" => :adjective, "r" => :adverb}
     SYMBOL_TO_POS = POS_TO_SYMBOL.invert
 
+    # A question, its synsets, their count and their ids for each part of speech, defined once
+    # here rather than on the class for every set of homographs built: #nouns? asks whether the
+    # lemma is used as a noun, #nouns answers its noun senses.
+    SYMBOL_TO_POS.keys.each do |pos|
+
+      define_method("#{pos}s?") do
+        size(pos).positive?
+      end
+
+      define_method("#{pos}s") do
+        synsets(pos)
+      end
+
+      define_method("#{pos}_count") do
+        size(pos)
+      end
+
+      define_method("#{pos}_ids") do
+        synset_ids(pos)
+      end
+
+    end
+
     def initialize(raw_homographs, wordnet_connection)
 
       @wordnet_connection = wordnet_connection
       @raw_homographs = raw_homographs
-
-      # construct some conveniance menthods for relation type access
-      SYMBOL_TO_POS.keys.each do |pos|
-        self.class.send(:define_method, "#{pos}s?") do
-          size(pos) > 0
-        end
-        self.class.send(:define_method, "#{pos}s") do
-          synsets(pos)
-        end
-        self.class.send(:define_method, "#{pos}_count") do
-          size(pos)
-        end
-        self.class.send(:define_method, "#{pos}_ids") do
-          synset_ids(pos)
-        end
-      end
 
     end
 

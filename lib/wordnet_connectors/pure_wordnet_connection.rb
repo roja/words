@@ -5,8 +5,12 @@ module Words
     # Provides a pure ruby connector to the Wordnet dataset.
   class PureWordnetConnection
 
-  # Convert single letter POS to it's multi-letter equivilent
-    SHORT_TO_POS_FILE_TYPE = { 'a' => 'adj', 'r' => 'adv', 'n' => 'noun', 'v' => 'verb' }
+    # A syllable of a synset id: a part of speech letter and the eight digits of its offset.
+    SYNSET_ID = /\A[nvas]\d{8}\z/
+
+  # Convert single letter POS to it's multi-letter equivilent. A satellite adjective shares the
+  # adjective data file with the rest.
+    SHORT_TO_POS_FILE_TYPE = { 'a' => 'adj', 's' => 'adj', 'r' => 'adv', 'n' => 'noun', 'v' => 'verb' }
 
   ## Returns the current connection status of the wordnet object.
   #
@@ -64,12 +68,6 @@ module Words
         @dictionary = DictionaryIndex.open(@wordnet_path.to_s)
         @edition = @dictionary.edition
         @connected = true
-
-        # try and open evocations too
-        evocation_path = @data_path + 'evocations.dmp'
-        File.open(evocation_path, 'r') do |file|
-          @evocations = Marshal.load file.read
-        end if evocation_path.exist?
         return nil
 
     end
@@ -105,43 +103,18 @@ module Words
 
       raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
 
-        pos = synset_id[0, 1]
-        File.open(@wordnet_path + "data.#{SHORT_TO_POS_FILE_TYPE[pos]}", "r") do |file|
-          file.seek(synset_id[1..-1].to_i)
-      data_line, gloss = file.readline.strip.split(" | ")
-      lexical_filenum, synset_type, word_count, *data_parts = data_line.split(" ")[1..-1]
-      words = Array.new(word_count.to_i(16)).map { "#{data_parts.shift}.#{data_parts.shift}" }
-      relations = Array.new(data_parts.shift.to_i).map { "#{data_parts.shift}.#{data_parts.shift}.#{data_parts.shift}.#{data_parts.shift}" }
-      return { "synset_id" => synset_id, "lexical_filenum" => lexical_filenum, "synset_type" => synset_type, "words" => words.join('|'), "relations" => relations.join('|'), "gloss" => gloss.strip }
-        end
+        synset_id = synset_id.to_s
+        return nil unless synset_id.match?(SYNSET_ID)
 
-    end
+        offset = synset_id[1..-1].to_i
+        line = line_at(SHORT_TO_POS_FILE_TYPE[synset_id[0, 1]], offset)
 
-  # Returns wheter evocations are currently avalable to use with the current wordnet object. (More information on setting these up can be found within the README)
-  #
-  # @return [true, false] Whether evocations are currently available or not.
-    def evocations?
+        # A synset's line is as long as its words and relations make it, so seeking to an offset
+        # the dictionary holds nothing at reads another synset; the offset the line begins with
+        # says whether this is the one asked for.
+        return nil if line.nil? || line.split(" ").first.to_i != offset
 
-      !evocations('n08112402').nil?
-
-    end
-
-  # Locates from a synset id any relevent evocations and constructs an evocations hash.
-  #
-  # @see Synset
-  # @param [String] senset_id The id number of a specific synset.
-  # @result [Hash, nil] A hash in the format { 'relations' => ..., 'means' => ..., 'medians' => ... }, or nil if no evocations are available.
-  # @raise [NoWordnetConnection] If there is currently no wordnet connection.
-    def evocations(synset_id)
-
-      raise NoWordnetConnection, "There is presently no connection to wordnet. To attempt to reistablish a connection you should use the 'open!' command on the Wordnet object." unless connected?
-
-        if defined? @evocations
-          raw_evocations = @evocations[synset_id + "s"]
-      { 'relations' => raw_evocations[0], 'means' => raw_evocations[1], 'medians' => raw_evocations[2]} unless raw_evocations.nil?
-        else
-          nil
-        end
+        synset_hash(synset_id, line)
 
     end
 
@@ -151,6 +124,40 @@ module Words
     def to_s
 
       "Words running in pure mode using wordnet files found at #{wordnet_path}"
+
+    end
+
+  private
+
+  # The line of a data file at an offset, or nil when the offset lies past its end.
+  #
+  # @param [String] pos_file The data file to read, as its part of speech names it.
+  # @param [Integer] offset Where in that file the line begins.
+  # @return [String, nil] The line, without its newline.
+    def line_at(pos_file, offset)
+
+      File.open(@wordnet_path + "data.#{pos_file}", "r") do |file|
+        file.seek(offset)
+        file.gets&.chomp
+      end
+
+    end
+
+  # The synset hash Words::Synset reads, from the line of the data file that holds the synset.
+  #
+  # A line reads <offset> <lexical file> <synset type> <word count> <word> <lexical id> ...
+  # <pointer count> <pointers...> | <gloss>, as Princeton's file format manual describes it.
+  #
+  # @param [String] synset_id The id of the synset the line holds.
+  # @param [String] line The line of the data file.
+  # @return [Hash] The synset hash.
+    def synset_hash(synset_id, line)
+
+      data_line, gloss = line.strip.split(" | ")
+      lexical_filenum, synset_type, word_count, *data_parts = data_line.split(" ")[1..-1]
+      words = Array.new(word_count.to_i(16)).map { "#{data_parts.shift}.#{data_parts.shift}" }
+      relations = Array.new(data_parts.shift.to_i).map { "#{data_parts.shift}.#{data_parts.shift}.#{data_parts.shift}.#{data_parts.shift}" }
+      { "synset_id" => synset_id, "lexical_filenum" => lexical_filenum, "synset_type" => synset_type, "words" => words.join('|'), "relations" => relations.join('|'), "gloss" => gloss.to_s.strip }
 
     end
 
