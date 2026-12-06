@@ -1,0 +1,446 @@
+{
+  "_note": "Princeton WordNet 3.0. 'lookups' is what the gem answered before the lookup index was built from the dataset. 'missed' names terms it answered nil for although the index files hold them; their answers come from those files.",
+  "_licence": "Data copyright 2006 by Princeton University, redistributed under the terms in spec/fixtures/wordnet/LICENSE.",
+  "dataset": "Princeton WordNet 3.0",
+  "lookups": {
+    "bat": {
+      "lemma": "bat",
+      "tagsense_counts": "n2|v2",
+      "synset_ids": [
+        "n02139199",
+        "n00458456",
+        "n04292414",
+        "n03132076",
+        "n02806379",
+        "v01413173",
+        "v00008195",
+        "v01413561",
+        "v01413436",
+        "v01412912"
+      ]
+    },
+    "dog": {
+      "lemma": "dog",
+      "tagsense_counts": "n1|v1",
+      "synset_ids": [
+        "n02084071",
+        "n10114209",
+        "n10023039",
+        "n09886220",
+        "n07676602",
+        "n03901548",
+        "n02710044",
+        "v02001858"
+      ]
+    },
+    "mouse": {
+      "lemma": "mouse",
+      "tagsense_counts": "n1|v0",
+      "synset_ids": [
+        "n02330245",
+        "n14289387",
+        "n10335563",
+        "n03793489",
+        "v01911888",
+        "v01212115"
+      ]
+    },
+    "animal": {
+      "lemma": "animal",
+      "tagsense_counts": "n1|a1",
+      "synset_ids": [
+        "n00015388",
+        "a01778572"
+      ]
+    },
+    "entity": {
+      "lemma": "entity",
+      "tagsense_counts": "n1",
+      "synset_ids": [
+        "n00001740"
+      ]
+    },
+    "run": {
+      "lemma": "run",
+      "tagsense_counts": "n7|v29",
+      "synset_ids": [
+        "n00189565",
+        "n00791078",
+        "n07460104",
+        "n08460585",
+        "n00558883",
+        "n00308871",
+        "n00293916",
+        "n15262120",
+        "n13995935",
+        "n13760129",
+        "n09415938",
+        "n07472929",
+        "n07443010",
+        "n07407777",
+        "n05045841",
+        "n00309011",
+        "v01926311",
+        "v02075049",
+        "v02685951",
+        "v02443849",
+        "v02721284",
+        "v02066939",
+        "v01525666",
+        "v02727039",
+        "v01094086",
+        "v01717169",
+        "v02099829",
+        "v02719399",
+        "v01526290",
+        "v00549063",
+        "v00517529",
+        "v02720904",
+        "v02647497",
+        "v02612234",
+        "v02563327",
+        "v01746359",
+        "v01641545",
+        "v01212230",
+        "v02686625",
+        "v02525312",
+        "v02242256",
+        "v02092309",
+        "v02060792",
+        "v01927903",
+        "v01914947",
+        "v02648110",
+        "v02421921",
+        "v01927747",
+        "v01927447",
+        "v01926984",
+        "v01864038",
+        "v01143838",
+        "v01086103",
+        "v00539110",
+        "v00444629",
+        "v00334803",
+        "v00332672"
+      ]
+    },
+    "beautiful": {
+      "lemma": "beautiful",
+      "tagsense_counts": "a1",
+      "synset_ids": [
+        "a00217728",
+        "a01800764"
+      ]
+    },
+    "quickly": {
+      "lemma": "quickly",
+      "tagsense_counts": "r2",
+      "synset_ids": [
+        "r00085811",
+        "r00105603",
+        "r00290935"
+      ]
+    },
+    "o'clock": {
+      "lemma": "o'clock",
+      "tagsense_counts": "r1",
+      "synset_ids": [
+        "r00197182"
+      ]
+    },
+    "x-ray": {
+      "lemma": "x-ray",
+      "tagsense_counts": "n0|v0",
+      "synset_ids": [
+        "n11527177",
+        "n04100620",
+        "v02149786",
+        "v01003885"
+      ]
+    },
+    "ice_cream": {
+      "lemma": "ice cream",
+      "tagsense_counts": "n1",
+      "synset_ids": [
+        "n07614500"
+      ]
+    },
+    "can't": null,
+    "1st": {
+      "lemma": "1st",
+      "tagsense_counts": "a1",
+      "synset_ids": [
+        "a02202047"
+      ]
+    },
+    "zzzz": null,
+    "notaword": null,
+    "antidisestablishmentarianism": null,
+    "supercalifragilisticexpialidocious": null,
+    "e-mail": {
+      "lemma": "e-mail",
+      "tagsense_counts": "n0|v0",
+      "synset_ids": [
+        "n06279326",
+        "v01032451"
+      ]
+    },
+    "and/or": null,
+    "%": null,
+    "80": {
+      "lemma": "80",
+      "tagsense_counts": "n0|a1",
+      "synset_ids": [
+        "n13750164",
+        "a02194151"
+      ]
+    }
+  },
+  "missed": {
+    "3-D": {
+      "lemma": "3-d",
+      "tagsense_counts": "n0",
+      "synset_ids": [
+        "n06618937",
+        "n05939948"
+      ]
+    },
+    "0": {
+      "lemma": "0",
+      "tagsense_counts": "n1|a1",
+      "synset_ids": [
+        "n13742358",
+        "a02186132"
+      ]
+    },
+    "a": {
+      "lemma": "a",
+      "tagsense_counts": "n1",
+      "synset_ids": [
+        "n13658027",
+        "n15089803",
+        "n14829565",
+        "n14706889",
+        "n13637376",
+        "n06831177",
+        "n05400860"
+      ]
+    },
+    "i": {
+      "lemma": "i",
+      "tagsense_counts": "n0|a0",
+      "synset_ids": [
+        "n14641397",
+        "n13742573",
+        "n06832033",
+        "a02186338"
+      ]
+    },
+    "z": {
+      "lemma": "z",
+      "tagsense_counts": "n0",
+      "synset_ids": [
+        "n07355014",
+        "n06833890"
+      ]
+    }
+  },
+  "synsets": {
+    "n02139199": {
+      "lemma": "bat",
+      "words": [
+        "bat",
+        "chiropteran"
+      ],
+      "gloss": "nocturnal mouselike mammal with forelimbs modified to form membranous wings and anatomical adaptations for echolocation by which they navigate",
+      "lexical_filenum": "05",
+      "lexical_catagory": "noun_animal",
+      "relation_count": 5,
+      "hypernyms": [
+        "n01886756"
+      ]
+    },
+    "n02084071": {
+      "lemma": "dog",
+      "words": [
+        "dog",
+        "domestic dog",
+        "Canis familiaris"
+      ],
+      "gloss": "a member of the genus Canis (probably descended from the common wolf) that has been domesticated by man since prehistoric times; occurs in many breeds; \"the dog barked all night\"",
+      "lexical_filenum": "05",
+      "lexical_catagory": "noun_animal",
+      "relation_count": 23,
+      "hypernyms": [
+        "n02083346",
+        "n01317541"
+      ]
+    },
+    "n02330245": {
+      "lemma": "mouse",
+      "words": [
+        "mouse"
+      ],
+      "gloss": "any of numerous small rodents typically resembling diminutive rats having pointed snouts and small ears on elongated bodies with slender usually hairless tails",
+      "lexical_filenum": "05",
+      "lexical_catagory": "noun_animal",
+      "relation_count": 8,
+      "hypernyms": [
+        "n02329401"
+      ]
+    },
+    "n00015388": {
+      "lemma": "animal",
+      "words": [
+        "animal",
+        "animate being",
+        "beast",
+        "brute",
+        "creature",
+        "fauna"
+      ],
+      "gloss": "a living organism characterized by voluntary movement",
+      "lexical_filenum": "03",
+      "lexical_catagory": "noun_Tops",
+      "relation_count": 92,
+      "hypernyms": [
+        "n00004475"
+      ]
+    },
+    "n00001740": {
+      "lemma": "entity",
+      "words": [
+        "entity"
+      ],
+      "gloss": "that which is perceived or known or inferred to have its own distinct existence (living or nonliving)",
+      "lexical_filenum": "03",
+      "lexical_catagory": "noun_Tops",
+      "relation_count": 3,
+      "hypernyms": []
+    },
+    "n00189565": {
+      "lemma": "run",
+      "words": [
+        "run",
+        "tally"
+      ],
+      "gloss": "a score in baseball made by a runner touching all four bases safely; \"the Yankees scored 3 runs in the bottom of the 9th\"; \"their first tally came in the 3rd inning\"",
+      "lexical_filenum": "04",
+      "lexical_catagory": "noun_act",
+      "relation_count": 7,
+      "hypernyms": [
+        "n00186634"
+      ]
+    },
+    "a00217728": {
+      "lemma": "beautiful",
+      "words": [
+        "beautiful"
+      ],
+      "gloss": "delighting the senses or exciting intellectual or emotional admiration; \"a beautiful child\"; \"beautiful country\"; \"a beautiful painting\"; \"a beautiful theory\"; \"a beautiful party\"",
+      "lexical_filenum": "00",
+      "lexical_catagory": "adj_all",
+      "relation_count": 20,
+      "hypernyms": []
+    },
+    "r00085811": {
+      "lemma": "quickly",
+      "words": [
+        "quickly",
+        "rapidly",
+        "speedily",
+        "chop-chop",
+        "apace"
+      ],
+      "gloss": "with rapid movements; \"he works quickly\"",
+      "lexical_filenum": "02",
+      "lexical_catagory": "adv_all",
+      "relation_count": 4,
+      "hypernyms": []
+    },
+    "r00197182": {
+      "lemma": "o'clock",
+      "words": [
+        "o'clock"
+      ],
+      "gloss": "according to the clock; \"it's three o'clock in Tokyo now\"",
+      "lexical_filenum": "02",
+      "lexical_catagory": "adv_all",
+      "relation_count": 0,
+      "hypernyms": []
+    },
+    "n11527177": {
+      "lemma": "x-ray",
+      "words": [
+        "X ray",
+        "X-ray",
+        "X-radiation",
+        "roentgen ray"
+      ],
+      "gloss": "electromagnetic radiation of short wavelength produced when high-speed electrons strike a solid target",
+      "lexical_filenum": "19",
+      "lexical_catagory": "noun_phenomenon",
+      "relation_count": 2,
+      "hypernyms": [
+        "n11450869",
+        "n11437577"
+      ]
+    },
+    "n07614500": {
+      "lemma": "ice_cream",
+      "words": [
+        "ice cream",
+        "icecream"
+      ],
+      "gloss": "frozen dessert containing cream and sugar and flavoring",
+      "lexical_filenum": "13",
+      "lexical_catagory": "noun_food",
+      "relation_count": 7,
+      "hypernyms": [
+        "n07611358"
+      ]
+    },
+    "a02202047": {
+      "lemma": "1st",
+      "words": [
+        "first",
+        "1st"
+      ],
+      "gloss": "indicating the beginning unit in a series",
+      "lexical_filenum": "00",
+      "lexical_catagory": "adj_all",
+      "relation_count": 1,
+      "hypernyms": []
+    },
+    "n06279326": {
+      "lemma": "e-mail",
+      "words": [
+        "electronic mail",
+        "e-mail",
+        "email"
+      ],
+      "gloss": "(computer science) a system of world-wide electronic communication in which a computer user can compose a message at one terminal that can be regenerated at the recipient's terminal when the recipient logs in; \"you cannot send packages by electronic mail\"",
+      "lexical_filenum": "10",
+      "lexical_catagory": "noun_communication",
+      "relation_count": 9,
+      "hypernyms": [
+        "n06278662"
+      ]
+    },
+    "n13750164": {
+      "lemma": "80",
+      "words": [
+        "eighty",
+        "80",
+        "LXXX",
+        "fourscore"
+      ],
+      "gloss": "the cardinal number that is the product of ten and eight",
+      "lexical_filenum": "23",
+      "lexical_catagory": "noun_quantity",
+      "relation_count": 1,
+      "hypernyms": [
+        "n13745420"
+      ]
+    }
+  }
+}

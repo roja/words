@@ -1,20 +1,110 @@
 # frozen_string_literal: true
 
+require "json"
+
 # These read a real WordNet dictionary, so they run only where one is available: set
-# WORDS_WORDNET to a directory of WordNet data files, or install the wordnet package.
+# WORDS_WORDNET to a directory of Princeton WordNet 3.0 data files, or WORDS_OEWN to a
+# directory of Open English WordNet data files, or install the wordnet package.
 RSpec.describe "a lookup in a WordNet dictionary", :slow do
-  let(:dataset) { RSpec.configuration.wordnet_dataset }
-  let(:words) { Words::Wordnet.new(:pure, dataset) }
-
-  before { skip "no WordNet dictionary: set WORDS_WORDNET to a directory of data files" unless dataset }
-
-  after { words.close! if dataset }
-
-  it "finds a word the dictionary holds" do
-    expect(words.find("mouse")).not_to be_nil
+  def letter(pos)
+    { noun: "n", verb: "v", adjective: "a", adverb: "r" }[pos]
   end
 
-  it "returns nil for a word the dictionary does not hold" do
-    expect(words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf")).to be_nil
+  def tagsense_counts(homographs)
+    homographs.tagsense_counts.flat_map(&:to_a).map { |pos, count| "#{letter(pos)}#{count}" }.join("|")
+  end
+
+  describe "in Princeton WordNet 3.0" do
+    let(:dataset) { RSpec.configuration.wordnet_dataset }
+    let(:words) { Words::Wordnet.new(:pure, dataset) }
+    let(:golden) { JSON.parse(File.read(File.expand_path("fixtures/golden/princeton-3.0-lookups.json", __dir__))) }
+
+    before do
+      skip "no WordNet dictionary: set WORDS_WORDNET to a directory of data files" unless dataset
+      skip "this dictionary is not Princeton WordNet 3.0" unless words.wordnet_connection.edition == :princeton_30
+    end
+
+    after { words.close! if dataset }
+
+    it "finds a word the dictionary holds" do
+      expect(words.find("mouse")).not_to be_nil
+    end
+
+    it "returns nil for a word the dictionary does not hold" do
+      expect(words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf")).to be_nil
+    end
+
+    it "answers every recorded lookup as the gem answered it before the index was built" do
+      golden["lookups"].each do |term, expected|
+        found = words.find(term)
+        if expected.nil?
+          expect(found).to be_nil, "expected #{term.inspect} to be unknown in Princeton WordNet 3.0"
+          next
+        end
+
+        expect(found).not_to be_nil, "expected #{term.inspect} to be found"
+        expect(found.lemma).to eq(expected["lemma"]), "lemma for #{term.inspect}"
+        expect(tagsense_counts(found)).to eq(expected["tagsense_counts"]), "tag sense counts for #{term.inspect}"
+        expect(found.synset_ids).to eq(expected["synset_ids"]), "synset ids for #{term.inspect}"
+      end
+    end
+
+    it "reaches the terms the table of two characters could not" do
+      golden["missed"].each do |term, expected|
+        found = words.find(term)
+
+        expect(found).not_to be_nil, "expected #{term.inspect} to be found"
+        expect(found.lemma).to eq(expected["lemma"]), "lemma for #{term.inspect}"
+        expect(tagsense_counts(found)).to eq(expected["tagsense_counts"]), "tag sense counts for #{term.inspect}"
+        expect(found.synset_ids).to eq(expected["synset_ids"]), "synset ids for #{term.inspect}"
+      end
+    end
+
+    it "reads the synsets its lookups name" do
+      golden["synsets"].each do |synset_id, expected|
+        synset = words.find(expected["lemma"]).synsets.find { |candidate| candidate.synset_id == synset_id }
+
+        expect(synset).not_to be_nil, "expected #{synset_id} among the senses of #{expected['lemma'].inspect}"
+        expect(synset.words).to eq(expected["words"]), "words of #{synset_id}"
+        expect(synset.gloss).to eq(expected["gloss"]), "gloss of #{synset_id}"
+        expect(synset.lexical_filenum).to eq(expected["lexical_filenum"]), "lexical file of #{synset_id}"
+        expect(synset.lexical_catagory.to_s).to eq(expected["lexical_catagory"]), "lexical category of #{synset_id}"
+        expect(synset.relations.size).to eq(expected["relation_count"]), "relations of #{synset_id}"
+        expect(synset.relations(:hypernym).map { |relation| relation.destination.synset_id })
+          .to eq(expected["hypernyms"]), "hypernyms of #{synset_id}"
+      end
+    end
+  end
+
+  describe "in Open English WordNet" do
+    let(:dataset) { RSpec.configuration.oewn_dataset }
+    let(:words) { Words::Wordnet.new(:pure, dataset) }
+
+    before { skip "no Open English WordNet: set WORDS_OEWN to a directory of data files" unless dataset }
+
+    after { words.close! if dataset }
+
+    it "reports the edition it read" do
+      expect(words.wordnet_connection.edition).to be :oewn
+    end
+
+    it "finds the senses of a word the edition holds" do
+      found = words.find("bat")
+
+      expect(found).not_to be_nil
+      expect(found.synset_ids).to eq(%w[
+                                       n01735275 n00457458 n03665363 n02508570 n02186102
+                                       v01462895 v00008303 v01463283 v01463158 v01462634
+                                     ])
+    end
+
+    it "reads a synset through the offsets its own index files give" do
+      synset = words.find("bat").synsets.first
+
+      expect(synset.synset_id).to eq("n01735275")
+      expect(synset.words).to eq(%w[bat chiropteran])
+      expect(synset.gloss).to start_with("nocturnal mouselike mammal")
+      expect(synset.relations(:hypernym).map { |relation| relation.destination.synset_id }).to eq(%w[n01581434])
+    end
   end
 end
