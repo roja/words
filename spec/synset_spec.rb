@@ -66,6 +66,37 @@ RSpec.describe Words::Synset do
     it "leaves a lemma of an ordinary adjective as it is" do
       expect(words.find("batty").synsets.first.words).to include("batty")
     end
+
+    # A lemma may hold a dot of its own: "a.m.", "d.o.a.", "H. pylori". Only the last dot of an
+    # entry separates the lemma from its lexical id, so cutting at every dot read "H. pylori" as
+    # the letter "H".
+    it "keeps a lemma that holds a dot of its own whole" do
+      expect(words.synset("n01351688").words).to eq ["Heliobacter pylori", "H. pylori"]
+      expect(words.synset("n01351688").lexical_ids).to eq %w[0 0]
+      expect(words.synset("a00096913").words).to eq ["d.o.a."]
+      expect(words.synset("a00130518").words).to eq ["ante meridiem", "a.m."]
+    end
+
+    # WordNet marks a satellite adjective's position with (a), (p) or (ip), and all three are
+    # markers rather than part of the word.
+    it "drops a marker of more than one letter" do
+      expect(words.synset("a00014358").words).to eq %w[abounding galore]
+      expect(words.synset("a00014358").markers).to eq [nil, "ip"]
+    end
+  end
+
+  describe "the sense keys of a synset with a dotted lemma" do
+    it "names a key for every lemma" do
+      expect(words.synset("a00096913").sense_keys).to eq ["d.o.a.%5:00:00:dead:01"]
+      expect(words.synset("n01351688").sense_keys)
+        .to eq ["heliobacter_pylori%1:05:00::", "h._pylori%1:05:00::"]
+      expect(words.synset("a00014358").sense_keys)
+        .to eq ["abounding%5:00:00:abundant:00", "galore%5:00:00:abundant:00"]
+    end
+
+    it "answers the key of a word asked for by its whole spelling" do
+      expect(words.synset("n01351688").sense_key("H. pylori")).to eq "h._pylori%1:05:00::"
+    end
   end
 
   describe "what a synset says it means" do
