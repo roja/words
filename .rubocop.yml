@@ -1,0 +1,35 @@
+AllCops:
+  TargetRubyVersion: 3.1
+  NewCops: disable
+  SuggestExtensions: false
+
+# The code keeps a blank line inside class, module, method and block bodies, and does not
+# put one after a guard clause. That is the house style, so these cops are off.
+Layout/EmptyLinesAroundBlockBody:
+  Enabled: false
+Layout/EmptyLinesAroundClassBody:
+  Enabled: false
+Layout/EmptyLinesAroundMethodBody:
+  Enabled: false
+Layout/EmptyLinesAroundModuleBody:
+  Enabled: false
+Layout/EmptyLineAfterGuardClause:
+  Enabled: false
+
+# The code quotes with double quotes throughout, so that is the house style.
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+# The frozen byte-offset table in the pure connector is data rather than code: an index
+# built from the dataset replaces it, so its layout is left alone until then. The dataset
+# builder beside it is left alone too, since it goes with the Tokyo backend.
+Layout/SpaceAroundOperators:
+  Exclude:
+    - lib/wordnet_connectors/pure_wordnet_connection.rb
+    - bin/build_wordnet
+Style/NumericLiterals:
+  Exclude:
+    - lib/wordnet_connectors/pure_wordnet_connection.rb
+
+# The offences still in the code; shrink the file by fixing them rather than by widening it.
+inherit_from: .rubocop_todo.yml

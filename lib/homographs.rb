@@ -30,12 +30,12 @@ module Words
           synset_ids(pos)
         end
       end
-      
+
     end
 
     def tagsense_counts
 
-      @tagsense_counts ||= @raw_homographs["tagsense_counts"].split('|').map { |count| { POS_TO_SYMBOL[count[0,1]] => count[1..-1].to_i }  }
+      @tagsense_counts ||= @raw_homographs["tagsense_counts"].split('|').map { |count| { POS_TO_SYMBOL[count[0, 1]] => count[1..-1].to_i }  }
 
     end
 
@@ -47,7 +47,7 @@ module Words
 
     def available_pos
 
-      @available_pos ||= synset_ids.map { |synset_id| POS_TO_SYMBOL[synset_id[0,1]] }.uniq
+      @available_pos ||= synset_ids.map { |synset_id| POS_TO_SYMBOL[synset_id[0, 1]] }.uniq
 
     end
 
@@ -75,9 +75,9 @@ module Words
 
       case
       when SYMBOL_TO_POS.include?(pos.to_sym)
-        @synset_ids.select { |synset_id| synset_id[0,1] == SYMBOL_TO_POS[pos.to_sym] }
+        @synset_ids.select { |synset_id| synset_id[0, 1] == SYMBOL_TO_POS[pos.to_sym] }
       when POS_TO_SYMBOL.include?(pos.to_s)
-        @synset_ids.select { |synset_id| synset_id[0,1] == pos.to_s }
+        @synset_ids.select { |synset_id| synset_id[0, 1] == pos.to_s }
       else
         @synset_ids
       end
