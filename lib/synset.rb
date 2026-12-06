@@ -9,6 +9,11 @@ module Words
 
     SYNSET_TYPE_TO_SYMBOL = {"n" => :noun, "v" => :verb, "a" => :adjective, "r" => :adverb, "s" => :adjective_satallite }
     SYNSET_TYPE_TO_NUMBER = { "n" => 1, "v" => 2, "a" => 3, "r" => 4, "s" => 5 }
+
+    # The marker WordNet writes after a satellite adjective's lemma, which says where it stands
+    # among the cluster it hangs from: (a), (p) or (ip).
+    LEMMA_MARKER = /\((a|p|ip)\)\z/
+
     NUM_TO_LEX = [{ :lex => :adj_all, :description => "all adjective clusters" },
                   { :lex => :adj_pert, :description => "relational adjectives (pertainyms)" },
                   { :lex => :adv_all, :description => "all adverbs" },
@@ -112,7 +117,18 @@ module Words
 
     def words_with_lexical_ids
 
-      @words_with_num ||= @synset_hash["words"].split('|').map { |word| word_parts = word.split('.'); { :word => word_parts[0].gsub('_', ' ').sub(/\([a-z]\)\z/, ''), :lexical_id => word_parts[1] } }
+      @words_with_num ||= @synset_hash["words"].split('|').map { |entry| lemma_entry(entry) }
+
+    end
+
+    # The marker the data file writes after each lemma, (a), (p) or (ip), or nil where it writes
+    # none. A satellite adjective is marked so that a reader knows where it stands among the
+    # cluster it hangs from, and the marker is not part of the word.
+    #
+    # @return [Array<String, nil>] One marker for each word, in the order of #words.
+    def markers
+
+      @markers ||= words_with_lexical_ids.map { |entry| entry[:marker] }
 
     end
 
@@ -272,6 +288,26 @@ module Words
     def map_from_words_with_lexical_ids(value)
 
       words_with_lexical_ids.map { |word_with_num| word_with_num[value] }
+
+    end
+
+    # One lemma as the data file writes it: the lemma, the lexical id that follows it, and the
+    # marker a satellite adjective carries. Only the last dot separates a lemma from its id, since
+    # a lemma may hold a dot of its own: "a.m.", "d.o.a." and "H. pylori" are cut at every dot,
+    # which read the last of them as the letter "H".
+    def lemma_entry(entry)
+
+      word, _, lexical_id = entry.rpartition(".")
+      word, marker = split_marker(word)
+      { :word => word.gsub('_', ' '), :lexical_id => lexical_id, :marker => marker }
+
+    end
+
+    # A lemma and the marker WordNet writes after it, which is one of (a), (p) or (ip).
+    def split_marker(word)
+
+      marker = word[LEMMA_MARKER, 1]
+      marker.nil? ? [word, nil] : [word[0...-(marker.length + 2)], marker]
 
     end
 

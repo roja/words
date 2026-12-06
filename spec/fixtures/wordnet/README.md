@@ -2,8 +2,9 @@
 
 An extract of Princeton WordNet 3.0, in the dictionary's own format, so the test suite can
 open a dictionary without one being installed. It holds nouns, verbs, adjectives and an
-adverb, with the senses of `animal`, `bat`, `dog`, `mouse`, `batty`, `outback` and `quickly`
-and the synsets their relations point at.
+adverb, with the senses of `animal`, `bat`, `dog`, `mouse`, `batty`, `outback` and `quickly`,
+of `abounding` and `galore` (whose lemma carries an `(ip)` marker), of `a.m.`, `d.o.a.` and
+`Heliobacter pylori` (whose lemmas carry dots), and the synsets their relations point at.
 
 Each file keeps the notice Princeton prints at its head, which is where the edition is
 read from.

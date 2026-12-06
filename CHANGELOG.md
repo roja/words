@@ -56,13 +56,20 @@ released version is the one in `lib/words/version.rb`.
 
 ### Fixed
 
+- A lemma that holds a dot of its own is read whole. Only the last dot of a synset's entry
+  separates the lemma from its lexical id, so `"H. pylori"`, `"a.m."` and `"d.o.a."` are no longer
+  cut at every dot, and the sense keys of 444 synsets are named again.
+- All three markers WordNet writes after a satellite adjective's lemma, `(a)`, `(p)` and `(ip)`,
+  are dropped from the word, and `Words::Synset#markers` reports the one each lemma carries.
+- A lemma whose letters are not ASCII is found. The index files are read as characters rather
+  than as bytes, so Open English WordNet's `señor` and `provençal` answer rather than reading as
+  words the dictionary does not hold.
 - A word's frequency counts the word asked for. It used to add up every lemma of the synsets it
   shares, so `mouse` answered 21 rather than the 14 of its own senses, and `car` 91 rather than
   73.
 - A synset's senses are read by the part of speech its id begins with as well as by the byte
   offset it sits at. Offsets are per data file, so 282 of them named two synsets of different
   parts of speech, and `entity`, `breathe`, `able` and `a cappella` each reported the same 106.
-
 - `Words::Synset#lexical_ids` answers with the lexical ids of a synset's words rather than with
   the words themselves, and no longer overwrites the list of words when it is called first.
 - `Words::Relation#relation_type?` answers whether a relation is of a given type, by its name or by
