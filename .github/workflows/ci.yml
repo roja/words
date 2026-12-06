@@ -53,7 +53,7 @@ jobs:
       - run: gem install ./words-*.gem && ruby -rwords -e "puts Words::Wordnet.name"
 
   wordnet:
-    name: Princeton WordNet 3.0
+    name: WordNet datasets
     runs-on: ubuntu-latest
     env:
       BUNDLE_WITHOUT: lint
@@ -63,12 +63,19 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
-      - name: Fetch the dictionary
+      - name: Fetch Princeton WordNet 3.0
         run: |
           curl -sSLo wn30.tar.gz https://wordnetcode.princeton.edu/3.0/WNdb-3.0.tar.gz
           mkdir -p "$RUNNER_TEMP/wn30"
           tar xzf wn30.tar.gz -C "$RUNNER_TEMP/wn30"
-      - name: Run the slow tier against it
+      - name: Fetch Open English WordNet 2025
+        run: |
+          curl -sSLo oewn.zip https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025.zip
+          mkdir -p "$RUNNER_TEMP/oewn"
+          unzip -q oewn.zip -d "$RUNNER_TEMP/oewn"
+          mv "$RUNNER_TEMP/oewn/english-wordnet-2025" "$RUNNER_TEMP/oewn/dict"
+      - name: Run the slow tier against both editions
         env:
           WORDS_WORDNET: ${{ runner.temp }}/wn30/dict
+          WORDS_OEWN: ${{ runner.temp }}/oewn/dict
         run: bundle exec rspec --tag slow
