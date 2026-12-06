@@ -46,10 +46,10 @@ module Lexicon
       .map { |field| Array(field).join(ENTRY) }.join(FIELD)
   end
 
-  # The definition both readers are compared by: the reader leaves out the examples it quotes where
-  # this gem does, and neither keeps the punctuation that held them.
+  # The definition both readers are compared by: this gem cuts a gloss at its first example, and
+  # the recording's reader gives the gloss whole, so the same cut is made to the reader's answer.
   def definition(text)
-    text.to_s.gsub(/"[^"]*"/, "").sub(/[;,"'\s]+\z/, "")
+    Words::Gloss.definition(text)
   end
 
   # The senses a dictionary holds, as the data files name them: the type letter the file writes,

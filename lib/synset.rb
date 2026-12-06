@@ -2,6 +2,7 @@
 
 # local includes
 require File.join(File.dirname(__FILE__), "relation.rb")
+require File.join(File.dirname(__FILE__), "words", "gloss.rb")
 require File.join(File.dirname(__FILE__), "words", "lexical_category.rb")
 
 module Words
@@ -136,15 +137,14 @@ module Words
 
     end
 
-    # The definition a gloss begins with, without the examples that may follow it. The data files
-    # put the examples in double quotes after the definition, and they do not always put a
-    # separator before the first of them, so the definition is the gloss with the quoted examples
-    # taken out, less the punctuation that held them.
+    # The definition a gloss begins with, without the examples that follow it and without the
+    # names they were quoted from. The data files put the examples in double quotes after the
+    # definition, and they do not always put a separator before the first of them.
     #
     # @return [String] The definition of the synset.
     def definition
 
-      @definition ||= without_examples(gloss.to_s).sub(/[;,"'\s]+\z/, "")
+      @definition ||= Gloss.definition(gloss)
 
     end
 
@@ -283,15 +283,6 @@ module Words
       return @head_lemma if defined?(@head_lemma)
 
       @head_lemma = relations(:similar_to).first&.destination&.words_with_lexical_ids&.first
-
-    end
-
-    # A gloss with the examples it quotes taken out. A quote the file left unpaired, as a few
-    # glosses do, ends the definition: what follows it is an example the file did not close.
-    def without_examples(text)
-
-      text = text.gsub(/"[^"]*"/, "")
-      text.include?('"') ? text.split('"').first.to_s : text
 
     end
 

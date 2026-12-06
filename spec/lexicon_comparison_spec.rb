@@ -50,14 +50,16 @@ RSpec.describe Lexicon do
       .to match(/lemmas 1 of 1 differ: 2 of them, mouse to rat/)
   end
 
-  # The definition the two readers are compared by: the reader leaves out the examples it quotes,
-  # where a cut at the first quote would also take the phrase the quote sits inside, and neither
-  # keeps a quote the file left unpaired.
-  it "compares the definition with the examples quoted in it taken out" do
+  # The definition the two readers are compared by: both leave out the examples a gloss quotes,
+  # neither keeps the punctuation that held them, and neither keeps the name the last of them was
+  # quoted from. A quote the file left unpaired is where the definition ends, as it is in the gem.
+  it "compares the definition with the examples it quotes taken out" do
     expect(described_class.definition("significant progress (especially in the phrase \"make a dent\")"))
       .to eq "significant progress (especially in the phrase )"
     expect(described_class.definition("a turn trying to get a hit; \"he was at bat\""))
       .to eq "a turn trying to get a hit"
+    expect(described_class.definition("lacking in energy or will; \"passive\"- George Meredith"))
+      .to eq "lacking in energy or will"
     expect(described_class.definition("having a toe or toes of a specified kind; five-toed\""))
       .to eq "having a toe or toes of a specified kind; five-toed"
   end

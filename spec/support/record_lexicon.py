@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 
 SYNSET_BLOCK = 500
@@ -36,16 +37,19 @@ READER = "NLTK 3.10.4 WordNetCorpusReader"
 
 
 def definition_of(text):
-    """The definition both readers are compared by: quoted examples out, separators off."""
-    parts = []
-    inside = False
-    for character in text or "":
-        if character == '"':
-            inside = not inside
-            continue
-        if not inside:
-            parts.append(character)
-    return "".join(parts).rstrip(";,\"' \t\n")
+    """The definition a gloss gives: no examples quoted after it, no names they were quoted from.
+
+    The same rule `Words::Gloss.definition` applies, to the answer the reader gives, which is the
+    gloss with its examples already taken out.
+    """
+    text = re.sub(r'"[^"]*"', "", text or "")
+    if '"' in text:
+        text = text.split('"')[0]
+    while True:
+        stripped = re.sub(r"(?:[;,:]\s*)+-\s*[^;]*", "", text)
+        if stripped == text:
+            return text.rstrip(" \t\r\n\f\v;,\"'(")
+        text = stripped
 
 
 def sense_ids(directory):

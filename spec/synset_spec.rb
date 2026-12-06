@@ -201,6 +201,33 @@ RSpec.describe Words::Synset do
                                      "stones laid in a pattern"]
     end
 
+    # A gloss that names its example and then says who wrote it leaves the attribution after the
+    # quote, and a definition does not carry the name of the person it was quoted from.
+    it "drops an attribution the data file writes after an example" do
+      synset = synset_with_gloss("complete change in character or condition; " \
+                                 '"the change of a substance into another"; - Henry Miller')
+
+      expect(synset.definition).to eq "complete change in character or condition"
+    end
+
+    # Some glosses quote a word inside brackets, and the word is quoted rather than said, so it
+    # goes with the examples. What the file leaves of the bracket stays, as WordNet's own reader
+    # answers it.
+    it "leaves a phrase a gloss quotes inside brackets with its examples" do
+      synset = synset_with_gloss("significant progress (especially in the phrase " \
+                                 '"make a dent")')
+
+      expect(synset.definition).to eq "significant progress (especially in the phrase )"
+      expect(synset.examples).to eq ["make a dent"]
+    end
+
+    it "ends a definition at a quote the data file left unpaired" do
+      synset = synset_with_gloss("not wearing a jacket; " \
+                                 '"a man in shirt sleeves means you are not wearing anything')
+
+      expect(synset.definition).to eq "not wearing a jacket"
+    end
+
     it "still reports the whole gloss, which is what it always did" do
       expect(words.synset("n00458456").gloss)
         .to eq "(baseball) a turn trying to get a hit; \"he was at bat when it happened\"; " \
