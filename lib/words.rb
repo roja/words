@@ -4,6 +4,9 @@
 require 'pathname'
 
 # Local includes
+require File.join(File.dirname(__FILE__), 'words', 'version.rb')
+require File.join(File.dirname(__FILE__), 'words', 'data.rb')
+require File.join(File.dirname(__FILE__), 'words', 'command.rb')
 require File.join(File.dirname(__FILE__), 'homographs.rb')
 require File.join(File.dirname(__FILE__), 'morphology.rb')
 require File.join(File.dirname(__FILE__), 'sense_index.rb')
@@ -179,7 +182,9 @@ module Words
 
   private
 
-  # Attempts to locates wordnet given an array of directories to look within
+  # Attempts to locates wordnet given an array of directories to look within. A path of :search
+  # tries the usual system install locations first, and then the dictionaries that `words data
+  # install` fetched into the user's own data directory.
   #
   # @param [String, Array<String>, Symbol] base_dirs Either a path, array of or the :search symbol. Will attempt to locate wordnet within these specified directories.
   # @return [Pathname, nil] The pathname of the wordnet dictionary files or nil if they can't be located within the passed directorie(s)
@@ -187,14 +192,14 @@ module Words
 
       base_dirs = case base_dirs
       when :search
-        DEFAULT_WORDNET_LOCATIONS
+        DEFAULT_WORDNET_LOCATIONS + Data.directories
       else
         [base_dirs].flatten
       end
 
         base_dirs.each do |dir|
-          ["", "dict/"].each do |sub_folder|
-            path = Pathname.new(dir + sub_folder)
+          [dir, File.join(dir, "dict")].each do |candidate|
+            path = Pathname.new(candidate)
               return path if (path + "data.noun").exist?
           end
         end

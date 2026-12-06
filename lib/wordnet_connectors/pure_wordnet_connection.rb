@@ -61,7 +61,7 @@ module Words
   # @raise [BadWordnetConnector] If an invalid connector type is provided.
     def open!
 
-      raise BadWordnetDataset, "Failed to locate the wordnet database. Please ensure it is installed and that if it resides at a custom path that path is given as an argument when constructing the Words object." if @wordnet_path.nil?
+      raise BadWordnetDataset, no_dictionary_message if @wordnet_path.nil?
 
         # Read the lookup index from the dictionary itself: the positions of its index entries are
         # not the same from one edition to the next, so they cannot be carried in this code.
@@ -160,6 +160,17 @@ module Words
     end
 
   private
+
+  # The complaint made when no dictionary was found: what to do about it, and where a search
+  # looked.
+  #
+  # @result [String] The message.
+    def no_dictionary_message
+
+      "Failed to locate a WordNet dictionary. `words data install` fetches one into your own data " \
+        "directory, a dictionary installed on the system is found in #{DEFAULT_WORDNET_LOCATIONS.join(', ')}, " \
+        "and one somewhere else is named as the second argument to Words::Wordnet.new."
+    end
 
   # The homographs of the base form a term inflects, if the dictionary holds one. The parts of
   # speech are taken in the order a lookup reports them, and within one of them the forms the

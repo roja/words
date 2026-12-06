@@ -22,7 +22,7 @@ pkg
 nbproject
 
 ## PROJECT::SPECIFIC
-data
+/data
 
 ## BUNDLER
 /.bundle/

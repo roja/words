@@ -1,0 +1,134 @@
+# words
+
+![words](docs/assets/logo.svg)
+
+`words` is a Ruby library for WordNet, the English lexical database: give it a word and it answers with that word's senses, their definitions and examples, and the relations between senses, such as synonyms, hypernyms and antonyms. It reads the dictionary files WordNet itself ships, in plain Ruby, with no compiled extension and no runtime dependency.
+
+`words` was first written in 2010, over fifteen years ago. This release brings that library up to date. It reads the WordNet editions in use today and never answers `nil` for a word a dictionary holds. It fetches its own dictionary, so nothing has to be installed first, and it answers an inflected word with the word it comes from. A program written against the gem in 2010 will find the calls it made still work.
+
+## Status
+
+Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet, and keeps the API of 2010.
+
+<!-- claims:start -->
+- **correctness coverage**: 37 of 37 terms answered as the Natural Language Toolkit's WordNet reader (NLTK 3.10.4) answers them, on Princeton WordNet 3.0 and on Open English WordNet 2025. The comparison covers the senses of each term and, for each sense, its lemmas, definition, examples, sense key and relations.
+- **lookup latency**: 1.26 ms for a word not looked up before, on Princeton WordNet 3.0, measured on one core of a shared machine; the first open of a dictionary on a machine costs 218 ms, and 16 ms once its index is cached.
+- **works anywhere**: installed from the built gem and quick started in CI on Linux, macOS and Windows, with nothing else installed.
+<!-- claims:end -->
+
+- works today: the calls the existing users of the gem make, Princeton WordNet 3.0 and 3.1, Open English WordNet, morphology, sense keys and word frequencies.
+- not yet: similarity scores, and wordnets in languages other than English. The design leaves room for both.
+
+## Quick start
+
+Install the gem with `gem install words`, then fetch a dictionary once. It is about 12 MB.
+
+```sh
+words data install
+```
+
+Then look a word up.
+
+```sh
+ruby -rwords -e 'bat = Words::Wordnet.new.find("bat"); puts bat.to_s; puts bat.nouns.first.words.join(", ")'
+```
+
+```text
+bat, noun/verb
+bat, chiropteran
+```
+
+## Usage
+
+- The senses of a word, by part of speech. `Words::Wordnet#find` answers a `Words::Homographs`, which knows which parts of speech the word is used in and how many senses it has in each.
+
+```sh
+ruby -rwords -e 'run = Words::Wordnet.new.find("run"); puts run.available_pos.inspect; puts run.verb_count'
+```
+
+```text
+[:noun, :verb]
+41
+```
+
+- The definition and examples of a sense, with the lexical file it belongs to.
+
+```sh
+ruby -rwords -e 'quickly = Words::Wordnet.new.find("quickly").adverbs.first; puts quickly.lexical_category; puts quickly.definition; puts quickly.examples.inspect'
+```
+
+```text
+adv_all
+with rapid movements
+["he works quickly"]
+```
+
+- A synset by its id, without looking a word up first, and the relations it holds. This is danielrekshan's `synset` method, folded in from his 2012 fork:
+
+```sh
+ruby -rwords -e 'bat = Words::Wordnet.new.synset("n02139199"); puts bat.sense_keys.inspect; puts bat.relations(:hypernym).first.destination.words.join(", ")'
+```
+
+```text
+["bat%1:05:00::", "chiropteran%1:05:00::"]
+placental, placental mammal, eutherian, eutherian mammal
+```
+
+- An inflected word, answered with the word it comes from. It reads the binary's exception lists and WordNet's own rules for regular endings:
+
+```sh
+ruby -rwords -e 'words = Words::Wordnet.new; puts words.lemmatize("mice"); puts words.find("geese").lemma'
+```
+
+```text
+mouse
+goose
+```
+
+- How often a word was tagged in the semantic concordance, the frequency that was asked for in 2011.
+
+```sh
+ruby -rwords -e 'puts Words::Wordnet.new.find("mouse").frequency'
+```
+
+```text
+21
+```
+
+Point the gem at a dictionary of your own and it reads it where it lies. It recognises the edition from the notice WordNet prints at the head of its files.
+
+```ruby
+data = Words::Wordnet.new(:pure, "/usr/share/wordnet")  # or /usr/local/WordNet-3.0/dict
+data.wordnet_connection.edition                          # => :princeton_30
+```
+
+More examples are in [examples.rb](examples.rb), and the API is documented in the source.
+
+## Data, licences and attribution
+
+The gem ships no WordNet data. `words data install` fetches Princeton WordNet 3.0 into your data directory and unpacks it there with the licence notice it travels under, in `LICENSE` and `NOTICE.txt` beside the data. The dictionary was made at Princeton University's Cognitive Science Laboratory and is distributed under the WordNet licence, Copyright 2006 by Princeton University, which is reproduced verbatim in that file.
+
+Open English WordNet is read too, when you point the gem at a copy of it. That edition derives from Princeton WordNet under the WordNet licence, and the Open English WordNet team further develops it under the Creative Commons Attribution 4.0 International licence. Credit both. The gem reads those files and redistributes none of them.
+
+- `WORDS_DATA_DIR` names the directory dictionaries are fetched into, which is `~/.local/share/words` by default. An empty value says the gem keeps no dictionary of its own.
+- `WORDS_CACHE_DIR` names the directory a dictionary's lookup index is cached in, which is `~/.cache/words` by default. An empty value keeps no copy, and the index is read afresh each time.
+
+## Working on it
+
+```sh
+bundle install
+bundle exec rspec --tag ~slow --tag ~nightly
+bundle exec rubocop
+```
+
+The fast tier needs no dictionary: a small fixture is committed, at the offsets its synsets name. The slow tier reads a real dictionary, and runs against whichever one you name:
+
+```sh
+WORDS_WORDNET=/path/to/WordNet-3.0/dict bundle exec rspec --tag slow
+```
+
+Two dictionaries are read in one run when the second is named as well, which is how the two editions are compared: `WORDS_OEWN=/path/to/oewn2025`. A change to what the gem answers is measured on both.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). WordNet's own licence covers the dictionary data, which the gem does not ship.

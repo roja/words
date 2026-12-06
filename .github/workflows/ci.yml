@@ -52,6 +52,39 @@ jobs:
       - run: gem build words.gemspec
       - run: gem install ./words-*.gem && ruby -rwords -e "puts Words::Wordnet.name"
 
+  # The quick start as the README prints it, from the built gem, on a machine with no WordNet
+  # installed: the dictionary it needs is the one the gem fetches for itself.
+  quickstart:
+    name: Quick start, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: Build and install the gem
+        shell: bash
+        run: |
+          gem build words.gemspec
+          gem install --local --no-document ./words-*.gem
+      - name: Run the commands the quick start prints
+        shell: bash
+        run: |
+          ruby -e '
+            readme = File.read("README.md")
+            quick = readme[/^## Quick start$(.*?)^## /m, 1] or abort("README.md prints no quick start")
+            commands = quick.scan(/```sh\n(.*?)```/m).flatten
+            abort("the quick start prints no command") if commands.empty?
+            commands.each do |command|
+              puts "$ #{command}"
+              system(command) or abort("a quick start command failed: #{command}")
+            end
+          '
+
   wordnet:
     name: WordNet datasets
     runs-on: ubuntu-latest

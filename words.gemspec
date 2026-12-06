@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
+require_relative "lib/words/version"
+
 Gem::Specification.new do |spec|
   spec.name = "words"
-  spec.version = File.read(File.expand_path("VERSION", __dir__)).strip
+  spec.version = Words::VERSION
   spec.authors = ["Roja Buck"]
   spec.email = ["roja@arbia.co.uk"]
 
@@ -18,6 +20,11 @@ Gem::Specification.new do |spec|
     "bug_tracker_uri" => "#{spec.homepage}/issues"
   }
 
+  # `words data install` fetches a dictionary, so that the gem answers without a WordNet install
+  # of the user's own.
+  spec.bindir = "bin"
+  spec.executables = ["words"]
+
   # The gem ships what git tracks, minus the test suite and the CI configuration.
   spec.files = Dir.chdir(__dir__) do
     `git ls-files -z`.split("\x0").reject do |path|
@@ -25,7 +32,7 @@ Gem::Specification.new do |spec|
     end
   end
 
-  spec.extra_rdoc_files = %w[CHANGELOG.md LICENSE README.markdown]
+  spec.extra_rdoc_files = %w[CHANGELOG.md LICENSE README.md]
   spec.require_paths = ["lib"]
 
   spec.add_development_dependency "rake", "~> 13.0"

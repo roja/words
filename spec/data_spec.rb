@@ -1,0 +1,235 @@
+# frozen_string_literal: true
+
+require "rubygems/package"
+require "zlib"
+
+RSpec.describe Words::Data do
+  around do |example|
+    Dir.mktmpdir("words-data-spec") do |directory|
+      @data_dir = directory
+      example.run
+    end
+  end
+
+  after { Array(@temporary).each { |directory| FileUtils.remove_entry(directory) } }
+
+  # Names the data directory, and puts back whatever was named before.
+  def with_data_dir(value)
+    original = ENV.fetch("WORDS_DATA_DIR", nil)
+    ENV["WORDS_DATA_DIR"] = value
+    yield
+  ensure
+    ENV["WORDS_DATA_DIR"] = original
+  end
+
+  # A directory with a dictionary in it, which a search has to find by its data file alone.
+  def dictionary(directory)
+    FileUtils.mkdir_p(File.join(@data_dir, "wordnet", directory))
+    FileUtils.touch(File.join(@data_dir, "wordnet", directory, "data.noun"))
+    File.join(@data_dir, "wordnet", directory)
+  end
+
+  # An archive shaped as a release ships one: the data files under a directory of their own, and
+  # the licence beside it.
+  def archive(members)
+    path = File.join(@data_dir, "archive.tar.gz")
+    File.open(path, "wb") { |file| write_archive(file, members) }
+    path
+  end
+
+  def write_archive(file, members)
+    Zlib::GzipWriter.wrap(file) do |gzip|
+      Gem::Package::TarWriter.new(gzip) do |tar|
+        members.each { |name, body| add_member(tar, name, body) }
+      end
+    end
+  end
+
+  def add_member(tar, name, body)
+    tar.add_file_simple(name, 0o644, body.bytesize) { |write| write.write(body) }
+  end
+
+  describe "where a dictionary is kept" do
+    it "keeps it in the directory WORDS_DATA_DIR names" do
+      with_data_dir(@data_dir) { expect(described_class.home).to eq @data_dir }
+    end
+
+    # An empty value is how a user says the gem keeps no dictionary of its own, so it is not the
+    # same as an unset one.
+    it "keeps none when WORDS_DATA_DIR is empty" do
+      with_data_dir("") do
+        expect(described_class.home).to be_nil
+        expect { described_class.directory(described_class::RELEASES.fetch("princeton-3.0")) }
+          .to raise_error(Words::BadWordnetDataset, /WORDS_DATA_DIR/)
+      end
+    end
+
+    it "installs a release under a directory named after it" do
+      release = described_class::RELEASES.fetch("princeton-3.0")
+
+      with_data_dir(@data_dir) do
+        expect(described_class.directory(release)).to eq File.join(@data_dir, "wordnet", "princeton-3.0")
+      end
+    end
+  end
+
+  describe "the search for a dictionary" do
+    # The system locations are emptied so that the answer is the data directory's alone, whatever
+    # this machine has installed.
+    it "finds the dictionary a fetch installed" do
+      path = dictionary("princeton-3.0")
+
+      with_data_dir(@data_dir) do
+        stub_const("Words::DEFAULT_WORDNET_LOCATIONS", [])
+        expect(Words::Wordnet.send(:locate_wordnet, :search).to_s).to eq path
+      end
+    end
+
+    it "finds a dictionary the user unpacked under the data directory by hand" do
+      path = dictionary("oewn-2025")
+
+      with_data_dir(@data_dir) do
+        stub_const("Words::DEFAULT_WORDNET_LOCATIONS", [])
+        expect(Words::Wordnet.send(:locate_wordnet, :search).to_s).to eq path
+      end
+    end
+
+    it "tries a dictionary installed on the system before one it fetched" do
+      dictionary("princeton-3.0")
+      system_dir = File.join(@data_dir, "system")
+      FileUtils.mkdir_p(system_dir)
+      FileUtils.touch(File.join(system_dir, "data.noun"))
+
+      with_data_dir(@data_dir) do
+        stub_const("Words::DEFAULT_WORDNET_LOCATIONS", [system_dir])
+        expect(Words::Wordnet.send(:locate_wordnet, :search).to_s).to eq system_dir
+      end
+    end
+
+    # A machine with neither: the complaint says what to do about it rather than only that it
+    # failed.
+    it "names the command that fetches one when there is no dictionary at all" do
+      with_data_dir(@data_dir) do
+        stub_const("Words::DEFAULT_WORDNET_LOCATIONS", [])
+        expect { Words::Wordnet.new }
+          .to raise_error(Words::BadWordnetDataset, /words data install/)
+      end
+    end
+  end
+
+  describe "unpacking an archive" do
+    let(:release) { described_class::RELEASES.fetch("princeton-3.0") }
+
+    it "writes the data files and the licence, and passes over the rest of the archive" do
+      path = archive(
+        "WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n",
+        "WordNet-3.0/dict/index.noun" => "animal n 1 1 @ 00000000\n",
+        "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n",
+        "WordNet-3.0/README" => "not part of a dictionary\n"
+      )
+      destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+
+      described_class.unpack(release, path, destination)
+
+      expect(File.read(File.join(destination, "data.noun"))).to eq "00000000 05 n 00 animal\n"
+      expect(File.read(File.join(destination, "index.noun"))).to eq "animal n 1 1 @ 00000000\n"
+      expect(File.read(File.join(destination, Words::Data::LICENCE_FILE))).to eq "WordNet Release 3.0\n"
+      expect(File).not_to exist(File.join(destination, "README"))
+    end
+
+    # The notice travels with the data: what it is, where it came from, and the terms.
+    it "writes the notice the dictionary travels with" do
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n")
+      destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+
+      described_class.unpack(release, path, destination)
+
+      notice = File.read(File.join(destination, Words::Data::NOTICE_FILE))
+      expect(notice).to include "Princeton WordNet 3.0"
+      expect(notice).to include release.url
+      expect(notice).to include "Copyright 2006 by Princeton University"
+    end
+
+    it "refuses an archive that holds no data files" do
+      path = archive("WordNet-3.0/README" => "nothing here\n")
+
+      expect { described_class.unpack(release, path, File.join(@data_dir, "princeton-3.0")) }
+        .to raise_error(Words::BadWordnetDataset, %r{holds no files under WordNet-3\.0/dict})
+    end
+
+    it "replaces the dictionary that was installed before" do
+      destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+      FileUtils.mkdir_p(destination)
+      FileUtils.touch(File.join(destination, "old.noun"))
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n")
+
+      described_class.unpack(release, path, destination)
+
+      expect(File).to exist(File.join(destination, "data.noun"))
+      expect(File).not_to exist(File.join(destination, "old.noun"))
+    end
+  end
+
+  describe "the digest an archive must have" do
+    it "accepts the archive recorded for a release" do
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n")
+      digest = Digest::SHA256.file(path).hexdigest
+
+      expect(described_class.verify(path, digest)).to be true
+    end
+
+    # A dictionary that is not the one expected is refused rather than unpacked: a byte out of
+    # place answers a lookup with another word, quietly.
+    it "refuses another archive, naming both digests" do
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n")
+
+      wrong = "0" * 64
+
+      expect { described_class.verify(path, wrong) }
+        .to raise_error(Words::BadWordnetDataset,
+                        /has the SHA-256 \h{64}, and the archive this version expects has #{wrong}/)
+    end
+
+    it "installs nothing from an archive that fails it" do
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n")
+
+      with_data_dir(@data_dir) do
+        expect { described_class.install("princeton-3.0", path) }
+          .to raise_error(Words::BadWordnetDataset, /SHA-256/)
+      end
+      expect(File).not_to exist(File.join(@data_dir, "wordnet", "princeton-3.0"))
+    end
+  end
+
+  # A dictionary is 12 MB, so a second ask for one that is already installed answers without
+  # fetching it again.
+  it "does not fetch a dictionary that is already installed" do
+    release = described_class::RELEASES.fetch("princeton-3.0")
+    destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+    FileUtils.mkdir_p(destination)
+    FileUtils.touch(File.join(destination, "data.noun"))
+    File.write(File.join(destination, Words::Data::NOTICE_FILE), "Archive SHA-256: #{release.sha256}\n")
+
+    with_data_dir(@data_dir) do
+      allow(described_class).to receive(:download).and_raise("the archive was fetched again")
+
+      expect(described_class.install("princeton-3.0")).to eq destination
+    end
+  end
+
+  it "refuses the name of a dictionary it does not fetch" do
+    expect { described_class.install("princeton-9.9") }
+      .to raise_error(Words::BadWordnetDataset, /there is no dictionary called princeton-9.9.*princeton-3.0/)
+  end
+
+  it "fetches the archive it names, and reads the dictionary out of it", :slow do
+    with_data_dir(@data_dir) do
+      destination = described_class.install("princeton-3.0")
+      wordnet = Words::Wordnet.new(:pure, destination)
+
+      expect(wordnet.wordnet_connection.edition).to eq :princeton_30
+      expect(wordnet.find("bat").nouns.first.gloss).to start_with "nocturnal mouselike mammal"
+      expect(File).to exist(File.join(destination, Words::Data::LICENCE_FILE))
+    end
+  end
+end
