@@ -10,6 +10,7 @@ require_relative "data/pointer"
 require_relative "data/releases"
 require_relative "data/archive"
 require_relative "data/data_gem"
+require_relative "data/search"
 require_relative "data/fetch"
 
 module Words
@@ -30,6 +31,8 @@ module Words
     LICENCE_FILE = "LICENSE"
     # The file naming the dictionary and the terms it is distributed under.
     NOTICE_FILE = "NOTICE.txt"
+    # The file recording the release a user installed on purpose, which is read before a data gem.
+    CHOICE_FILE = "CHOSEN"
     # What an install fails with when the file system will not take it.
     FILE_FAILURES = [
       SystemCallError, IOError
@@ -104,12 +107,21 @@ module Words
       # other the user put there by hand.
       #
       # @return [Array<String>] The directories, in the order they are tried.
-      def directories
-        packed = DataGem.directory
-        root = home&.then { |path| File.join(path, "wordnet") }
-        return [packed].compact if root.nil?
+      # Every directory a dictionary may have been placed in, for the search a dictionary path of
+      # :search makes: the one a user chose, then a data gem's edition, then the ones this version
+      # installs, then any other the user put there by hand.
+      #
+      # @param [Symbol, nil] pinned The edition to keep, or nil for every directory.
+      # @return [Array<String>] The directories, in the order they are tried.
+      def directories(pinned = nil)
+        Search.directories(pinned)
+      end
 
-        ([packed, root] + placed(root)).compact.uniq
+      # The release a user installed on purpose, or nil when they installed none.
+      #
+      # @return [String, nil] The name of the release, or nil.
+      def choice
+        Search.choice
       end
 
       # Whether a dictionary is already installed, so that a program can ask before it fetches one.
@@ -147,6 +159,7 @@ module Words
           next Pointer.live(edition) if archive.nil? && Archive.installed?(Pointer.live(edition), release)
 
           with_archive(release, archive) { |path| unpack(release, path, edition) }
+          Search.record_choice(release.directory)
           Pointer.live(edition)
         end
       rescue *FILE_FAILURES => e
@@ -189,13 +202,6 @@ module Words
       end
 
       private
-
-      # Every directory under the data directory that holds a dictionary: the releases this version
-      # installs, and any other a user put there by hand, each as the copy a reader is given in it.
-      def placed(root)
-        known = RELEASES.map { |_, release| File.join(root, release.directory) }
-        (known + Dir.glob(File.join(root, "*")).sort).map { |path| Pointer.live(path) }
-      end
 
       def unknown_name_message(name)
         "there is no dictionary called #{name}. This version fetches: #{RELEASES.keys.join(', ')}."

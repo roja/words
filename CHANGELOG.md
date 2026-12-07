@@ -50,6 +50,13 @@ about each.
   installed answers out of the box. `WORDS_DATA_DIR` names the directory.
 - `words data path`, `words data list` and `words version` report where dictionaries are kept,
   which ones this version fetches, and the version.
+- `WORDS_EDITION`, and `Words::Wordnet.new(edition: ...)` for one object, pin the edition a lookup
+  reads: `princeton-3.0`, `princeton-3.1` or `oewn-2025`. A pinned edition that is not installed is
+  an error naming how to install it, because falling back to another edition answers a stored synset
+  id with another word, or with none.
+- `words edition` prints the edition and the directory a lookup will read, before it reads anything.
+  `Words::Wordnet#edition` and `#edition_name` report the same from a program, and `#dictionary_path`
+  names the directory.
 - `Words::Data.install("princeton-3.0")` fetches a dictionary from a program rather than from the
   command, and answers with the directory it wrote.
 - `Words::VERSION` carries the version, so a program can report it, and the gemspec reads it from
@@ -90,6 +97,14 @@ about each.
   write after it, so `fast(a)` reads `fast`, the way WordNet's own tools report it.
 - `Words::Synset#lexical_category` is spelled as the word is spelled. `#lexical_catagory` is kept
   as a deprecated alias, so a call written against the old name goes on working.
+- A lookup reads, in this order: the edition pinned; the dictionary the user's last
+  `words data install` chose; a data gem's edition; then a dictionary the system installed. Installing
+  `words-data-oewn` no longer takes over from a dictionary the user installed on purpose, and a data
+  gem is found through the gemspecs on the machine rather than through the gems a bundle loaded, so a
+  program answers the same inside and outside a bundle.
+- An edition is named with its year: `:oewn_2025` where the connector reported `:oewn`.
+- `Words::Wordnet#synset(synset_id)` refuses an id no synset of the edition read begins at, naming the
+  edition, rather than answering nil.
 
 ### Fixed
 

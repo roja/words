@@ -135,7 +135,7 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
     after { words.close! if dataset }
 
     it "reports the edition it read" do
-      expect(words.wordnet_connection.edition).to be :oewn
+      expect(words.wordnet_connection.edition).to be :oewn_2025
     end
 
     it "finds the senses of a word the edition holds" do

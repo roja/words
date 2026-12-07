@@ -29,6 +29,28 @@ RSpec.describe Words::Data do
     File.join(@data_dir, "wordnet", directory)
   end
 
+  # The data gem installed under the directory given, as a machine installs it: the gemspec in the
+  # specifications directory, and the edition already unpacked in the gem's own directory. The gem
+  # path is stubbed to that directory so that the search reads what this example installed rather
+  # than what the machine running the suite has.
+  def data_gem_in(base, with_data: true)
+    packed = File.join(base, "gems", "#{Words::Data::DataGem::NAME}-2025.1.0", "data")
+    FileUtils.mkdir_p(packed) if with_data
+    write_gemspec(base)
+    allow(Gem).to receive(:path).and_return([base])
+    packed
+  end
+
+  # The gemspec a machine keeps for an installed gem, which is where a search finds one: the gem's
+  # own directory follows from it.
+  def write_gemspec(base)
+    name = Words::Data::DataGem::NAME
+    FileUtils.mkdir_p(File.join(base, "specifications"))
+    File.write(File.join(base, "specifications", "#{name}-2025.1.0.gemspec"),
+               "Gem::Specification.new do |spec|\n  spec.name = \"#{name}\"\n  spec.version = \"2025.1.0\"\n" \
+               "  spec.summary = \"a dictionary\"\n  spec.authors = [\"Roja\"]\n  spec.files = []\nend\n")
+  end
+
   # An archive shaped as a release ships one: the data files under a directory of their own, and
   # the licence beside it.
   def archive(members)
@@ -116,21 +138,19 @@ RSpec.describe Words::Data do
       end
     end
 
-    # A data gem carries an edition already unpacked, so a machine that installed it needs no
-    # download and no zip reader.
-    it "tries the edition a data gem carries before one a fetch wrote" do
-      dictionary("princeton-3.0")
-      packed = File.join(@data_dir, "gem", "data")
-      FileUtils.mkdir_p(packed)
-      FileUtils.touch(File.join(packed, "data.noun"))
-      specification = instance_double(Gem::Specification, full_gem_path: File.join(@data_dir, "gem"))
-      allow(Gem::Specification).to receive(:find_by_name).with(Words::Data::DataGem::NAME).and_return(specification)
+    # A dictionary the user installed with `words data install` is a choice, and it stands: a data
+    # gem installed afterwards does not take it away, so the same machine answers the same way before
+    # and after that install. The choice is recorded beside the dictionary when it is installed.
+    it "reads the dictionary a user installed before a data gem's edition" do
+      installed = dictionary("princeton-3.0")
+      File.write(File.join(@data_dir, Words::Data::CHOICE_FILE), "princeton-3.0\n")
+      packed = data_gem_in(@data_dir)
 
-      with_data_dir(@data_dir) { expect(described_class.directories.first).to eq packed }
+      with_data_dir(@data_dir) { expect(described_class.directories.first).to eq installed }
+      expect(described_class.directories).to include(packed)
     end
 
     it "searches the data directory alone when no data gem is installed" do
-      allow(Gem::Specification).to receive(:find_by_name).and_raise(Gem::LoadError)
       dictionary("princeton-3.0")
 
       with_data_dir(@data_dir) do
@@ -139,10 +159,7 @@ RSpec.describe Words::Data do
     end
 
     it "finds a data gem's edition even when no data directory is named" do
-      packed = File.join(@data_dir, "gem", "data")
-      FileUtils.mkdir_p(packed)
-      specification = instance_double(Gem::Specification, full_gem_path: File.join(@data_dir, "gem"))
-      allow(Gem::Specification).to receive(:find_by_name).with(Words::Data::DataGem::NAME).and_return(specification)
+      packed = data_gem_in(@data_dir)
 
       with_data_dir("") { expect(described_class.directories).to eq [packed] }
     end
@@ -237,26 +254,31 @@ RSpec.describe Words::Data do
 
   describe "the edition a data gem carries" do
     it "answers the directory of a data gem that is installed" do
-      FileUtils.mkdir_p(File.join(@data_dir, "gem", "data"))
-      specification = instance_double(Gem::Specification, full_gem_path: File.join(@data_dir, "gem"))
-      allow(Gem::Specification).to receive(:find_by_name).with(Words::Data::DataGem::NAME).and_return(specification)
+      packed = data_gem_in(@data_dir)
 
-      expect(described_class::DataGem.directory).to eq File.join(@data_dir, "gem", "data")
+      expect(described_class::DataGem.directory).to eq packed
     end
 
     it "answers nothing when the data gem is not installed" do
-      allow(Gem::Specification).to receive(:find_by_name).and_raise(Gem::LoadError, "no such gem")
-
-      expect(described_class::DataGem.directory).to be_nil
+      with_data_dir(@data_dir) { expect(described_class::DataGem.directory).to be_nil }
     end
 
     # A gem that is installed and unpacked by hand may hold no data directory at all, and a path
     # that is not there is one a search would try and fail to read.
     it "answers nothing when the gem is installed without its data" do
-      specification = instance_double(Gem::Specification, full_gem_path: File.join(@data_dir, "gem"))
-      allow(Gem::Specification).to receive(:find_by_name).and_return(specification)
+      data_gem_in(@data_dir, with_data: false)
 
       expect(described_class::DataGem.directory).to be_nil
+    end
+
+    # The gem is found through the gemspecs installed on this machine rather than through the set a
+    # program loaded, which under Bundler is the bundle's alone: the same machine answers the same
+    # way inside and outside a bundle.
+    it "finds a gem installed beside the bundle, which the loaded set does not hold" do
+      packed = data_gem_in(@data_dir)
+      allow(Gem::Specification).to receive(:find_by_name).and_raise(Gem::LoadError, "not in this bundle")
+
+      expect(described_class::DataGem.directory).to eq packed
     end
   end
 

@@ -6,13 +6,13 @@ require "pathname"
 # Local includes
 require File.join(File.dirname(__FILE__), "words", "version.rb")
 require File.join(File.dirname(__FILE__), "words", "deprecation.rb")
+require File.join(File.dirname(__FILE__), "words", "edition.rb")
 require File.join(File.dirname(__FILE__), "words", "data.rb")
 require File.join(File.dirname(__FILE__), "words", "command.rb")
 require File.join(File.dirname(__FILE__), "words", "homographs.rb")
 require File.join(File.dirname(__FILE__), "words", "morphology.rb")
 require File.join(File.dirname(__FILE__), "words", "sense_table.rb")
 require File.join(File.dirname(__FILE__), "words", "sense_index.rb")
-require File.join(File.dirname(__FILE__), "words", "edition.rb")
 require File.join(File.dirname(__FILE__), "words", "index_cache.rb")
 require File.join(File.dirname(__FILE__), "words", "dictionary_index.rb")
 
@@ -71,10 +71,15 @@ module Words
     #   reads the dictionary's own files.
     # @raise [BadWordnetConnector] If the connector named is not one this version ships.
     # @raise [BadWordnetDataset] If there is no dictionary to open.
-    def initialize(connector_type = :pure, wordnet_path = :search, data_path = :default)
+    def initialize(connector_type = :pure, wordnet_path = :search, data_path = :default, edition: nil)
+
+      # The edition a program pins is read, and no other: an id a program stores names a byte offset
+      # in one edition's data file, so reading another edition in its place would answer with another
+      # word. A pin that reads nothing installed is an error rather than a fallback.
+      pinned = edition.nil? ? Edition.pinned : Edition.named(edition)
+      wordnet_path = Wordnet.locate_wordnet(wordnet_path, pinned)
 
       # Check and specify useful paths
-      wordnet_path = Wordnet.locate_wordnet(wordnet_path)
       warn_about_dataset_path(data_path)
       data_path = (if data_path == :default
                      Pathname.new(File.join(File.dirname(__FILE__), "..",
@@ -105,17 +110,54 @@ module Words
 
     end
 
+    # The edition of the dictionary this object reads, so that a program can say which answers it
+    # holds, and check a stored id against the edition it came from.
+    #
+    # @return [Symbol, nil] The edition, such as :princeton_30 or :oewn_2025, or nil when closed.
+    def edition
+
+      @wordnet_connection&.edition
+
+    end
+
+    # The name of the edition this object reads, for a person to read.
+    #
+    # @return [String] The name, or a phrase for none.
+    def edition_name
+
+      Edition.name_of(edition)
+
+    end
+
+    # The directory the dictionary is read from.
+    #
+    # @return [Pathname, nil] The directory, or nil when closed.
+    def dictionary_path
+
+      @wordnet_connection&.wordnet_path
+
+    end
+
     # Locates a synset by its id, without looking a word up first.
     #
+    # An id names a byte offset in one edition's data file, and the same id names another synset, or
+    # none, in another edition. An id no synset begins at is refused with the edition named, rather
+    # than answered with nil: a program that stores ids reads an id it cannot resolve as a fault,
+    # and a nil is what it mishandles.
+    #
     # @param [String] synset_id The id of the synset wanted, such as "n02139199".
-    # @return [Synset, nil] The synset, or nil when the dictionary holds no synset of that id.
+    # @return [Synset] The synset.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
+    # @raise [BadWordnetDataset] If no synset of this edition begins at that id.
     def synset(synset_id)
 
       raise NoWordnetConnection, NOT_CONNECTED unless connected?
       synset_hash = @wordnet_connection.synset(synset_id)
-      Synset.new(synset_id, @wordnet_connection, nil, synset_hash) unless synset_hash.nil?
+      return Synset.new(synset_id, @wordnet_connection, nil, synset_hash) unless synset_hash.nil?
 
+      raise BadWordnetDataset, "no synset begins at #{synset_id} in #{edition_name}, which is the " \
+                               "edition this dictionary reads. An id names a byte offset in the data " \
+                               "file of the edition it came from, and editions do not share them."
     end
 
     # Returns the base form of a word: the form the dictionary holds, where the word entered is an
@@ -215,18 +257,44 @@ module Words
     #
     # @param [String, Array<String>, Symbol] base_dirs A directory, some directories, or :search to
     #   look where dictionaries are normally installed and in the user's data directory.
+    # @param [Symbol, nil] pinned The edition to read, or nil for whichever a search finds first.
     # @return [Pathname, nil] The directory the dictionary's data files are in, or nil when none of
     #   the directories given holds one.
-    def self.locate_wordnet(base_dirs)
+    # @raise [BadWordnetDataset] If an edition is pinned and no installed dictionary holds it.
+    def self.locate_wordnet(base_dirs, pinned = nil)
 
-      directories_to_try(base_dirs).each do |dir|
+      pinned ||= Edition.pinned
+      found = locate(base_dirs, pinned)
+      return found unless found.nil? && pinned && base_dirs == :search
+
+      raise BadWordnetDataset, pinned_not_installed_message(pinned)
+    end
+
+    # The directory a search finds, or nil.
+    def self.locate(base_dirs, pinned)
+      pinned ||= Edition.pinned
+      directories = directories_to_try(base_dirs)
+      directories = directories.select { |dir| Data::Search.edition_here(dir) == pinned } unless pinned.nil?
+      directories.each do |dir|
         found = dictionary_in(dir)
         return found unless found.nil?
       end
 
       nil
-
     end
+    private_class_method :locate
+
+    # What a pinned edition that reads nothing installed says: which edition was wanted, and how to
+    # install it, since falling back to another edition would be the silent switch the pin prevents.
+    def self.pinned_not_installed_message(edition)
+      wanted = Edition.name_of(edition)
+      fetched = Data::RELEASES.values.map { |release| "`words data install #{release.directory}`" }.join(", ")
+
+      "no #{wanted} dictionary is installed, and that edition is pinned, so no other edition is " \
+        "read in its place. Install one with #{fetched}, or install the data gem with `gem install " \
+        "#{Data::DataGem::NAME}` for Open English WordNet, or unset WORDS_EDITION."
+    end
+    private_class_method :pinned_not_installed_message
 
     private
 

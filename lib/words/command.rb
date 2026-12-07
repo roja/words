@@ -11,11 +11,13 @@ module Words
     USAGE = <<~USAGE.freeze
       usage: words data install [EDITION]   fetch a dictionary, with its licence notice
              words data path                print where dictionaries are kept
-             words data list                print the dictionaries this version fetches
+             words data list                print the dictionaries this machine has, with their editions
+             words edition                  print the edition and the directory a lookup reads
              words version                  print the version
 
       The dictionaries: #{Data::RELEASES.keys.join(', ')}.
       WORDS_DATA_DIR names the directory dictionaries are kept in.
+      WORDS_EDITION pins the edition to read: #{Edition::ALIASES.keys.join(', ')}.
     USAGE
 
     class << self
@@ -31,6 +33,7 @@ module Words
         when nil, "-h", "--help", "help" then help(out)
         when "-v", "--version", "version" then version(out)
         when "data" then data(arguments.drop(1), out: out, err: err)
+        when "edition" then edition(out, err: err)
         else unknown("words: no such command: #{arguments.first}", err: err)
         end
       end
@@ -62,9 +65,48 @@ module Words
         0
       end
 
+      # The dictionaries this machine has, each with the edition it holds and whether it is
+      # installed: a program that stores synset ids needs to know which edition it is reading, and
+      # the data gem carries one this version does not fetch.
       def list(out)
-        Data::RELEASES.each_value { |release| out.puts("#{release.directory}\t#{release.name}") }
+        Data::RELEASES.each_value { |release| out.puts(list_line(release)) }
+        out.puts(data_gem_line) unless Data::DataGem.directory.nil?
         0
+      end
+
+      # One dictionary this version fetches, with the edition its notice names and whether it is
+      # installed here.
+      def list_line(release)
+        state = Data.installed?(release) ? "installed" : "not installed"
+        "#{release.directory}\t#{release.name}\t#{state}"
+      end
+
+      # The edition the data gem carries, which this version does not fetch and a machine may have
+      # without knowing it.
+      def data_gem_line
+        packed = Data::DataGem.directory
+        "#{Data::DataGem::NAME}\t#{Edition.name_of(Data::Search.edition_here(packed))}\tinstalled"
+      end
+
+      # The edition and the directory a lookup reads, so that a program can say which answers it
+      # holds before it reads any, and so that an id stored from one edition is not read as another's.
+      def edition(out, err:)
+        path = Wordnet.locate_wordnet(:search)
+        return no_dictionary_installed(err) if path.nil?
+
+        out.puts("#{Edition.name_of(Edition.of(path.to_s))}\t#{path}")
+        0
+      rescue BadWordnetDataset => e
+        err.puts("words edition: #{e.message}")
+        1
+      end
+
+      # What `words edition` says when no dictionary is installed at all: what to run, rather than a
+      # blank answer a program would read as an edition.
+      def no_dictionary_installed(err)
+        err.puts("words edition: no dictionary is installed. Fetch one with `words data install`, or install " \
+                 "the data gem with `gem install #{Data::DataGem::NAME}` for Open English WordNet.")
+        1
       end
 
       def install(name, out:, err:)
