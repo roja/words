@@ -20,9 +20,12 @@ module Words
       # Windows refuses to replace a file another handle has open, and refuses to read one that is
       # being replaced, for as long as that handle is open. A reader holds this file open only for
       # the length of the read that names a copy, so the two calls that touch it while an install
-      # runs are tried again for a moment before a refusal is answered: fifty waits of two
-      # milliseconds, which is far longer than a read and far shorter than a program's patience.
+      # runs are tried again for a moment before a refusal is answered.
+      #
+      # How many times such a call is tried again.
       ATTEMPTS = 50
+      # How long to wait between those tries, in seconds: far longer than a read, and far shorter
+      # than a program's patience.
       PAUSE = 0.002
 
       class << self
