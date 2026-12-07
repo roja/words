@@ -33,6 +33,10 @@ about each.
 - `Words::Synset#words` reports a satellite adjective's lemma without the `(a)`, `(p)` or `(ip)`
   the data file writes after it, so `fast(a)` reads `fast`. `#markers` reports the marker each
   lemma carries, for a program that wants it.
+- `Words::Wordnet#synset(synset_id)` refuses an id the dictionary does not hold, where 0.4.6
+  answered the synset that happened to lie at that offset. An id names a byte offset in one
+  edition's data file, so a stored id that no longer resolves is a fault rather than a word: it
+  raises `Words::BadWordnetDataset` and names the edition it read.
 - Opening a dictionary whose notice is not Princeton WordNet 3.0, Princeton WordNet 3.1 or Open
   English WordNet raises `Words::BadWordnetDataset` rather than reading it as though it were one
   of them. Name a dictionary of one of those editions.
@@ -144,9 +148,9 @@ about each.
   the symbol the data files use, instead of failing on an undefined variable.
 - The methods for each part of speech and each relation type are defined once, when the gem loads,
   rather than on the class for every object built out of the dictionary.
-- `Words::Wordnet#synset` answers `nil` for an id the dictionary does not hold, rather than reading
-  whichever synset happens to lie at that offset, and for an id that lands in the licence at the
-  head of a data file rather than in a synset.
+- `Words::Wordnet#synset` reads the synset its id names rather than whichever synset happens to lie
+  at that offset: an id that lands in the licence at the head of a data file, or at no synset at
+  all, is refused rather than answered with another word.
 - A sense key is built from the line the sense is written on, as WordNet defines one: the lemma,
   the number of its part of speech, the lexicographer's file and the lemma's own id. It used to be
   read out of `index.sense`, which names one key for a synset that holds two lemmas spelled alike:
