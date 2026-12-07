@@ -27,11 +27,12 @@ RSpec.describe "what the gem says about itself" do
   # version that says so, so that building one never takes the number the release itself will have.
   it "builds a release candidate under the version the candidate carries" do
     path = File.expand_path("../lib", __dir__)
-    # A process of its own, with nothing of the suite's load path or the bundler's: what a build of
-    # a candidate sees is a plain Ruby reading the library beside it.
-    output, errors, status = Open3.capture3({ "WORDS_VERSION" => "1.0.0.rc1", "RUBYOPT" => nil },
-                                            RbConfig.ruby, "-I", path, "-e",
-                                            'require "words"; puts Words::VERSION')
+    # A process of its own, outside the bundler: a bundler reads the gemspec again when it starts,
+    # and a version the candidate carries is not the one the lockfile names.
+    output, errors, status = Bundler.with_unbundled_env do
+      Open3.capture3({ "WORDS_VERSION" => "1.0.0.rc1" }, RbConfig.ruby, "-I", path, "-e",
+                     'require "words"; puts Words::VERSION')
+    end
 
     expect([status.success?, output.strip]).to eq([true, "1.0.0.rc1"]), errors
   end
