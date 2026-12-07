@@ -5,9 +5,9 @@ require "json"
 # The whole lexicon, against an outside reader: every sense of the dictionary and every lemma its
 # index names, compared with what NLTK 3.10.4's `WordNetCorpusReader` answered over the same files,
 # and every sense's count against a reading of the dictionary's own `index.sense`.
-# The reader's answers are recorded as a digest of each block of them (`spec/support/lexicon.rb`,
-# and `spec/support/record_lexicon.py` to record them again), so a disagreement names the block and
-# the senses it is in rather than only that something differs.
+# The reader's answers are recorded as a digest of each block of them, one file to a block
+# (`spec/support/lexicon.rb`, and `spec/support/record_lexicon.py` to record them again), so a
+# disagreement names the block and the senses it is in rather than only that something differs.
 #
 # It is the nightly tier: a hundred thousand senses and a hundred and fifty thousand lemmas take
 # minutes, and a dictionary changes only when the edition does.
@@ -18,8 +18,12 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
   }.each do |edition, (setting, variable)|
     describe "on #{edition}" do
       let(:dataset) { RSpec.configuration.public_send(setting) }
-      let(:recorded) do
-        JSON.parse(File.read(File.expand_path("fixtures/golden/lexicon-#{edition}.json", __dir__)))
+      # The answers recorded for one block, as the recorder wrote them: the edition, the reader,
+      # how many answers the block holds, how many of them one digest covers, and the digests.
+      let(:recording) do
+        lambda do |block|
+          JSON.parse(File.read(File.expand_path("fixtures/golden/lexicon-#{block}-#{edition}.json", __dir__)))
+        end
       end
 
       before do
@@ -28,11 +32,12 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
 
       it "answers every sense as the reader answers it" do
         words = Words::Wordnet.new(:pure, dataset)
+        recorded = recording.call("senses")
         lines = Lexicon.synset_lines(words, dataset).to_a
-        disagreements = Lexicon.differences(recorded.fetch("synsets"), lines, label: "sense")
+        disagreements = Lexicon.differences(recorded, lines, label: "sense")
 
         expect(disagreements).to be_empty,
-                                 "#{disagreements.length} block(s) of #{recorded['synsets']['digests'].length} " \
+                                 "#{disagreements.length} block(s) of #{recorded['digests'].length} " \
                                  "disagree with #{recorded['reader']} on #{recorded['edition']}:\n" \
                                  "#{disagreements.first(20).join("\n")}"
       ensure
@@ -46,11 +51,12 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
       # rather than a reading of its files.
       it "answers every lemma as the reader answers it" do
         words = Words::Wordnet.new(:pure, dataset)
+        recorded = recording.call("lemmas")
         lines = Lexicon.lemma_lines(words, dataset).to_a
-        disagreements = Lexicon.differences(recorded.fetch("lemmas"), lines, label: "lemma")
+        disagreements = Lexicon.differences(recorded, lines, label: "lemma")
 
         expect(disagreements).to be_empty,
-                                 "#{disagreements.length} block(s) of #{recorded['lemmas']['digests'].length} " \
+                                 "#{disagreements.length} block(s) of #{recorded['digests'].length} " \
                                  "disagree with #{recorded['reader']} on #{recorded['edition']}:\n" \
                                  "#{disagreements.first(20).join("\n")}"
       ensure
@@ -64,11 +70,12 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
       # stays with `spec/frequency_lookup_spec.rb` and the words it records.
       it "counts every sense as the dictionary's own index counts it" do
         words = Words::Wordnet.new(:pure, dataset)
+        recorded = recording.call("counts")
         lines = Lexicon.count_lines(words, dataset).to_a
-        disagreements = Lexicon.differences(recorded.fetch("counts"), lines, label: "count")
+        disagreements = Lexicon.differences(recorded, lines, label: "count")
 
         expect(disagreements).to be_empty,
-                                 "#{disagreements.length} block(s) of #{recorded['counts']['digests'].length} " \
+                                 "#{disagreements.length} block(s) of #{recorded['digests'].length} " \
                                  "disagree with #{recorded['edition']}'s own index.sense:\n" \
                                  "#{disagreements.first(20).join("\n")}"
       ensure

@@ -9,13 +9,17 @@ dictionary is copied into the repository: each block of answers is reduced to a 
 Usage, with NLTK and a dictionary of the edition wanted:
 
     python3 spec/support/record_lexicon.py --dictionary DIR --edition princeton-3.0 \\
-        --out spec/fixtures/golden/lexicon-princeton-3.0.json
+        --out spec/fixtures/golden
 
 The dictionary directory is the one holding data.noun and index.sense. NLTK's own data directory
 lookup is not used: the reader is pointed at the files given, so the recording is of that edition.
 Three things NLTK needs are not in every release: a `lexnames` file (the standard list, carried by
 any WordNet distribution), a `cntlist.rev` (absent where the edition carries no counts, which an
 empty file says), and a directory nothing but its owner can write.
+
+A block is written to a file of its own, `lexicon-<block>-<edition>.json`, and each file names the
+edition, the reader and how many answers the block holds: a block that grew past a file's size is
+then a file of its own rather than a fixture a diff cannot be read in.
 
 A digest covers `SYNSET_BLOCK` sense lines, `LEMMA_BLOCK` lemma lines, or `COUNT_BLOCK` count lines,
 and each line is the one `spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a
@@ -169,7 +173,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dictionary", required=True, help="directory holding data.noun and index.sense")
     parser.add_argument("--edition", required=True, help="the edition, as the fixture names it")
-    parser.add_argument("--out", required=True, help="where to write the digest file")
+    parser.add_argument("--out", required=True, help="the directory to write a digest file of each block to")
     parser.add_argument("--lines", help="where to write the lines themselves, to read a block that differs")
     arguments = parser.parse_args()
 
@@ -201,25 +205,20 @@ def main():
 
     counts = count_lines(arguments.dictionary)
 
-    recorded = {
-        "edition": arguments.edition,
-        "reader": READER,
-        "synsets": {
-            "count": len(sense_lines),
-            "block": SYNSET_BLOCK,
-            "digests": digests(sense_lines, SYNSET_BLOCK),
-        },
-        "lemmas": {
-            "count": len(lemma_lines),
-            "block": LEMMA_BLOCK,
-            "digests": digests(lemma_lines, LEMMA_BLOCK),
-        },
-        "counts": {
-            "count": len(counts),
-            "block": COUNT_BLOCK,
-            "digests": digests(counts, COUNT_BLOCK),
-        },
-    }
+    for name, size, lines in [("senses", SYNSET_BLOCK, sense_lines),
+                              ("lemmas", LEMMA_BLOCK, lemma_lines),
+                              ("counts", COUNT_BLOCK, counts)]:
+        recorded = {
+            "edition": arguments.edition,
+            "reader": READER,
+            "count": len(lines),
+            "block": size,
+            "digests": digests(lines, size),
+        }
+        path = os.path.join(arguments.out, "lexicon-%s-%s.json" % (name, arguments.edition))
+        with open(path, "w") as handle:
+            json.dump(recorded, handle, indent=1, sort_keys=True)
+            handle.write("\n")
 
     if arguments.lines:
         with open(arguments.lines, "w") as handle:
@@ -230,12 +229,8 @@ def main():
             for line in counts:
                 handle.write(line + "\n")
 
-    with open(arguments.out, "w") as handle:
-        json.dump(recorded, handle, indent=1, sort_keys=True)
-        handle.write("\n")
-
-    print("%s: %d senses, %d lemmas, %d counts, %s" % (arguments.edition, len(sense_lines),
-                                                       len(lemma_lines), len(counts), arguments.out))
+    print("%s: %d senses, %d lemmas, %d counts, written to %s" % (arguments.edition, len(sense_lines),
+                                                                 len(lemma_lines), len(counts), arguments.out))
     return 0
 
 
