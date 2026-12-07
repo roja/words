@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "rubygems/package"
+require "securerandom"
 require "zlib"
 
 module Words
@@ -36,21 +37,23 @@ module Words
           File.read(notice).include?(release.sha256)
       end
 
-      # Unpacks the dictionary's data files, its licence and the notice it travels with into the
-      # directory given, replacing what was there.
+      # Unpacks the dictionary's data files, its licence and the notice it travels with into a copy
+      # of its own, and names that copy in the place of the one before it. Nothing a reader resolves
+      # is moved or removed while the copy is written, so a re-install costs a lookup nothing.
       #
       # @param [String] path The archive, already verified.
-      # @param [String] destination The directory to write.
-      # @return [String] The directory written.
+      # @param [String] destination The directory the release is kept in.
+      # @return [String] The copy written.
       # @raise [BadWordnetDataset] If the archive holds none of the release's data files.
       def unpack(path, destination)
-        staging = empty_directory("#{destination}.new")
-        write_data(path, staging)
-        write_notice(staging)
-        replace(staging, destination)
-        destination
+        discard_unreachable(destination)
+        copy = empty_directory(File.join(destination, "#{@release.sha256[0, 8]}-#{SecureRandom.hex(4)}"))
+        write_data(path, copy)
+        write_notice(copy)
+        Pointer.point_at(destination, copy)
+        copy
       ensure
-        FileUtils.rm_rf(staging) if staging && File.exist?(staging)
+        FileUtils.rm_rf(copy) if copy && !named?(destination, copy)
       end
 
       # An empty directory to unpack into, in place of one a run that was killed left behind.
@@ -61,6 +64,27 @@ module Words
       end
 
       private
+
+      # Removes what no reader can reach: the copies a re-install left behind, and the staging and
+      # backup directories of an install that was killed. The copy the pointer names stays, and
+      # everything stays while there is no pointer, which is a dictionary an earlier version
+      # unpacked and this one has not replaced yet.
+      def discard_unreachable(destination)
+        FileUtils.rm_rf(["#{destination}.new", "#{destination}.old"])
+        return unless File.directory?(destination)
+
+        kept = Pointer.name(destination)
+        return if kept.nil?
+
+        (Dir.children(destination) - [Pointer::FILE, kept]).each do |name|
+          FileUtils.rm_rf(File.join(destination, name))
+        end
+      end
+
+      # Whether a reader resolving the dictionary is given the copy just written.
+      def named?(destination, copy)
+        Pointer.live(destination) == copy
+      end
 
       # Writes the dictionary's own files, and its licence, out of the archive. A dictionary is
       # only one that carries both: data files to read, and the licence they are read under.
@@ -113,19 +137,6 @@ module Words
         notice = "#{@release.name}, fetched from #{@release.url}\n\n" \
                  "Archive SHA-256: #{@release.sha256}\n\n#{@release.attribution}\n"
         File.write(File.join(staging, NOTICE_FILE), notice)
-      end
-
-      # Puts the unpacked copy where the dictionary belongs, in place of the one there. The copy
-      # there is renamed aside rather than deleted first, so a reader opening the dictionary
-      # during the swap finds one or the other, and the window in which it finds neither is the
-      # time two renames take rather than the time an unpacking takes.
-      def replace(staging, destination)
-        previous = "#{destination}.old"
-        FileUtils.mkdir_p(File.dirname(destination))
-        FileUtils.rm_rf(previous)
-        File.rename(destination, previous) if File.exist?(destination)
-        File.rename(staging, destination)
-        FileUtils.rm_rf(previous)
       end
 
       def no_files_message(path)

@@ -92,9 +92,12 @@ about each.
 - `words data install` never writes outside the dictionary it installs: the archive is fetched
   into a temporary directory of its own, created exclusively, removed afterwards whether the fetch
   finished or not, and a link planted where an archive used to go is no longer followed.
-- An install of a dictionary runs under a lock, one at a time, and replaces the copy that is there
-  by renaming it aside and renaming the new one in, so two installs at once both succeed and a
-  reader opening the dictionary during a re-install finds one copy or the other rather than none.
+- An install of a dictionary runs under a lock, one at a time, and unpacks the new copy beside the
+  copy that is there and then names it in one rename of a small pointer file, so two installs at
+  once both succeed and a program that resolves the dictionary during a re-install is given a whole
+  copy rather than a directory that is briefly not there. The copy a re-install replaced is removed
+  at the start of the next install, so a program that opened the dictionary during one goes on
+  reading a copy that is there.
 - A fetch or an install that cannot finish says what to do about it, in one line: a machine with
   no network or a proxy that says no is told about `HTTPS_PROXY` and about installing an archive
   it already has, and a directory it cannot write is named. Neither prints a stack trace.

@@ -6,6 +6,7 @@ require "net/http"
 require "tmpdir"
 require "uri"
 
+require_relative "data/pointer"
 require_relative "data/releases"
 require_relative "data/archive"
 require_relative "data/data_gem"
@@ -72,12 +73,13 @@ module Words
         File::ALT_SEPARATOR == "\\"
       end
 
-      # The directory a release is installed in.
+      # The directory a release is kept in: the copies of it, and the pointer naming the one that is
+      # read.
       #
       # @param [Release] release The dictionary wanted.
       # @return [String] The directory.
       # @raise [BadWordnetDataset] If there is no data directory to install into.
-      def directory(release)
+      def edition_directory(release)
         root = home
         if root.nil?
           raise BadWordnetDataset, "there is no directory to install a dictionary in: WORDS_DATA_DIR " \
@@ -87,6 +89,16 @@ module Words
         File.join(root, "wordnet", release.directory)
       end
 
+      # The directory a release is read from: the copy of it the pointer names, so that a re-install
+      # moves a reader from one whole copy to another in one rename.
+      #
+      # @param [Release] release The dictionary wanted.
+      # @return [String] The directory.
+      # @raise [BadWordnetDataset] If there is no data directory to install into.
+      def directory(release)
+        Pointer.live(edition_directory(release))
+      end
+
       # Every directory a dictionary may have been placed in, for the search a dictionary path of
       # :search makes: an installed data gem first, then the ones this version installs, then any
       # other the user put there by hand.
@@ -94,12 +106,10 @@ module Words
       # @return [Array<String>] The directories, in the order they are tried.
       def directories
         packed = DataGem.directory
-        root = home
+        root = home&.then { |path| File.join(path, "wordnet") }
         return [packed].compact if root.nil?
 
-        root = File.join(root, "wordnet")
-        known = RELEASES.map { |_, release| File.join(root, release.directory) }
-        ([packed, root] + known + Dir.glob(File.join(root, "*")).sort).compact.uniq
+        ([packed, root] + placed(root)).compact.uniq
       end
 
       # Whether a dictionary is already installed, so that a program can ask before it fetches one.
@@ -119,6 +129,10 @@ module Words
       # with the copy that is there, so two programs asking at once both succeed rather than one
       # tripping over the other's unpacking.
       #
+      # The copy a program reads is named by a pointer, which moves in one rename: a program that
+      # resolves a dictionary during a re-install is given a whole copy rather than a directory that
+      # is briefly not there.
+      #
       # @param [String] name The name of a release, as RELEASES holds it.
       # @param [String, nil] archive An archive already downloaded, which is verified and unpacked
       #   rather than fetched again.
@@ -127,16 +141,16 @@ module Words
       #   the machine cannot fetch or write it.
       def install(name, archive = nil)
         release = self.release(name)
-        destination = directory(release)
+        edition = edition_directory(release)
 
-        with_install_lock(destination) do
-          next destination if archive.nil? && Archive.installed?(destination, release)
+        with_install_lock(edition) do
+          next Pointer.live(edition) if archive.nil? && Archive.installed?(Pointer.live(edition), release)
 
-          with_archive(release, archive) { |path| unpack(release, path, destination) }
-          destination
+          with_archive(release, archive) { |path| unpack(release, path, edition) }
+          Pointer.live(edition)
         end
       rescue *FILE_FAILURES => e
-        raise BadWordnetDataset, file_message(destination, e)
+        raise BadWordnetDataset, file_message(edition, e)
       end
 
       # The release of that name.
@@ -163,29 +177,36 @@ module Words
                                  "that is not the one expected is refused rather than guessed at."
       end
 
-      # Unpacks a release's data files, licence and notice into its directory, replacing what was
-      # there.
+      # Unpacks a release's data files, licence and notice into a copy of its own, and points the
+      # release's directory at that copy: what was there is replaced by one rename of a file.
       #
       # @param [Release] release The dictionary to unpack.
       # @param [String] archive The archive, already verified.
-      # @param [String] destination The directory to write.
-      # @return [String] The directory written.
-      def unpack(release, archive, destination)
-        Archive.new(release).unpack(archive, destination)
+      # @param [String] edition The directory the release is kept in.
+      # @return [String] The copy written.
+      def unpack(release, archive, edition)
+        Archive.new(release).unpack(archive, edition)
       end
 
       private
+
+      # Every directory under the data directory that holds a dictionary: the releases this version
+      # installs, and any other a user put there by hand, each as the copy a reader is given in it.
+      def placed(root)
+        known = RELEASES.map { |_, release| File.join(root, release.directory) }
+        (known + Dir.glob(File.join(root, "*")).sort).map { |path| Pointer.live(path) }
+      end
 
       def unknown_name_message(name)
         "there is no dictionary called #{name}. This version fetches: #{RELEASES.keys.join(', ')}."
       end
 
       # Runs the block holding this dictionary's install lock, so that an install of it waits for
-      # one already running rather than unpacking into the same directory at the same time. The
-      # lock is a file beside the dictionary, and it is left in place: it holds nothing.
-      def with_install_lock(destination)
-        FileUtils.mkdir_p(File.dirname(destination))
-        File.open("#{destination}.lock", File::RDWR | File::CREAT, 0o644) do |lock|
+      # one already running rather than unpacking beside the same copy at the same time. The lock is
+      # a file beside the release's directory, and it is left in place: it holds nothing.
+      def with_install_lock(edition)
+        FileUtils.mkdir_p(File.dirname(edition))
+        File.open("#{edition}.lock", File::RDWR | File::CREAT, 0o644) do |lock|
           lock.flock(File::LOCK_EX)
           yield
         end
@@ -210,10 +231,9 @@ module Words
       end
 
       # What to do when the machine will not take the files, rather than only that it did not.
-      def file_message(destination, error)
-        "could not install a dictionary in #{destination}: #{error.message}. Name a directory this " \
-          "account can write with WORDS_DATA_DIR, and one with room for the archive and the " \
-          "dictionary beside it."
+      def file_message(edition, error)
+        "could not install a dictionary in #{edition}: #{error.message}. Name a directory this account " \
+          "can write with WORDS_DATA_DIR, and one with room for the archive and the dictionary beside it."
       end
 
     end

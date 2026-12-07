@@ -21,11 +21,20 @@ RSpec.describe "installing a dictionary" do
   before { allow(Words::Data).to receive(:verify).and_return(true) }
 
   let(:release) { Words::Data::RELEASES.fetch("princeton-3.0") }
+  # The directory the release is kept in. It holds the pointer, and the copies the pointer names.
   let(:destination) { File.join(@data_dir, "wordnet", "princeton-3.0") }
   let(:members) do
     { "WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n",
       "WordNet-3.0/dict/index.noun" => "animal n 1 1 @ 00000000\n",
       "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n" }
+  end
+
+  # The copy a reader is given in the release's directory these examples build: whatever the pointer
+  # there names at that moment, resolved as a program resolves it but without going through
+  # WORDS_DATA_DIR, so an example can ask after the temporary directory has been named and unset
+  # again.
+  def live
+    Words::Data::Pointer.live(destination)
   end
 
   def with_data_dir(value)
@@ -120,10 +129,10 @@ RSpec.describe "installing a dictionary" do
       allow_http_to_answer_in_turn(redirect_to(location), answer_with(File.binread(archive)))
 
       with_data_dir(@data_dir) do
-        expect(Words::Data.install("princeton-3.0")).to eq destination
+        expect(Words::Data.install("princeton-3.0")).to eq live
       end
 
-      expect(File.read(File.join(destination, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+      expect(File.read(File.join(live, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
     end
 
     # The count a redirect limit names is the number of redirects followed, so five of them lead to
@@ -133,10 +142,10 @@ RSpec.describe "installing a dictionary" do
                                    answer_with(File.binread(archive)))
 
       with_data_dir(@data_dir) do
-        expect(Words::Data.install("princeton-3.0")).to eq destination
+        expect(Words::Data.install("princeton-3.0")).to eq live
       end
 
-      expect(File.read(File.join(destination, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+      expect(File.read(File.join(live, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
     end
 
     # A dictionary is read once and trusted, so the connection it arrives over is part of what is
@@ -299,24 +308,28 @@ RSpec.describe "installing a dictionary" do
       expect(second.first).to be >= first.last
     end
 
-    # The copy that is there is renamed aside, not deleted where it stands: a reader that opens
-    # the dictionary during a re-install finds one copy or the other.
-    it "moves the copy that is there aside rather than deleting it first" do
+    # A reader resolves the dictionary by reading the pointer, so at every system call in which a
+    # re-install could move it, what it resolves has to be a whole copy. This is checked at each
+    # rename rather than by sampling, so a window of microseconds is not one a run can miss.
+    it "leaves a whole copy under the pointer at every rename of a re-install" do
       path = archive
-      deleted = []
+      changed = archive(members.merge("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 beast\n"))
+      gaps = []
 
       with_data_dir(@data_dir) do
         Words::Data.install("princeton-3.0", path)
-        allow(FileUtils).to receive(:rm_rf).and_wrap_original do |original, target, *rest|
-          deleted << target
-          original.call(target, *rest)
+        allow(File).to receive(:rename).and_wrap_original do |original, *arguments|
+          result = original.call(*arguments)
+          resolved = Words::Data.directory(release)
+          gaps << resolved unless File.exist?(File.join(resolved, "data.noun"))
+          result
         end
 
-        Words::Data.install("princeton-3.0", path)
+        Words::Data.install("princeton-3.0", changed)
       end
 
-      expect(deleted).not_to include(destination)
-      expect(File).to exist(File.join(destination, "data.noun"))
+      expect(gaps).to be_empty
+      expect(File.read(File.join(live, "data.noun"))).to eq "00000000 05 n 00 beast\n"
     end
 
     it "both succeed, and the dictionary is whole afterwards" do
@@ -325,16 +338,19 @@ RSpec.describe "installing a dictionary" do
       with_data_dir(@data_dir) do
         results = Array.new(2) { Thread.new { Words::Data.install("princeton-3.0", path) } }.map(&:value)
 
-        expect(results).to all(eq(destination))
+        expect(results).to all(satisfy { |written| File.exist?(File.join(written, "data.noun")) })
       end
 
-      expect(File.read(File.join(destination, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
-      expect(File).not_to exist("#{destination}.new")
-      expect(File).not_to exist("#{destination}.old")
+      expect(File.read(File.join(live, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+      copies = Dir.children(destination) - [Words::Data::Pointer::FILE]
+      expect(copies).to all(satisfy { |name| File.exist?(File.join(destination, name, "data.noun")) })
+      expect(copies).to include(Words::Data::Pointer.name(destination))
     end
 
-    # A reader that opens the dictionary while a re-install runs sees the old copy or the new one,
-    # never a directory that has been emptied first.
+    # A reader that resolves the dictionary while a re-install runs is given the copy it names at
+    # that moment, which is whole: the copy a re-install replaces goes at the start of the next
+    # install rather than during this one, so a reader is never left holding a directory that has
+    # gone.
     it "never leaves the dictionary missing for a reader" do
       path = archive
       changed = archive(members.merge("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 beast\n"))
@@ -345,7 +361,8 @@ RSpec.describe "installing a dictionary" do
         missing = 0
         reader = Thread.new do
           20.times do
-            missing += 1 unless File.exist?(File.join(destination, "data.noun"))
+            resolved = Words::Data.directory(release)
+            missing += 1 unless File.exist?(File.join(resolved, "data.noun"))
             sleep 0.001
           end
         end
@@ -355,7 +372,7 @@ RSpec.describe "installing a dictionary" do
         expect(missing).to eq 0
       end
 
-      expect(File.read(File.join(destination, "data.noun"))).to eq "00000000 05 n 00 beast\n"
+      expect(File.read(File.join(live, "data.noun"))).to eq "00000000 05 n 00 beast\n"
     end
   end
 
@@ -369,7 +386,7 @@ RSpec.describe "installing a dictionary" do
       end
 
       expect(File).not_to exist(File.join(@data_dir, "escaped"))
-      expect(File.read(File.join(destination, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+      expect(File.read(File.join(live, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
     end
 
     it "unpacks a file that sits in a directory under the data directory" do
@@ -377,7 +394,7 @@ RSpec.describe "installing a dictionary" do
         Words::Data.install("princeton-3.0", archive(members.merge("WordNet-3.0/dict/dbfiles/noun.Tops" => "x\n")))
       end
 
-      expect(File.read(File.join(destination, "dbfiles", "noun.Tops"))).to eq "x\n"
+      expect(File.read(File.join(live, "dbfiles", "noun.Tops"))).to eq "x\n"
     end
 
     it "refuses an archive that carries the licence and no data" do
@@ -403,13 +420,13 @@ RSpec.describe "installing a dictionary" do
 
       with_data_dir(@data_dir) do
         Words::Data.install("princeton-3.0", path)
-        FileUtils.rm(File.join(destination, "index.noun"))
+        FileUtils.rm(File.join(live, "index.noun"))
         allow(Words::Data::Fetch).to receive(:to) { |_release, target| FileUtils.cp(path, target) }
 
-        expect(Words::Data.install("princeton-3.0")).to eq destination
+        expect(Words::Data.install("princeton-3.0")).to eq live
       end
 
-      expect(File).to exist(File.join(destination, "index.noun"))
+      expect(File).to exist(File.join(live, "index.noun"))
     end
 
     # The notice names the archive the copy came from, so a copy whose notice names another archive
@@ -422,7 +439,7 @@ RSpec.describe "installing a dictionary" do
       with_data_dir(@data_dir) do
         Words::Data.install("princeton-3.0",
                             archive(complete.merge("WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")))
-        notice = File.join(destination, Words::Data::NOTICE_FILE)
+        notice = File.join(live, Words::Data::NOTICE_FILE)
         File.write(notice, "Archive SHA-256: #{'0' * 64}\n")
         allow(Words::Data::Fetch).to receive(:to) { raise "the archive was fetched again" }
 
