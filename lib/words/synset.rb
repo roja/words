@@ -239,13 +239,16 @@ module Words
 
     # How often the senses of the synset were tagged in the semantic concordance: the counts of
     # every lemma it holds, added up. A word's own count is `Words::Homographs#frequency`, which
-    # asks for one lemma rather than the whole synset. A dictionary that ships no sense index
-    # answers zero.
+    # asks for one lemma rather than the whole synset.
     #
-    # @return [Integer] The count.
+    # @return [Integer, nil] The count, or nil when the concordance never tagged any sense of it,
+    #   which is also what a dictionary that ships no sense index answers. A count of zero is no
+    #   count, so it is never answered as one.
     def frequency
 
-      @frequency ||= @wordnet_connection.frequency(synset_id)
+      return @frequency if defined?(@frequency)
+
+      @frequency = @wordnet_connection.frequency(synset_id)
 
     end
 
