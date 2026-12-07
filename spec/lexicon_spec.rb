@@ -34,7 +34,7 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
       # A block names the reader it was made with and the edition it was made over, so a block
       # recorded from another reader, or over another edition, cannot stand in for this one's.
       it "was recorded from the reader of this edition" do
-        %w[senses lemmas counts relations].each do |block|
+        %w[senses lemmas forms counts relations].each do |block|
           expect(recording.call(block)).to include("edition" => edition, "reader" => Lexicon::READER)
         end
       end
@@ -63,6 +63,25 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
         recorded = recording.call("lemmas")
         lines = Lexicon.lemma_lines(words, dataset).to_a
         disagreements = Lexicon.differences(recorded, lines, label: "lemma")
+
+        expect(disagreements).to be_empty,
+                                 "#{disagreements.length} block(s) of #{recorded['digests'].length} " \
+                                 "disagree with #{recorded['reader']} on #{recorded['edition']}:\n" \
+                                 "#{disagreements.first(20).join("\n")}"
+      ensure
+        words&.close!
+      end
+
+      # Every form the four exception lists name, by the base each part of speech went to and the
+      # senses a lookup of the form answers. The lemma block asks only after the words the index
+      # files name, and a form the index does not name is asked after nowhere else: this is the
+      # whole of the evidence that `find("mice")` reaches `mouse` for more than the 25 irregular
+      # forms a word list holds.
+      it "answers every form the exception lists name as the reader answers it" do
+        words = Words::Wordnet.new(:pure, dataset)
+        recorded = recording.call("forms")
+        lines = Lexicon.form_lines(words, dataset).to_a
+        disagreements = Lexicon.differences(recorded, lines, label: "form")
 
         expect(disagreements).to be_empty,
                                  "#{disagreements.length} block(s) of #{recorded['digests'].length} " \

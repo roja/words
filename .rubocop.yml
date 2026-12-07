@@ -62,11 +62,12 @@ Metrics/ClassLength:
   Max: 150
 
 # The comparison against another reader holds the one shape the recorder writes and the reading of
-# it, in four blocks: the senses, the lemmas, the counts and the relations. A block read apart from
-# the shape it is written in would be a second reading of that shape, and the table that translates
-# this gem's pointer types into the reader's names belongs beside the block which needs it.
+# it, in five blocks: the senses, the lemmas, the forms, the counts and the relations. A block read
+# apart from the shape it is written in would be a second reading of that shape, and the table that
+# translates this gem's pointer types into the reader's names belongs beside the block which needs
+# it.
 Metrics/ModuleLength:
-  Max: 130
+  Max: 150
 
 # A relation asks whether it holds between senses rather than between words, which is a question a
 # program that reads relations already asks by this name. Renaming it would break those programs,

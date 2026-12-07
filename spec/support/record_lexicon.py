@@ -21,12 +21,20 @@ A block is written to a file of its own, `lexicon-<block>-<edition>.json`, and e
 edition, the reader and how many answers the block holds: a block that grew past a file's size is
 then a file of its own rather than a fixture a diff cannot be read in.
 
-A digest covers `SYNSET_BLOCK` sense lines, `LEMMA_BLOCK` lemma lines, `COUNT_BLOCK` count lines or
-`RELATION_BLOCK` relation lines, and each line is the one `spec/support/lexicon.rb` builds: fields
-joined by a tab, entries inside a field by \\x1f.
+A digest covers `SYNSET_BLOCK` sense lines, `LEMMA_BLOCK` lemma lines, `FORM_BLOCK` form lines,
+`COUNT_BLOCK` count lines or `RELATION_BLOCK` relation lines, and each line is the one
+`spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a field by \\x1f.
 
 A lemma line is the answer to the lookup a program makes, which is the reader's own lookup with its
 morphology on: the senses a word is in, and the senses of the word it is an inflection of.
+
+A form line is every form the four exception lists name, by the base each part of speech went to and
+the senses a lookup of the form answers. The lemma block asks only after the words the index files
+name, and a form the index does not name is asked after nowhere else, so this is where the
+dictionary's own exception lists are compared. The base is the one the part of speech was read
+under rather than every base a list gives, since the senses of both are one answer. It is written as
+the reader presents a lemma, with spaces for the underscores an index writes. The senses are a set in
+the order of their ids, as the lemma line's are.
 
 A relation line is every pointer a sense holds, named by the reader's own name for that pointer and
 answered by the sense it points at. The reader files a pointer between two words against the lemma
@@ -60,6 +68,7 @@ import sys
 
 SYNSET_BLOCK = 500
 LEMMA_BLOCK = 1000
+FORM_BLOCK = 500
 COUNT_BLOCK = 500
 RELATION_BLOCK = 500
 FILES = ["noun", "verb", "adj", "adv"]
@@ -171,6 +180,44 @@ def lemma_line(lemma, reader):
     return FIELD.join([lemma, ",".join(ids)])
 
 
+def forms(directory):
+    """Every form a dictionary's exception lists name, once each, in the spelling they write it."""
+    found = set()
+    for part in FILES:
+        path = os.path.join(directory, part + ".exc")
+        if not os.path.exists(path):
+            continue
+        with open(path, "rb") as handle:
+            for line in handle:
+                fields = line.decode().split()
+                if len(fields) > 1:
+                    found.add(fields[0])
+    return sorted(found)
+
+
+def form_line(form, reader):
+    """The line one form is compared by: the form, the base each part of speech went to and senses.
+
+    The base of a part of speech is the one that part of speech was read under, which is what the
+    reader's own lookup answers with, rather than every base an exception list gives: the senses of
+    both are one answer. It is written as the reader presents a lemma, with spaces for the
+    underscores an index writes, since the two sides are compared by what a program is shown. The
+    senses are a set in the order of their ids, as the lemma block records them, because an index
+    that lists one sense of a word twice names one sense.
+    """
+    bases = []
+    ids = set()
+    # The parts of speech in the order the reader tries them, so a form read in more than one of
+    # them is compared by the same bases either side.
+    for pos in ("n", "v", "a", "r"):
+        base = reader.morphy(form, pos)
+        if base is None:
+            continue
+        bases.append("%s:%s" % (pos, base.replace("_", " ")))
+        ids.update(sense_id(synset) for synset in reader.synsets(form, pos))
+    return FIELD.join([form, ENTRY.join(sorted(bases)), ",".join(sorted(ids))])
+
+
 def count_lines(directory):
     """The line one sense is compared by for its count: its id, and how often its senses were tagged.
 
@@ -271,6 +318,8 @@ def main():
 
     lemma_lines = [lemma_line(lemma, reader) for lemma in index_lemmas(arguments.dictionary)]
 
+    form_lines = [form_line(form, reader) for form in forms(arguments.dictionary)]
+
     counts = count_lines(arguments.dictionary)
 
     # A sense is keyed by the letter the index files list it with, since that is the letter the
@@ -280,6 +329,7 @@ def main():
 
     for name, size, lines in [("senses", SYNSET_BLOCK, sense_lines),
                               ("lemmas", LEMMA_BLOCK, lemma_lines),
+                              ("forms", FORM_BLOCK, form_lines),
                               ("counts", COUNT_BLOCK, counts),
                               ("relations", RELATION_BLOCK, relations)]:
         recorded = {
@@ -300,13 +350,16 @@ def main():
                 handle.write(line + "\n")
             for line in lemma_lines:
                 handle.write(line + "\n")
+            for line in form_lines:
+                handle.write(line + "\n")
             for line in counts:
                 handle.write(line + "\n")
             for line in relations:
                 handle.write(line + "\n")
 
-    print("%s: %d senses, %d lemmas, %d counts, %d senses' relations, written to %s" % (
-        arguments.edition, len(sense_lines), len(lemma_lines), len(counts), len(relations), arguments.out))
+    print("%s: %d senses, %d lemmas, %d forms, %d counts, %d senses' relations, written to %s" % (
+        arguments.edition, len(sense_lines), len(lemma_lines), len(form_lines), len(counts),
+        len(relations), arguments.out))
     return 0
 
 

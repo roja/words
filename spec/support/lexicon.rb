@@ -8,8 +8,9 @@ require "digest"
 # is in, and the senses in that block as this gem answers them.
 #
 # The recorder that writes a digest file is `spec/support/record_lexicon.py`, and the shape it
-# writes is what this module answers: one line for each sense, then one for each lemma, then one for
-# the count of each sense, then one for each sense's relations.
+# writes is what this module answers: one line for each sense, then one for each lemma, then one
+# for each form the exception lists name, then one for the count of each sense, then one for each
+# sense's relations.
 module Lexicon
   # The reader the recording was made with, as each block names it. It is written here as well as in
   # the recorder so that a block recorded from another reader cannot pass as this one's; a reader's
@@ -220,6 +221,60 @@ module Lexicon
       # than bytes: the index is read as the characters it is written in.
       File.readlines(path, encoding: "UTF-8").filter_map { |line| line.split(" ").first if line.match?(/\A\S+ /) }
     end.uniq
+  end
+
+  # The line each form is compared by: the form the exception lists name, the base form each part
+  # of speech went to, and the senses a lookup of the form answers.
+  #
+  # Every form the four exception lists name is recorded, and a form the index files also name is
+  # recorded here as well: the lemma block asks after the index's words, and a form the index does
+  # not name is asked after nowhere else. The base of a part of speech is the one that part of
+  # speech was read under, which is what the lookup answers with, rather than every base the list
+  # gives: a list that names two bases for a form ("better good well") hands the senses of both to
+  # the one answer, so a base no sense hangs from is a reading of the list rather than an answer.
+  # Each base is named by the letter the index files write its part of speech with, since that is
+  # the letter both sides reach the senses by, and both are sorted so that the order a list happens
+  # to write its bases in is not compared.
+  #
+  # @param [Words::Wordnet] words The dictionary, opened.
+  # @param [String] directory The directory its data files are in.
+  # @return [Enumerator<String>] One line for each form.
+  def form_lines(words, directory)
+    Enumerator.new do |lines|
+      forms(directory).each do |form|
+        lines << form_line(words, form)
+      end
+    end
+  end
+
+  # The line one form is compared by: the form, the base each part of speech went to, and the
+  # senses a lookup of it answers. A form whose base the dictionary no longer holds answers with no
+  # base and no sense, which is an answer and is recorded as one.
+  #
+  # The senses are recorded as the lemma block records them, a set in the order of their ids, since
+  # an index that lists one sense of a word twice names one sense: Open English WordNet 2025's
+  # `index.noun` lists the same offset twice for "am" and its `index.adv` twice for the adverb, and
+  # a line that kept the repeat would compare the index file's comma rather than the answer.
+  def form_line(words, form)
+    homographs = words.find(form)
+
+    [form, bases_of(homographs).join(ENTRY), homographs ? sense_ids_of(homographs) : ""].join(FIELD)
+  end
+
+  # The base form a lookup answered with in each part of speech, as [[pos, base], ...] in the order
+  # of the letters, which is the order the line holds them in.
+  def bases_of(homographs)
+    return [] if homographs.nil?
+
+    homographs.lemmas.sort.map { |pos, base| "#{pos}:#{base}" }
+  end
+
+  # Every form a dictionary's exception lists name, once each, in the spelling the lists write it.
+  #
+  # @param [String] directory The directory holding the dictionary's data files.
+  # @return [Array<String>] The forms.
+  def forms(directory)
+    Words::Morphology.open(directory).exceptions.values.flat_map(&:keys).uniq.sort
   end
 
   # The digest of each block of lines.
