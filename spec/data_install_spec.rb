@@ -479,13 +479,16 @@ RSpec.describe "installing a dictionary" do
   describe "an archive of the wrong shape" do
     # An archive is written by someone else, and a member whose name climbs out of the directory it
     # unpacks into would be written wherever it pointed: it is passed over rather than followed.
+    # A member whose name climbs out of the copy it is written into is passed over, wherever it
+    # would land: the name is resolved against the copy, so what it climbs to is the release's
+    # directory and the data directory above it rather than nothing at all.
     it "writes nothing outside the directory it unpacks into" do
       with_data_dir(@data_dir) do
         Words::Data.install("princeton-3.0",
                             archive(members.merge("WordNet-3.0/dict/../../escaped" => "nothing\n")))
       end
 
-      expect(File).not_to exist(File.join(@data_dir, "escaped"))
+      expect(Dir.glob(File.join(@data_dir, "**", "escaped"), File::FNM_DOTMATCH)).to be_empty
       expect(File.read(File.join(live, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
     end
 
