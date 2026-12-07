@@ -9,18 +9,49 @@ require "digest"
 #
 # The recorder that writes a digest file is `spec/support/record_lexicon.py`, and the shape it
 # writes is what this module answers: one line for each sense, then one for each lemma, then one for
-# the count of each sense.
+# the count of each sense, then one for each sense's relations.
 module Lexicon
+  # The reader the recording was made with, as each block names it. It is written here as well as in
+  # the recorder so that a block recorded from another reader cannot pass as this one's; a reader's
+  # upgrade is one edit in each place, and a recording.
+  READER = "NLTK 3.10.4 WordNetCorpusReader"
   # How many senses one digest covers.
   SYNSET_BLOCK = 500
   # How many lemmas one digest covers.
   LEMMA_BLOCK = 1000
+  # How many senses one digest of relations covers.
+  RELATION_BLOCK = 500
   # The data and index files a dictionary is read from.
   FILES = %w[noun verb adj adv].freeze
   # The character that separates the fields of a line, which no lemma, definition or example holds.
   FIELD = "\t"
   # The character that separates the entries inside one field.
   ENTRY = "\u001f"
+  # The reader's names for the pointer types it answers on a lemma as well as on a sense. The files
+  # write a pointer against a word of each sense rather than against the senses themselves, and the
+  # reader shows such a pointer on the lemma, so a type outside this list is a pointer the reader
+  # answers only where the files write it between two senses.
+  LEMMA_NAMES = %w[antonyms derivationally_related_forms pertainyms also_sees topic_domains
+                   in_topic_domains region_domains in_region_domains usage_domains
+                   in_usage_domains].freeze
+
+  # The reader's own name for each pointer type this gem builds, since a relation line is recorded
+  # under the reader's name: the pointer types the data files write, and the name NLTK 3.10.4
+  # answers one by. `participle_of_verb` is absent because the reader has no answer for it, and a
+  # type this table does not name is a pointer nothing can be asked about.
+  RELATION_NAMES = {
+    hypernym: "hypernyms", hyponym: "hyponyms", instance_hypernym: "instance_hypernyms",
+    instance_hyponym: "instance_hyponyms", part_holonym: "part_holonyms",
+    substance_holonym: "substance_holonyms", member_holonym: "member_holonyms",
+    part_meronym: "part_meronyms", substance_meronym: "substance_meronyms",
+    member_meronym: "member_meronyms", attribute: "attributes", entailment: "entailments",
+    cause: "causes", verb_group: "verb_groups", similar_to: "similar_tos", see_also: "also_sees",
+    domain_of_synset_topic: "topic_domains", domain_of_synset_region: "region_domains",
+    domain_of_synset_usage: "usage_domains", member_of_this_domain_topic: "in_topic_domains",
+    member_of_this_domain_region: "in_region_domains",
+    member_of_this_domain_usage: "in_usage_domains", antonym: "antonyms",
+    derivationally_related_form: "derivationally_related_forms", pertainym: "pertainyms"
+  }.freeze
 
   module_function
 
@@ -104,10 +135,69 @@ module Lexicon
   # @return [Enumerator<String>] One line for each sense.
   def count_lines(words, directory)
     Enumerator.new do |lines|
-      synset_ids(directory).map { |id| id.sub(/\As/, "a") }.uniq.sort.each do |id|
+      index_ids(directory).each do |id|
         lines << [id, words.synset(id)&.frequency].join(FIELD)
       end
     end
+  end
+
+  # The line each sense is compared by for its relations: its id, and every relation it holds,
+  # each named as the reader names that pointer and answered by the sense it points at.
+  #
+  # A pointer that holds between one word of a sense and one word of another is recorded by the two
+  # senses it joins, never by the words: the two readers attribute such a pointer to a word
+  # differently, and a word only one of them can name would read as a disagreement about the
+  # dictionary. Two pointers of one name from different words of a sense to the same sense are
+  # therefore one entry, so a word that carries no pointer can pass unremarked. A type the reader
+  # answers only between two senses, and not on a lemma, is left out where the files write it against
+  # a word of each, since the reader answers it nowhere that can be read: each edition writes two
+  # verb_group pointers that way, each joining the word "bear" of one sense to "bear" of another.
+  # The lines are in the order of the senses' ids, so both sides hold the same sense in the same
+  # place, and one sense missing from either is a count that differs.
+  #
+  # @param [Words::Wordnet] words The dictionary, opened.
+  # @param [String] directory The directory its data files are in.
+  # @return [Enumerator<String>] One line for each sense.
+  def relation_lines(words, directory)
+    Enumerator.new do |lines|
+      index_ids(directory).each do |id|
+        synset = words.synset(id)
+        next if synset.nil?
+
+        lines << relation_line(id, synset)
+      end
+    end
+  end
+
+  # The line one sense is compared by for its relations, in the order of the entries: the id, then
+  # each relation as its name and the sense it points at.
+  def relation_line(id, synset)
+    [id, synset.relations.filter_map { |relation| relation_entry(relation) }.uniq.sort.join(ENTRY)]
+      .join(FIELD)
+  end
+
+  # One relation as the line holds it, or nil for a pointer the reader cannot answer: a type it has
+  # no name for, and one it shows only where the files write the pointer between two senses.
+  def relation_entry(relation)
+    name = RELATION_NAMES[relation.relation_type]
+    return nil if name.nil?
+    return nil if !relation.is_semantic? && !LEMMA_NAMES.include?(name)
+
+    "#{name}:::#{index_id(relation.destination.synset_id)}"
+  end
+
+  # The id each sense is compared under: the letter the dictionary's index files list it with, so
+  # that a satellite adjective is an adjective on both sides.
+  def index_id(id)
+    id.sub(/\As/, "a")
+  end
+
+  # The senses a dictionary holds, by the letter its index files list them under.
+  #
+  # @param [String] directory The directory its data files are in.
+  # @return [Array<String>] The ids.
+  def index_ids(directory)
+    synset_ids(directory).map { |id| index_id(id) }.uniq.sort
   end
 
   # The ids of the senses a lemma is in, as the index names them: a satellite adjective is listed
@@ -143,7 +233,7 @@ module Lexicon
 
   # Which blocks of a recorded digest this gem's lines disagree with, each as one line naming the
   # block and the senses or lemmas in it, or one line naming the two counts when they hold a
-  # different number of them.
+  # different number of them, or the two numbers of blocks when a recording holds one fewer.
   #
   # @param [Hash] recorded The digest as the recorder wrote it: its count, its block size and its
   #   digests.
@@ -151,18 +241,26 @@ module Lexicon
   # @param [String] label What one line is, for the report: "sense" or "lemma".
   # @return [Array<String>] The disagreements, empty when there are none.
   def differences(recorded, lines, label: "sense")
-    unless recorded["count"] == lines.length
-      return ["#{recorded['count']} #{label}s were recorded and #{lines.length} were answered"]
-    end
-
     size = recorded.fetch("block")
     found = digests(lines, size)
+    mismatch = mismatch_of(recorded, lines, found, label)
+    return [mismatch] if mismatch
+
     recorded.fetch("digests").each_with_index.filter_map do |digest, index|
       next if found[index] == digest
 
-      block = lines[index * size, size]
-      disagreement(label: label, index: index, of: found.length, block: block)
+      disagreement(label: label, index: index, of: found.length, block: lines[index * size, size])
     end
+  end
+
+  # The one line that says a recording holds a different number of answers, or of blocks, from what
+  # this gem answered, or nil when the two agree on both.
+  def mismatch_of(recorded, lines, found, label)
+    return "#{recorded['count']} #{label}s were recorded and #{lines.length} were answered" \
+      unless recorded["count"] == lines.length
+    return nil if recorded.fetch("digests").length == found.length
+
+    "#{recorded['digests'].length} blocks were recorded and #{found.length} were answered"
   end
 
   # One block of answers that differ, as the line that names it: how many blocks there are, which
