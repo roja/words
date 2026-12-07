@@ -36,9 +36,11 @@ about each.
 - Opening a dictionary whose notice is not Princeton WordNet 3.0, Princeton WordNet 3.1 or Open
   English WordNet raises `Words::BadWordnetDataset` rather than reading it as though it were one
   of them. Name a dictionary of one of those editions.
-- Opening a dictionary costs about 40 to 80 ms and holds about 2 MB, where 0.4.6 read no index
-  at all and took about a millisecond. The sense index is read once, when a sense key or a
-  frequency is first asked for, and shared by every `Wordnet` opened over the same dictionary.
+- Opening a dictionary costs 0.19 to 0.24 seconds the first time in a process, which builds its
+  lookup index and writes a copy, and tens of milliseconds after that; two opens hold about
+  3.4 MB, where 0.4.6 read no index at all and took about a millisecond. The sense index is read
+  once, when a sense key or a frequency is first asked for, and shared by every `Wordnet` opened
+  over the same dictionary.
 
 ### Added
 
@@ -76,8 +78,8 @@ about each.
   synset were tagged in the semantic concordance, added up over the lemmas it holds, and
   `Homographs#frequency` is how often the word looked up was tagged, or the base form it was found
   under, and not the other words that share its synsets: `find("mouse").frequency` is 14. An
-  edition that carries no such counts answers zero, which is what Open English WordNet 2025's
-  files hold.
+  edition whose own files carry no counts answers zero, and the data gem carries Princeton's
+  across by sense key, so the count reads the same on either edition.
 
 ### Changed
 
@@ -141,8 +143,9 @@ about each.
   punctuation. A phrase a gloss quotes inside brackets is quoted rather than said, so it goes with
   the examples and what the file leaves of the bracket stays: `significant progress (especially in
   the phrase "make a dent")` reads as `significant progress (especially in the phrase )`, as
-  WordNet's own reader answers it. 671 of the 117,659 senses of Princeton WordNet 3.0 read
-  differently from 0.4.6, all of them by this rule; the rest read as they did.
+  WordNet's own reader answers it. Every sense whose gloss carried a quoted example or a
+  bracketed aside reads differently from 0.4.6, all of them by this rule; the rest read as they
+  did.
 
 ### Removed
 
