@@ -75,11 +75,7 @@ module Words
 
       # Check and specify useful paths
       wordnet_path = Wordnet.locate_wordnet(wordnet_path)
-      unless data_path == :default
-        Deprecation.warn_once("the third argument of Words::Wordnet.new, the path of a built dataset, " \
-                              "is no longer read: this version reads the dictionary's own files, and " \
-                              "the dictionary is named as the second argument")
-      end
+      warn_about_dataset_path(data_path)
       data_path = (if data_path == :default
                      Pathname.new(File.join(File.dirname(__FILE__), "..",
                                             "data"))
@@ -233,6 +229,22 @@ module Words
     end
 
     private
+
+    # Version 0.4.6 documented the third argument of `Words::Wordnet.new` as the path of a built
+    # Tokyo Cabinet dataset. This version reads the dictionary's own files and names the dictionary
+    # as the second argument, so a program that passed the old one is told once where it went.
+    #
+    # @param [String, Symbol] data_path The directory a built dataset was looked for in.
+    # @return [nil] Nothing.
+    def warn_about_dataset_path(data_path)
+
+      return nil if data_path == :default
+
+      Deprecation.warn_once("the third argument of Words::Wordnet.new, the path of a built dataset, " \
+                            "is no longer read: this version reads the dictionary's own files, and " \
+                            "the dictionary is named as the second argument")
+
+    end
 
     # The connector class a name asks for. The Tokyo Cabinet backend went with the version 1.0
     # release, so a program that asks for it is answered by the pure backend and told once: it was a
