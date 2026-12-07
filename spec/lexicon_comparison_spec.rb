@@ -111,6 +111,35 @@ RSpec.describe Lexicon do
     expect(described_class.differences(recording(relations), relations, label: "relation")).to be_empty
   end
 
+  # The forms block names, for each form the exception lists hold, the base each part of speech went
+  # to and the senses a lookup of it answers. A form whose base changed is the fault the base field
+  # is for: its senses may be the same either way, so a comparison of the senses alone would pass
+  # it, and the line is built here by the line builder so that one which dropped the base would
+  # fail this too.
+  it "reports a form whose base changed, naming the block it is in" do
+    recorded = [form_answered_as("geese", { "n" => "goose" }, %w[n02331000]),
+                form_answered_as("mice", { "n" => "mouse" }, %w[n02330245])]
+    changed = [form_answered_as("geese", { "n" => "geese" }, %w[n02331000]), recorded.last]
+
+    expect(described_class.differences(recording(recorded), changed, label: "form").join)
+      .to match(/forms 1 of 1 differ: 2 of them, geese to mice/)
+  end
+
+  # A form the answers no longer hold is a block that differs too, and comparing the blocks a
+  # recording holds would pass it: the forms are counted as well as digested.
+  it "reports a form that has gone, naming the block it is in" do
+    forms = [form_answered_as("geese", { "n" => "goose" }, %w[n02331000]),
+             form_answered_as("mice", { "n" => "mouse" }, %w[n02330245])]
+
+    expect(described_class.differences(recording(forms), forms.first(1), label: "form").join)
+      .to match(/2 forms were recorded and 1 were answered/)
+  end
+
+  # One form's answer as the gem gives it: the bases each part of speech went to, and the senses.
+  def form_answered_as(form, lemmas, ids)
+    described_class.form_line(double(find: double(lemmas: lemmas, synset_ids: ids)), form)
+  end
+
   # A recording that holds one block fewer than the answers take would compare the blocks it does
   # hold and pass, so the blocks are counted as well as the answers.
   it "reports a recording that holds a different number of blocks" do
