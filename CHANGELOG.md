@@ -47,7 +47,7 @@ about each.
   of them. Name a dictionary of one of those editions.
 - Opening a dictionary costs 0.19 to 0.24 seconds the first time in a process, which builds its
   lookup index and writes a copy, and tens of milliseconds after that; two opens hold about
-  3.4 MB, where 0.4.6 read no index at all and took about a millisecond. The sense index is read
+  2 to 3 MB, where 0.4.6 read no index at all and took about a millisecond. The sense index is read
   once, when a sense key or a frequency is first asked for, and shared by every `Wordnet` opened
   over the same dictionary.
 
