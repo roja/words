@@ -104,7 +104,7 @@ module Lexicon
   # @return [Enumerator<String>] One line for each sense.
   def count_lines(words, directory)
     Enumerator.new do |lines|
-      sense_ids(directory).map { |id| id.sub(/\As/, "a") }.uniq.sort.each do |id|
+      synset_ids(directory).map { |id| id.sub(/\As/, "a") }.uniq.sort.each do |id|
         lines << [id, words.synset(id)&.frequency].join(FIELD)
       end
     end
