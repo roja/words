@@ -1,9 +1,8 @@
 # Changelog
 
-The changes a user of the gem sees. The version here is the one this work is heading for; the
-released version is the one in `lib/words/version.rb`.
+The changes a user of the gem sees. The released version is the one in `lib/words/version.rb`.
 
-## 1.0.0 (unreleased)
+## 1.0.0 (7 December 2026)
 
 ### Upgrading from 0.4
 
@@ -33,15 +32,15 @@ about each.
 - `Words::Synset#words` reports a satellite adjective's lemma without the `(a)`, `(p)` or `(ip)`
   the data file writes after it, so `fast(a)` reads `fast`. `#markers` reports the marker each
   lemma carries, for a program that wants it.
-- `Words::Wordnet#synset(synset_id)` refuses an id the dictionary does not hold, where 0.4.6
-  answered the synset that happened to lie at that offset. An id names a byte offset in one
+- `Words::Wordnet#synset(synset_id)` refuses an id the dictionary does not hold, where the
+  connector's `synset` in 0.4.6 answered the synset that happened to lie at that offset. An id names a byte offset in one
   edition's data file, so a stored id that no longer resolves is a fault rather than a word: it
   raises `Words::BadWordnetDataset` and names the edition it read.
-- A frequency is nil where 0.4.6 answered zero: a sense the concordance never tagged, a word none
+- A frequency is nil where no count is recorded: a sense the concordance never tagged, a word none
   of whose senses it tagged, and every sense of a dictionary that carries no counts, which includes
-  Open English WordNet read from its release archive. A program that treated zero as "not counted"
-  asks `frequency.nil?` instead, and one that added frequencies up skips the nil it used to add as
-  nothing.
+  Open English WordNet read from its release archive. 0.4.6 answered no frequency at all, so a
+  program that treated zero as "not counted" asks `frequency.nil?` instead, and one that added
+  frequencies up skips the nil it used to add as nothing.
 - Opening a dictionary whose notice is not Princeton WordNet 3.0, Princeton WordNet 3.1 or Open
   English WordNet raises `Words::BadWordnetDataset` rather than reading it as though it were one
   of them. Name a dictionary of one of those editions.
@@ -88,8 +87,9 @@ about each.
 - `Words::Homographs#lemma` answers the base form of one part of speech when it is given one, and
   `Words::Synset#lemma` reports the base form the sense was found under in its own part of speech.
 - `Words::Morphology` reads a dictionary's exception lists and applies the rules of detachment.
-- Sense keys, read from the dictionary's `index.sense`: `Synset#sense_keys` gives the key of each
-  lemma of a synset (`mouse%1:05:00::`) and `Synset#sense_key(word)` gives one of them.
+- Sense keys: `Synset#sense_keys` gives the key of each lemma of a synset (`mouse%1:05:00::`) and
+  `Synset#sense_key(word)` gives one of them. A key is built from the line the sense is written on,
+  as WordNet defines one; a dictionary that ships no sense index answers no key.
 - Word frequencies, the feature asked for in 2011: `Synset#frequency` is how often the senses of a
   synset were tagged in the semantic concordance, added up over the lemmas it holds, and
   `Homographs#frequency` is how often the word looked up was tagged, or the one base form it was
