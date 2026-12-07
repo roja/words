@@ -71,6 +71,28 @@ RSpec.describe Words::Data do
         expect(described_class.directory(release)).to eq File.join(@data_dir, "wordnet", "princeton-3.0")
       end
     end
+
+    # A pointer is a file on disk, so it can be wrong: one that names something outside the
+    # directory that holds it, or a copy that has gone, is passed over rather than followed, and the
+    # directory itself is read. A wrong pointer therefore leaves a dictionary unread, never one read
+    # from somewhere else.
+    it "reads the copy its pointer names, and passes over a pointer that names nothing there" do
+      release = described_class::RELEASES.fetch("princeton-3.0")
+      edition = File.join(@data_dir, "wordnet", "princeton-3.0")
+      FileUtils.mkdir_p(File.join(edition, "copy"))
+      pointer = File.join(edition, described_class::Pointer::FILE)
+
+      with_data_dir(@data_dir) do
+        File.write(pointer, "copy\n")
+        expect(described_class.directory(release)).to eq File.join(edition, "copy")
+
+        File.write(pointer, "../../elsewhere\n")
+        expect(described_class.directory(release)).to eq edition
+
+        File.write(pointer, "gone\n")
+        expect(described_class.directory(release)).to eq edition
+      end
+    end
   end
 
   describe "the search for a dictionary" do
@@ -164,11 +186,12 @@ RSpec.describe Words::Data do
       destination = File.join(@data_dir, "wordnet", "princeton-3.0")
 
       described_class.unpack(release, path, destination)
+      live = described_class::Pointer.live(destination)
 
-      expect(File.read(File.join(destination, "data.noun"))).to eq "00000000 05 n 00 animal\n"
-      expect(File.read(File.join(destination, "index.noun"))).to eq "animal n 1 1 @ 00000000\n"
-      expect(File.read(File.join(destination, Words::Data::LICENCE_FILE))).to eq "WordNet Release 3.0\n"
-      expect(File).not_to exist(File.join(destination, "README"))
+      expect(File.read(File.join(live, "data.noun"))).to eq "00000000 05 n 00 animal\n"
+      expect(File.read(File.join(live, "index.noun"))).to eq "animal n 1 1 @ 00000000\n"
+      expect(File.read(File.join(live, Words::Data::LICENCE_FILE))).to eq "WordNet Release 3.0\n"
+      expect(File).not_to exist(File.join(live, "README"))
     end
 
     # The notice travels with the data: what it is, where it came from, and the terms.
@@ -179,7 +202,7 @@ RSpec.describe Words::Data do
 
       described_class.unpack(release, path, destination)
 
-      notice = File.read(File.join(destination, Words::Data::NOTICE_FILE))
+      notice = File.read(File.join(described_class::Pointer.live(destination), Words::Data::NOTICE_FILE))
       expect(notice).to include "Princeton WordNet 3.0"
       expect(notice).to include release.url
       expect(notice).to include "Copyright 2006 by Princeton University"
@@ -192,7 +215,10 @@ RSpec.describe Words::Data do
         .to raise_error(Words::BadWordnetDataset, %r{holds no data files under WordNet-3\.0/dict})
     end
 
-    it "replaces the dictionary that was installed before" do
+    # A dictionary an earlier version unpacked sits where this one keeps its copies. It is read
+    # until a copy this one names is in place, and it goes at the start of the next install rather
+    # than during this one, so a reader is never left with neither.
+    it "replaces the dictionary that was installed before, and removes it at the next install" do
       destination = File.join(@data_dir, "wordnet", "princeton-3.0")
       FileUtils.mkdir_p(destination)
       FileUtils.touch(File.join(destination, "old.noun"))
@@ -201,8 +227,14 @@ RSpec.describe Words::Data do
 
       described_class.unpack(release, path, destination)
 
-      expect(File).to exist(File.join(destination, "data.noun"))
+      expect(described_class::Pointer.live(destination)).not_to eq destination
+      expect(File).to exist(File.join(described_class::Pointer.live(destination), "data.noun"))
+      expect(File).to exist(File.join(destination, "old.noun"))
+
+      described_class.unpack(release, path, destination)
+
       expect(File).not_to exist(File.join(destination, "old.noun"))
+      expect(File).to exist(File.join(described_class::Pointer.live(destination), "data.noun"))
     end
   end
 
