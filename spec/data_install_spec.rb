@@ -194,6 +194,83 @@ RSpec.describe "installing a dictionary" do
     end
   end
 
+  # A download asks the network for the address the release records and for nothing else. Another
+  # host, another port, or a connection that is not the one whose certificate was checked would
+  # fetch something other than the archive, and the digest would be all that stood between it and
+  # a reader.
+  describe "what a download asks the network for" do
+    it "asks the release's own host and port over TLS, for its own path" do
+      response = answer_with(File.binread(archive))
+      asked = []
+      http = instance_double(Net::HTTP)
+      allow(Net::HTTP).to receive(:start).and_yield(http)
+      allow(http).to receive(:request) do |request, &block|
+        asked << request
+        block.call(response)
+      end
+
+      path = File.join(@data_dir, "fetched.tar.gz")
+      expect(Words::Data::Fetch.to(release, path)).to eq path
+
+      expect(Net::HTTP).to have_received(:start).with("wordnetcode.princeton.edu", 443, use_ssl: true)
+      expect(asked.map(&:class)).to eq [Net::HTTP::Get]
+      expect(asked.map(&:path)).to eq ["/3.0/WordNet-3.0.tar.gz"]
+      expect(File.binread(path)).to eq File.binread(archive)
+    end
+
+    # The file a download is written to holds an archive a dictionary is read from, and it lies in a
+    # directory a run leaves behind for no longer than it takes to unpack: it is this account's
+    # alone while it is there.
+    it "writes the archive readable by this account alone" do
+      answer_with(File.binread(archive))
+      path = File.join(@data_dir, "fetched.tar.gz")
+
+      Words::Data::Fetch.to(release, path)
+
+      expect(File.stat(path).mode & 0o777).to eq 0o600
+    end
+
+    # A server may answer with the path it leads to rather than the whole address, and a redirect
+    # read against nothing would name a path with no host to ask.
+    it "follows a redirect that names only a path, against the address that gave it" do
+      asked = []
+      http = instance_double(Net::HTTP)
+      allow(Net::HTTP).to receive(:start) do |host, port, use_ssl:, &block|
+        asked << [host, port, use_ssl]
+        block.call(http)
+      end
+      allow(http).to receive(:request) do |request, &block|
+        asked << request.path
+        block.call(asked.length == 2 ? redirect_to("/3.0/WordNet-3.0.tar.gz") : answer_with(File.binread(archive)))
+      end
+
+      path = File.join(@data_dir, "followed.tar.gz")
+      Words::Data::Fetch.to(release, path)
+
+      expect(asked).to eq [["wordnetcode.princeton.edu", 443, true], "/3.0/WordNet-3.0.tar.gz",
+                           ["wordnetcode.princeton.edu", 443, true], "/3.0/WordNet-3.0.tar.gz"]
+    end
+
+    # What is refused is a redirect that would stop being verified, not every redirect that is not
+    # served over TLS: an address that was never verified is no less verified by staying so.
+    it "follows an unverified redirect from an address that was never verified either" do
+      plain = Words::Data::Release.new(**release.to_h.merge(url: "http://wordnetcode.princeton.edu/3.0/WordNet-3.0.tar.gz"))
+      answer_with(File.binread(archive))
+      allow_http_to_answer_in_turn(redirect_to("http://wordnetcode.princeton.edu/3.0/WordNet-3.0.tar.gz.elsewhere"),
+                                   answer_with(File.binread(archive)))
+
+      path = File.join(@data_dir, "plain.tar.gz")
+      expect(Words::Data::Fetch.to(plain, path)).to eq path
+    end
+
+    it "does not fetch an address it cannot name in its complaint" do
+      allow(Net::HTTP).to receive(:start).and_raise(SocketError, "getaddrinfo: name or service not known")
+
+      expect { Words::Data::Fetch.to(release, File.join(@data_dir, "nowhere.tar.gz")) }
+        .to raise_error(Words::BadWordnetDataset) { |error| expect(error.message).to include("could not fetch #{release.url}: ") }
+    end
+  end
+
   # Whatever answers at the address answers at the same address, so a reply can be of any size at
   # all: one longer than a dictionary can be is refused before it fills the disk.
   describe "a reply longer than a dictionary can be" do
@@ -204,6 +281,29 @@ RSpec.describe "installing a dictionary" do
       with_data_dir(@data_dir) do
         expect { Words::Data.install("princeton-3.0") }
           .to raise_error(Words::BadWordnetDataset, /more than 1024 bytes/)
+      end
+    end
+
+    # The largest archive this version reads is read: a dictionary that is exactly the size of the
+    # ceiling is not one byte over it.
+    it "keeps one that is exactly as long as the largest archive" do
+      stub_const("Words::Data::Fetch::MAXIMUM_BYTES", 1024)
+      answer_with("x" * 1024)
+
+      path = File.join(@data_dir, "at-the-ceiling.tar.gz")
+      expect(Words::Data::Fetch.to(release, path)).to eq path
+      expect(File.size(path)).to eq 1024
+    end
+
+    # One byte past the ceiling is past it, and the complaint names the address that answered,
+    # since a program that fetches from among several addresses has to know which one it was.
+    it "refuses one a byte over it, naming the address that answered" do
+      stub_const("Words::Data::Fetch::MAXIMUM_BYTES", 1024)
+      answer_with("x" * 1025)
+
+      expect { Words::Data::Fetch.to(release, File.join(@data_dir, "over.tar.gz")) }
+        .to raise_error(Words::BadWordnetDataset) do |error|
+        expect(error.message).to include("#{release.url} answered more than 1024 bytes")
       end
     end
   end
@@ -444,6 +544,93 @@ RSpec.describe "installing a dictionary" do
         allow(Words::Data::Fetch).to receive(:to) { raise "the archive was fetched again" }
 
         expect { Words::Data.install("princeton-3.0") }.to raise_error(/fetched again/)
+      end
+    end
+
+    # An archive named by the caller is the one to unpack, whatever is already installed: a program
+    # installing a copy it has on disk is asking for that copy rather than for an answer about the
+    # one there.
+    it "installs a named archive again, though the dictionary is already there" do
+      whole = Words::Data::Archive::REQUIRED_FILES.to_h { |name| ["WordNet-3.0/dict/#{name}", "00000000 05 n 00 animal\n"] }
+                                                  .merge("WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")
+      asked = write_archive_at(File.join(@data_dir, "beast.tar.gz"),
+                               whole.merge("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 beast\n"))
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", write_archive_at(File.join(@data_dir, "animal.tar.gz"), whole))
+
+        expect(Words::Data.install("princeton-3.0", asked)).to eq live
+      end
+
+      expect(File.read(File.join(live, "data.noun"))).to eq "00000000 05 n 00 beast\n"
+    end
+
+    # The copy an install answers with is the one a reader is given, which is the copy the pointer
+    # names rather than the release's directory: a program that installs a dictionary uses this
+    # answer to read it.
+    it "answers the copy the pointer names, and fetches nothing for one already named" do
+      whole = Words::Data::Archive::REQUIRED_FILES.to_h { |name| ["WordNet-3.0/dict/#{name}", "00000000 05 n 00 animal\n"] }
+                                                  .merge("WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")
+
+      with_data_dir(@data_dir) do
+        installed = Words::Data.install("princeton-3.0", write_archive_at(File.join(@data_dir, "whole.tar.gz"), whole))
+        allow(Net::HTTP).to receive(:start) { raise "the archive was fetched again" }
+
+        expect(Words::Data.install("princeton-3.0")).to eq installed
+        expect(installed).to eq live
+      end
+    end
+  end
+
+  # The lock an install holds is a file beside the release's directory, and it is left in place
+  # because it holds nothing: this account writes to it, and everyone can read that an install is
+  # running here.
+  describe "the lock an install holds" do
+    it "leaves a lock file that this account writes and everyone reads" do
+      with_data_dir(@data_dir) { Words::Data.install("princeton-3.0", archive) }
+
+      expect(File.stat("#{destination}.lock").mode & 0o777).to eq 0o644
+    end
+  end
+
+  # A download is unpacked in a directory of its own, named for the release, so that two installs
+  # at once never write the same archive and a directory left by a killed run can be told apart.
+  describe "the directory a download is unpacked in" do
+    it "names it after the release, and checks the archive against the digest the release records" do
+      created = []
+      checked = []
+      allow(Words::Data).to receive(:verify) { |path, digest| checked << [path, digest] }
+
+      with_data_dir(@data_dir) do
+        watch_temporary_directories(created)
+        answer_with(File.binread(archive))
+        Words::Data.install("princeton-3.0")
+      end
+
+      expect(created.length).to eq 1
+      expect(File.basename(created.first)).to start_with "words-princeton-3.0-"
+      expect(checked.map(&:last)).to eq [release.sha256]
+      expect(checked.map(&:first)).to eq [File.join(created.first, "archive.tar.gz")]
+    end
+  end
+
+  # A machine that will not take the files is told which directory it refused, since a person
+  # reading the complaint needs to know what to name instead.
+  describe "a directory the file system refuses" do
+    it "names the directory it could not install into" do
+      locked = File.join(@data_dir, "locked")
+      FileUtils.mkdir_p(locked)
+      File.chmod(0o500, locked)
+
+      begin
+        with_data_dir(File.join(locked, "words")) do
+          expect { Words::Data.install("princeton-3.0", archive) }
+            .to raise_error(Words::BadWordnetDataset,
+                            /could not install a dictionary in #{Regexp.escape(File.join(locked, 'words', 'wordnet',
+                                                                                         'princeton-3.0'))}/)
+        end
+      ensure
+        File.chmod(0o700, locked)
       end
     end
   end

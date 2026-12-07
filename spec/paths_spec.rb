@@ -69,4 +69,49 @@ RSpec.describe "the directories the gem uses by default" do
     expect(Words::Data.home).to eq "/tmp/words-data"
     expect(Words::IndexCache.default_dir).to eq "/tmp/words-cache"
   end
+
+  # A desktop sets the variable to nothing rather than to a directory often enough that a gem
+  # which took the empty value would keep its dictionary in a directory named after nothing.
+  it "keeps a fetched dictionary under the home directory when the XDG variable names nothing" do
+    ENV["XDG_DATA_HOME"] = ""
+
+    expect(Words::Data.home).to eq File.join(ENV.fetch("HOME"), ".local", "share", "words")
+  end
+
+  # A machine can have no home directory at all, and one that answered a path there would fail on
+  # the first write rather than say there is nowhere to keep a dictionary.
+  it "keeps none when there is no home directory" do
+    allow(Dir).to receive(:home).and_raise(ArgumentError, "no home directory for this account")
+
+    expect(Words::Data.home).to be_nil
+  end
+
+  # The local application data belongs to Windows, and a variable left set on a system that keeps a
+  # program's data in the profile would move the dictionary out of it.
+  it "ignores the local application data on a system that keeps data in the profile" do
+    ENV["LOCALAPPDATA"] = "/tmp/localappdata"
+
+    expect(Words::Data.home).to eq File.join(ENV.fetch("HOME"), ".local", "share", "words")
+  end
+
+  # Windows keeps a program's own data in the local application data when the variable names one,
+  # and in the XDG data directory when it names nothing, rather than in a directory whose name is
+  # the empty string.
+  it "follows the XDG variables on Windows when there is no local application data" do
+    ENV["XDG_DATA_HOME"] = "/tmp/xdg-data"
+    allow(Words::Data).to receive(:windows?).and_return(true)
+
+    expect(Words::Data.home).to eq "/tmp/xdg-data/words"
+  end
+
+  # What makes a system Windows here is the separator the platform sets, which is the one thing
+  # only Windows has: a system without it does not keep a program's data outside the profile.
+  it "reads the platform's own separator to say whether this is Windows" do
+    allow(Words::Data).to receive(:windows?).and_call_original
+    stub_const("File::ALT_SEPARATOR", nil)
+    expect(Words::Data.windows?).to be false
+
+    stub_const("File::ALT_SEPARATOR", "\\")
+    expect(Words::Data.windows?).to be true
+  end
 end
