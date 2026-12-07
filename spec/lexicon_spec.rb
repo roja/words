@@ -31,6 +31,14 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
         skip "no #{edition} dictionary: set #{variable} to a directory of data files" unless dataset
       end
 
+      # A block names the reader it was made with and the edition it was made over, so a block
+      # recorded from another reader, or over another edition, cannot stand in for this one's.
+      it "was recorded from the reader of this edition" do
+        %w[senses lemmas counts relations].each do |block|
+          expect(recording.call(block)).to include("edition" => edition, "reader" => Lexicon::READER)
+        end
+      end
+
       it "answers every sense as the reader answers it" do
         words = Words::Wordnet.new(:pure, dataset)
         recorded = recording.call("senses")

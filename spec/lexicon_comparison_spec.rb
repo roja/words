@@ -77,12 +77,21 @@ RSpec.describe Lexicon do
     double(relation_type: type, destination: double(synset_id: id), is_semantic?: semantic)
   end
 
+  # A sense is written as one line, its pointers in the order of their names: the line the two
+  # sides are compared by, built from what the gem answers for the sense.
+  it "writes a sense's pointers as one line, in the order of their names" do
+    expect(described_class.relation_line("n00000001", sense_holding([[:hypernym, "n00000002"],
+                                                                     [:hyponym, "n00000003"]])))
+      .to eq relations.first
+    expect(described_class.relation_line("n00000002", sense_holding([]))).to eq "n00000002\t"
+  end
+
   # A pointer that still holds but now points at another sense is the fault this block is for: the
-  # comparison has to name it rather than pass, as it would for any answer it was never shown.
+  # comparison has to name it rather than pass, as it would for any answer it was never shown. The
+  # two lines are written here rather than built, so that a line builder which answered nothing at
+  # all could not make this pass.
   it "reports a relation that points at another sense, naming the block it is in" do
-    changed = [described_class.relation_line("n00000001", sense_holding([[:hypernym, "n00000009"],
-                                                                         [:hyponym, "n00000003"]])),
-               relations.last]
+    changed = ["n00000001\thypernyms:::n00000009\u001fhyponyms:::n00000003", relations.last]
 
     expect(described_class.differences(recording(relations), changed, label: "relation").join)
       .to match(/relations 1 of 1 differ: 2 of them, n00000001 to n00000002/)
@@ -90,12 +99,27 @@ RSpec.describe Lexicon do
 
   # A relation that has gone is a block that differs too, and a comparison of the entries it kept
   # would pass: the line carries the senses that hold the relation, not only the relations held.
+  # Both lines are written here, as the one above is.
   it "reports a relation that has gone, naming the block it is in" do
-    changed = [described_class.relation_line("n00000001", sense_holding([[:hypernym, "n00000002"]])),
-               relations.last]
+    changed = ["n00000001\thypernyms:::n00000002", relations.last]
 
     expect(described_class.differences(recording(relations), changed, label: "relation").join)
       .to match(/relations 1 of 1 differ: 2 of them, n00000001 to n00000002/)
+  end
+
+  it "reports no difference between a block of relations and itself" do
+    expect(described_class.differences(recording(relations), relations, label: "relation")).to be_empty
+  end
+
+  # A recording that holds one block fewer than the answers take would compare the blocks it does
+  # hold and pass, so the blocks are counted as well as the answers.
+  it "reports a recording that holds a different number of blocks" do
+    four = relations + ["n00000003\tsimilar_tos:::a00000009", "n00000004\thypernyms:::n00000002"]
+    recorded = recording(four)
+    recorded["digests"] = recorded["digests"].first(1)
+
+    expect(described_class.differences(recorded, four, label: "relation").join)
+      .to match(/1 blocks were recorded and 2 were answered/)
   end
 
   # A pointer is named as the reader names it, since both sides are recorded by the reader's name,
@@ -111,14 +135,23 @@ RSpec.describe Lexicon do
 
   # The reader shows a pointer the files write against a word of each sense on the lemma, and only
   # for the types it has an accessor for there. One of the other types, written that way, is a
-  # pointer no answer can be compared with, so it is left out of the line: Princeton 3.0's two
-  # verb_group pointers from "bear" to "hold" are the ones found.
+  # pointer no answer can be compared with, so it is left out of the line: each edition's two
+  # verb_group pointers that join the word "bear" of one sense to "bear" of another are the ones
+  # found.
   it "leaves out a pointer the reader shows only between two senses, where the files write it against a word" do
     expect(described_class.relation_entry(relation(:verb_group, "v00000002"))).to eq "verb_groups:::v00000002"
     expect(described_class.relation_entry(relation(:verb_group, "v00000002", semantic: false))).to be_nil
     expect(described_class.relation_entry(relation(:hypernym, "n00000002", semantic: false))).to be_nil
     expect(described_class.relation_entry(relation(:antonym, "n00000002", semantic: false)))
       .to eq "antonyms:::n00000002"
+  end
+
+  # A pointer type the gem builds and this table does not name would be dropped from every line in
+  # silence, which is why every type is named but the one the reader cannot be asked about.
+  it "names every pointer type the gem builds, but the one the reader cannot answer" do
+    unnamed = Words::Relation::SYMBOL_TO_RELATION.keys - Lexicon::RELATION_NAMES.keys
+
+    expect(unnamed).to eq [:participle_of_verb]
   end
 
   # The index files list every adjective cluster under the adjectives' letter, so the sense a

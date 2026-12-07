@@ -9,8 +9,12 @@ require "digest"
 #
 # The recorder that writes a digest file is `spec/support/record_lexicon.py`, and the shape it
 # writes is what this module answers: one line for each sense, then one for each lemma, then one for
-# the count of each sense.
+# the count of each sense, then one for each sense's relations.
 module Lexicon
+  # The reader the recording was made with, as each block names it. It is written here as well as in
+  # the recorder so that a block recorded from another reader cannot pass as this one's; a reader's
+  # upgrade is one edit in each place, and a recording.
+  READER = "NLTK 3.10.4 WordNetCorpusReader"
   # How many senses one digest covers.
   SYNSET_BLOCK = 500
   # How many lemmas one digest covers.
@@ -34,7 +38,7 @@ module Lexicon
   # The reader's own name for each pointer type this gem builds, since a relation line is recorded
   # under the reader's name: the pointer types the data files write, and the name NLTK 3.10.4
   # answers one by. `participle_of_verb` is absent because the reader has no answer for it, and a
-  # sense's frequency because it is a count rather than a pointer.
+  # type this table does not name is a pointer nothing can be asked about.
   RELATION_NAMES = {
     hypernym: "hypernyms", hyponym: "hyponyms", instance_hypernym: "instance_hypernyms",
     instance_hyponym: "instance_hyponyms", part_holonym: "part_holonyms",
@@ -143,11 +147,13 @@ module Lexicon
   # A pointer that holds between one word of a sense and one word of another is recorded by the two
   # senses it joins, never by the words: the two readers attribute such a pointer to a word
   # differently, and a word only one of them can name would read as a disagreement about the
-  # dictionary. A type the reader answers only between two senses, and not on a lemma, is left out
-  # where the files write it against a word of each, since the reader answers it nowhere that can be
-  # read: Princeton 3.0 writes two verb_group pointers from "bear" to "hold" that way. A sense is
-  # keyed by its id rather than by its place in a list, since the reader answers one sense once for
-  # each form it is reached by.
+  # dictionary. Two pointers of one name from different words of a sense to the same sense are
+  # therefore one entry, so a word that carries no pointer can pass unremarked. A type the reader
+  # answers only between two senses, and not on a lemma, is left out where the files write it against
+  # a word of each, since the reader answers it nowhere that can be read: each edition writes two
+  # verb_group pointers that way, each joining the word "bear" of one sense to "bear" of another.
+  # The lines are in the order of the senses' ids, so both sides hold the same sense in the same
+  # place, and one sense missing from either is a count that differs.
   #
   # @param [Words::Wordnet] words The dictionary, opened.
   # @param [String] directory The directory its data files are in.
@@ -227,7 +233,7 @@ module Lexicon
 
   # Which blocks of a recorded digest this gem's lines disagree with, each as one line naming the
   # block and the senses or lemmas in it, or one line naming the two counts when they hold a
-  # different number of them.
+  # different number of them, or the two numbers of blocks when a recording holds one fewer.
   #
   # @param [Hash] recorded The digest as the recorder wrote it: its count, its block size and its
   #   digests.
@@ -235,18 +241,26 @@ module Lexicon
   # @param [String] label What one line is, for the report: "sense" or "lemma".
   # @return [Array<String>] The disagreements, empty when there are none.
   def differences(recorded, lines, label: "sense")
-    unless recorded["count"] == lines.length
-      return ["#{recorded['count']} #{label}s were recorded and #{lines.length} were answered"]
-    end
-
     size = recorded.fetch("block")
     found = digests(lines, size)
+    mismatch = mismatch_of(recorded, lines, found, label)
+    return [mismatch] if mismatch
+
     recorded.fetch("digests").each_with_index.filter_map do |digest, index|
       next if found[index] == digest
 
-      block = lines[index * size, size]
-      disagreement(label: label, index: index, of: found.length, block: block)
+      disagreement(label: label, index: index, of: found.length, block: lines[index * size, size])
     end
+  end
+
+  # The one line that says a recording holds a different number of answers, or of blocks, from what
+  # this gem answered, or nil when the two agree on both.
+  def mismatch_of(recorded, lines, found, label)
+    return "#{recorded['count']} #{label}s were recorded and #{lines.length} were answered" \
+      unless recorded["count"] == lines.length
+    return nil if recorded.fetch("digests").length == found.length
+
+    "#{recorded['digests'].length} blocks were recorded and #{found.length} were answered"
   end
 
   # One block of answers that differ, as the line that names it: how many blocks there are, which
