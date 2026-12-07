@@ -63,7 +63,10 @@ module Words
         end
 
         # Names a copy in the place of the one before it, in one rename of a file that is already
-        # written. Two installs cannot interleave here: the install of a release holds its lock.
+        # written. The file is made exclusively, so a name already there, a link planted at it
+        # among others, is refused rather than written through: the directory a release is kept in
+        # can be one another account writes in. Two installs cannot interleave here: the install of
+        # a release holds its lock.
         #
         # @param [String] edition The directory a release is kept in.
         # @param [String] copy The copy to name.
@@ -72,12 +75,25 @@ module Words
           pointer = File.join(edition, FILE)
           written = "#{pointer}.written"
           FileUtils.mkdir_p(edition)
-          File.write(written, "#{File.basename(copy)}\n")
+          return File.basename(copy) unless written_exclusively(written, "#{File.basename(copy)}\n")
+
           attempt { File.rename(written, pointer) }
           File.basename(copy)
         end
 
         private
+
+        # Writes a file of the name given, and answers whether it did. The name is not followed and
+        # not reused: a file already there refuses the write, which leaves the pointer as it was
+        # rather than naming a copy through somebody else's link.
+        def written_exclusively(path, text)
+          File.open(path, File::WRONLY | File::CREAT | File::EXCL | File::BINARY, 0o600) do |file|
+            file.write(text)
+          end
+          true
+        rescue SystemCallError
+          false
+        end
 
         # Runs a call Windows refuses while another handle holds the file, trying it again for a
         # moment. On a system that refuses a call for its own reasons a refusal is the answer, and

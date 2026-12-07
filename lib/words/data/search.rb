@@ -77,7 +77,9 @@ module Words
 
         # Records the release a user installed on purpose, so that it is read before a data gem from
         # then on. The file is written whole and moved into place, so a reader meets the old choice
-        # or the new one rather than half of either.
+        # or the new one rather than half of either, and it is made exclusively: the data directory
+        # can be one another account writes in, and a link planted at the name would otherwise be
+        # written through, into a file elsewhere.
         #
         # @param [String] name The name of the release.
         # @return [nil]
@@ -85,12 +87,7 @@ module Words
           root = Data.home
           return nil if root.nil?
 
-          path = File.join(root, CHOICE_FILE)
-          temporary = "#{path}.#{Process.pid}"
-          File.write(temporary, "#{name}\n")
-          File.rename(temporary, path)
-          nil
-        rescue *FILE_FAILURES
+          IndexCache.write_whole(File.join(root, CHOICE_FILE)) { |file| file.write("#{name}\n") }
           nil
         end
 
