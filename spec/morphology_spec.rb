@@ -12,6 +12,16 @@ RSpec.describe Words::Morphology do
     end
   end
 
+  # The same, with index lines added to the fixture's own and the file left sorted by lemma, which
+  # is the order the reader finds an entry in.
+  def dictionary_indexing(lines, pos: "noun")
+    dictionary_with.tap do |dir|
+      path = File.join(dir, "index.#{pos}")
+      notice, body = File.readlines(path).partition { |line| line =~ /\A\s+\d+ / }
+      File.write(path, (notice + (body + lines).sort_by { |line| line[/\A\S+/] }).join)
+    end
+  end
+
   after { Array(@temporary).each { |dir| FileUtils.remove_entry(dir) } }
 
   describe "the rules of detachment" do
@@ -245,6 +255,33 @@ RSpec.describe Words::Morphology do
         expect(verb_words.find("dogged").lemma).to eq "dog"
       ensure
         verb_words.close!
+      end
+    end
+
+    # An index line may name one synset twice, which is the dictionary saying the term has two
+    # senses there rather than the reader reaching one twice: the reference reader answers both,
+    # and so does this one, in the order the line gives them.
+    it "answers a sense its index line names twice, twice" do
+      words = Words::Wordnet.new(:pure, dictionary_indexing(["zz-twice n 2 0 2 0 00015388 00015388\n"]))
+
+      begin
+        expect(words.find("zz-twice").synset_ids).to eq %w[n00015388 n00015388]
+      ensure
+        words.close!
+      end
+    end
+
+    # A term read under two entries reaches one sense twice, and one sense is answered once: the
+    # plural rule takes this word to its own base form, and both name the same synset.
+    it "answers a sense reached through two entries once" do
+      words = Words::Wordnet.new(:pure,
+                                 dictionary_indexing(["zz-box n 1 0 1 0 00015388\n",
+                                                      "zz-boxes n 1 0 1 0 00015388\n"]))
+
+      begin
+        expect(words.find("zz-boxes").synset_ids).to eq %w[n00015388]
+      ensure
+        words.close!
       end
     end
   end

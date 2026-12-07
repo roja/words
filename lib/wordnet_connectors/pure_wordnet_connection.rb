@@ -369,12 +369,20 @@ module Words
 
     end
 
-    # Every value a field of the entries found holds, once each, joined as the file joins them.
+    # Every value a field of the entries found holds, joined as the file joins them: the answer one
+    # entry gives is kept as the file writes it, and a value an earlier entry has already given is
+    # passed over, since that is the same sense reached a second time.
+    #
+    # The two cases are not the same thing. An index line may name one synset twice, which is the
+    # dictionary saying the term has two senses there and is what the reference reader answers; a
+    # term read under more than one entry, through a base form or another part of speech, reaches
+    # one sense twice, which is one sense.
     def readings_of(readings, field)
 
-      readings.values.flat_map do |entries|
-        entries.flat_map { |_, homographs| homographs[field].split("|") }
-      end.uniq.join("|")
+      entries = readings.values.flatten(1).map { |_, homographs| homographs[field].split("|") }
+      entries.each_with_object([]) do |values, kept|
+        kept.concat(values.reject { |value| kept.include?(value) })
+      end.join("|")
 
     end
 
