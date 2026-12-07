@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "open3"
+
 # What the gem says about itself in its gemspec is a claim a user relies on when they install it, so
 # each of these is checked against the file that ships rather than left to the description.
 RSpec.describe "what the gem says about itself" do
@@ -25,10 +27,13 @@ RSpec.describe "what the gem says about itself" do
   # version that says so, so that building one never takes the number the release itself will have.
   it "builds a release candidate under the version the candidate carries" do
     path = File.expand_path("../lib", __dir__)
-    output = IO.popen({ "WORDS_VERSION" => "1.0.0.rc1" }, [RbConfig.ruby, "-I", path, "-e",
-                                                           'require "words"; puts Words::VERSION'], &:read)
+    # A process of its own, with nothing of the suite's load path or the bundler's: what a build of
+    # a candidate sees is a plain Ruby reading the library beside it.
+    output, errors, status = Open3.capture3({ "WORDS_VERSION" => "1.0.0.rc1", "RUBYOPT" => nil },
+                                            RbConfig.ruby, "-I", path, "-e",
+                                            'require "words"; puts Words::VERSION')
 
-    expect(output.strip).to eq "1.0.0.rc1"
+    expect([status.success?, output.strip]).to eq([true, "1.0.0.rc1"]), errors
   end
 
   it "names the Ruby version it needs, and the version is the one tested" do
