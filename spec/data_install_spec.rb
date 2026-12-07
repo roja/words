@@ -615,6 +615,35 @@ RSpec.describe "installing a dictionary" do
     end
   end
 
+  # A machine with no network is told to fetch the archive somewhere else and name it to the code
+  # that installs it. That path is the one an install takes a file from rather than the network, and
+  # the digest check is the same one: every other example here passes the check, so this one is the
+  # only one that reads it.
+  describe "an archive named rather than fetched" do
+    # The release, with the digest of the archive this example wrote: an archive of the dictionary
+    # is thirty megabytes, and the digest is what an install compares a named file against.
+    def release_recording(path, digest: Digest::SHA256.file(path).hexdigest)
+      recorded = Words::Data::RELEASES.fetch("princeton-3.0").dup
+      recorded.sha256 = digest
+      recorded
+    end
+
+    it "installs the files it carries, checking it against the digest the release records" do
+      path = archive
+      recorded = release_recording(path)
+
+      with_data_dir(@data_dir) do
+        allow(Words::Data).to receive(:verify).and_call_original
+        stub_const("Words::Data::RELEASES", { "princeton-3.0" => recorded })
+
+        Words::Data.install("princeton-3.0", path)
+      end
+
+      expect(File.read(File.join(live, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+      expect(File.read(File.join(live, Words::Data::NOTICE_FILE))).to include recorded.sha256
+    end
+  end
+
   describe "an archive of the wrong shape" do
     # An archive is written by someone else, and a member whose name climbs out of the directory it
     # unpacks into would be written wherever it pointed: it is passed over rather than followed.
@@ -644,6 +673,22 @@ RSpec.describe "installing a dictionary" do
         expect { Words::Data.install("princeton-3.0", archive("WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")) }
           .to raise_error(Words::BadWordnetDataset, /data\.noun/)
       end
+    end
+
+    # A copy is read from its own directory, which is where a lookup opens data.noun: a dictionary
+    # whose data files sit in a directory below that is one no reader could open, so it is refused
+    # rather than named as the copy to read. A member is kept at the place its name gives it, so
+    # only the name at the top of the copy is one a dictionary is read from.
+    it "refuses an archive whose data files sit in a directory below the copy" do
+      path = archive("WordNet-3.0/dict/dbfiles/data.noun" => "00000000 05 n 00 animal\n",
+                     "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")
+
+      with_data_dir(@data_dir) do
+        expect { Words::Data.install("princeton-3.0", path) }
+          .to raise_error(Words::BadWordnetDataset, /data\.noun/)
+      end
+
+      expect(File.exist?(File.join(destination, Words::Data::Pointer::FILE))).to be false
     end
 
     it "refuses an archive that carries the data and no licence" do

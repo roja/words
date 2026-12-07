@@ -115,6 +115,22 @@ RSpec.describe Words::Data do
         expect(described_class.directory(release)).to eq edition
       end
     end
+
+    # A pointer names a copy in the directory that holds it, and nothing else: one that climbs out
+    # of it names a directory somewhere else, and a lookup follows a name only where the file that
+    # wrote it had no way to point. That a directory of the same shape sits there makes no
+    # difference, so an installed dictionary is never replaced by another one's files.
+    it "passes over a pointer that names a directory outside the release's own" do
+      release = described_class::RELEASES.fetch("princeton-3.0")
+      edition = File.join(@data_dir, "wordnet", "princeton-3.0")
+      FileUtils.mkdir_p(File.join(edition, "copy"))
+      outside = File.join(@data_dir, "elsewhere")
+      FileUtils.mkdir_p(outside)
+      File.write(File.join(outside, "data.noun"), "00000000 05 n 00 another\n")
+      File.write(File.join(edition, described_class::Pointer::FILE), "../elsewhere\n")
+
+      with_data_dir(@data_dir) { expect(described_class.directory(release)).to eq edition }
+    end
   end
 
   describe "the search for a dictionary" do
@@ -427,6 +443,50 @@ RSpec.describe Words::Data do
 
       expect(File.read(File.join(described_class::Pointer.live(destination), "data.noun")))
         .to eq "00000000 05 n 00 animal\n"
+    end
+
+    # A link is a member of an archive too, and it is not a file either: unpacking one writes
+    # nothing, so a name a dictionary is read by never comes from a link that points elsewhere.
+    it "passes over a member that is a link" do
+      path = File.join(@data_dir, "with-a-link.tar.gz")
+      File.open(path, "wb") do |file|
+        Zlib::GzipWriter.wrap(file) do |gzip|
+          Gem::Package::TarWriter.new(gzip) do |tar|
+            add_member(tar, "WordNet-3.0/dict/data.noun", "00000000 05 n 00 animal\n")
+            add_member(tar, "WordNet-3.0/LICENSE", "WordNet Release 3.0\n")
+            tar.add_symlink("WordNet-3.0/dict/index.noun", "../../../index.sense", 0o777)
+          end
+        end
+      end
+      destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+
+      copy = described_class.unpack(release, path, destination)
+
+      expect(File).not_to exist(File.join(copy, "index.noun"))
+      expect(File).to exist(File.join(copy, "data.noun"))
+    end
+
+    # A member is written where its name says, inside the copy and nowhere else. A name that
+    # climbs out of the copy is passed over even when what it climbs to begins with the copy's own
+    # name, which is a directory beside it rather than the copy.
+    it "refuses a member that climbs to a name beside the copy" do
+      allow(SecureRandom).to receive(:hex).and_return("deadbeef")
+      beside = "#{release.sha256[0, 8]}-deadbeef-evil"
+      path = File.join(@data_dir, "climbing.tar.gz")
+      File.open(path, "wb") do |file|
+        Zlib::GzipWriter.wrap(file) do |gzip|
+          Gem::Package::TarWriter.new(gzip) do |tar|
+            add_member(tar, "WordNet-3.0/dict/data.noun", "00000000 05 n 00 animal\n")
+            add_member(tar, "WordNet-3.0/LICENSE", "WordNet Release 3.0\n")
+            add_member(tar, "WordNet-3.0/dict/../#{beside}/planted", "nothing\n")
+          end
+        end
+      end
+      destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+
+      described_class.unpack(release, path, destination)
+
+      expect(File).not_to exist(File.join(destination, beside))
     end
   end
 

@@ -98,15 +98,17 @@ module Words
         raise BadWordnetDataset, no_licence_message(path) unless written.include?(LICENCE_FILE)
       end
 
-      # Writes one member of the archive where it belongs, noting what it was, or passes over the
-      # members a dictionary does not need.
+      # Writes one member of the archive where it belongs, noting the name it was written at, or
+      # passes over the members a dictionary does not need. The name is the one inside the copy,
+      # because that is where a reader opens a dictionary's files: a data file written in a
+      # directory below the copy is one no reader would open.
       def write_member(name, body, prefix, staging, written)
         target = target_of(name, prefix, staging)
         return if target.nil?
 
         FileUtils.mkdir_p(File.dirname(target))
         File.binwrite(target, body)
-        written << File.basename(target)
+        written << target.delete_prefix("#{File.expand_path(staging)}#{File::SEPARATOR}")
       end
 
       def each_member(path)
