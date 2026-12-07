@@ -11,7 +11,7 @@
 Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet, and keeps the calls its users make.
 
 <!-- claims:start -->
-- **correctness coverage**: 37 of 37 terms answered as the Natural Language Toolkit's WordNet reader (NLTK 3.10.4) answers them, on Princeton WordNet 3.0 and on Open English WordNet 2025. The comparison covers the senses of each term and, for each sense, its lemmas, definition, examples, sense key and relations, and runs in the slow tier as `spec/agreement_spec.rb`.
+- **correctness coverage**: 229 of 229 terms answered as the Natural Language Toolkit's WordNet reader (NLTK 3.10.4) answers them, on Princeton WordNet 3.0 and on Open English WordNet 2025. The comparison covers the senses of each term and, for each sense, its lemmas, definition, examples, sense key and relations, and runs in the slow tier as `spec/agreement_spec.rb`.
 - **lookup latency**: on one core of a shared machine, both editions: opening a dictionary costs 0.19 to 0.24 seconds the first time in a process and tens of milliseconds after it, and two opens add about 2 to 3 MB. A word the dictionary has already answered comes back in under 0.01 ms, and one it has not in 0.6 to 1.7 ms. The sense index is built once per dictionary, in about a second, and every process after that reads it in under 10 ms, at 44 to 54 MB where it used to hold 152. A slow-tier example fails if an open or a repeated lookup passes a margin.
 - **compatibility**: the calls version 0.4.6 documented answer as they did, or answer with a warning, given once, that says what to use instead. A spec runs each of them against this version.
 - **works anywhere**: installed from the built gem and quick started in CI on Linux, macOS and Windows, with nothing else installed.
