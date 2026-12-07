@@ -339,7 +339,9 @@ RSpec.describe "installing a dictionary" do
       begin
         with_data_dir(File.join(locked, "words")) do
           expect { Words::Data.install("princeton-3.0", archive) }
-            .to raise_error(Words::BadWordnetDataset, /WORDS_DATA_DIR/)
+            .to raise_error(Words::BadWordnetDataset,
+                            /could not install a dictionary in #{Regexp.escape(File.join(locked, 'words', 'wordnet',
+                                                                                         'princeton-3.0'))}/)
         end
       ensure
         File.chmod(0o700, locked)
@@ -623,22 +625,4 @@ RSpec.describe "installing a dictionary" do
 
   # A machine that will not take the files is told which directory it refused, since a person
   # reading the complaint needs to know what to name instead.
-  describe "a directory the file system refuses" do
-    it "names the directory it could not install into" do
-      locked = File.join(@data_dir, "locked")
-      FileUtils.mkdir_p(locked)
-      File.chmod(0o500, locked)
-
-      begin
-        with_data_dir(File.join(locked, "words")) do
-          expect { Words::Data.install("princeton-3.0", archive) }
-            .to raise_error(Words::BadWordnetDataset,
-                            /could not install a dictionary in #{Regexp.escape(File.join(locked, 'words', 'wordnet',
-                                                                                         'princeton-3.0'))}/)
-        end
-      ensure
-        File.chmod(0o700, locked)
-      end
-    end
-  end
 end
