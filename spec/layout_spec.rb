@@ -61,6 +61,17 @@ RSpec.describe "the layout of the library" do
     expect(errors.scan("requiring \"synset\"").length).to eq 1
   end
 
+  # A bare name at the top of lib is one another gem may answer to as well, so it is kept only where
+  # a published version of this library had a file by that name: four in 0.4.6, of which evocations
+  # is no longer a class here and so is not forwardable. A shim for a name no version ever shipped
+  # takes a path away from that other gem and gives nothing back.
+  it "keeps a bare path only where a published version shipped one" do
+    released = %w[homographs relation synset]
+    bare = Dir[File.join(lib, "*.rb")].map { |path| File.basename(path, ".rb") } - %w[words]
+
+    expect(bare.sort).to eq released.sort
+  end
+
   it "keeps the code of each file under lib/words/, and a shim no longer than the line it says" do
     moved.each_key do |name|
       shim = File.join(lib, "#{name}.rb")
