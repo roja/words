@@ -535,6 +535,86 @@ RSpec.describe "installing a dictionary" do
     end
   end
 
+  # Windows refuses to replace a file that another handle has open, and a reader holds the pointer
+  # open for the length of the read that names a copy. An install that moved the name while a read
+  # was under way failed with a permission error and did not promote the copy it had unpacked, and
+  # a read that arrived as the name was moved answered nothing at all. Both are refused for as long
+  # as a handle is open rather than for good, so both are tried again for a moment.
+  describe "a pointer another handle holds" do
+    let(:changed) { archive(members.merge("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 beast\n")) }
+
+    # Refuses the first move of the pointer, as a handle open for a read refuses it, and passes
+    # every other rename through.
+    def refuse_the_pointer_once(counter)
+      allow(File).to receive(:rename).and_wrap_original do |original, *arguments|
+        if File.basename(arguments.last) == Words::Data::Pointer::FILE && counter.empty?
+          counter << 1
+          raise Errno::EACCES, "another handle holds it"
+        end
+
+        original.call(*arguments)
+      end
+    end
+
+    it "moves the name anyway, rather than failing the install" do
+      path = archive
+      refusals = []
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", path)
+        allow(Words::Data).to receive(:windows?).and_return(true)
+        refuse_the_pointer_once(refusals)
+
+        Words::Data.install("princeton-3.0", changed)
+      end
+
+      expect(refusals.length).to eq 1
+      expect(File.read(File.join(live, "data.noun"))).to eq "00000000 05 n 00 beast\n"
+    end
+
+    # A replace refused for good is not one to wait for, so the wait is short and it ends.
+    it "gives up on a replace refused every time, naming the directory to write" do
+      path = archive
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", path)
+        allow(Words::Data).to receive(:windows?).and_return(true)
+        allow(File).to receive(:rename).and_wrap_original do |original, *arguments|
+          raise Errno::EACCES, "another handle holds it" if File.basename(arguments.last) == Words::Data::Pointer::FILE
+
+          original.call(*arguments)
+        end
+
+        expect { Words::Data.install("princeton-3.0", changed) }
+          .to raise_error(Words::BadWordnetDataset, /name a directory this account can write/i)
+      end
+    end
+
+    it "names the copy it is given, rather than nothing, when a read is refused once" do
+      path = archive
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", path)
+        named = Words::Data::Pointer.name(destination)
+        expect(named).not_to be_nil
+
+        allow(Words::Data).to receive(:windows?).and_return(true)
+        refusals = []
+        allow(File).to receive(:read).and_wrap_original do |original, *arguments|
+          if File.basename(arguments.first.to_s) == Words::Data::Pointer::FILE && refusals.empty?
+            refusals << 1
+            raise Errno::EACCES, "another handle holds it"
+          end
+
+          original.call(*arguments)
+        end
+
+        expect(Words::Data::Pointer.name(destination)).to eq named
+        expect(refusals.length).to eq 1
+      end
+    end
+  end
+
   describe "an archive of the wrong shape" do
     # An archive is written by someone else, and a member whose name climbs out of the directory it
     # unpacks into would be written wherever it pointed: it is passed over rather than followed.
