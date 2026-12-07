@@ -53,6 +53,19 @@ RSpec.describe "a word's frequency, and the senses it is made of", :slow do
     expect(missing.length).to eq 0
   end
 
+  # Which file the count comes from: the index carries every sense with the count the build gave
+  # it, and the count list carries the senses that were tagged, writing an adjective's key with the
+  # marker the data file puts after its lemma, `preceding(a)` where the index writes `preceding`.
+  # Read by raw key the two spellings name different senses in 130 places, and a reader that sums
+  # the count list alone answers nothing for those senses. The number here is the index's: it is
+  # the file the dictionary names its senses in, it holds every sense rather than the tagged ones,
+  # and it is the only one of the two that the second edition ships.
+  it "counts a sense the count list spells with a marker" do
+    expect(words.synset("a00126116").frequency).to eq 1
+    expect(words.find("above-mentioned").frequency).to eq 1
+    expect(words.find("above").frequency).to eq 54
+  end
+
   it "counts every sense of the index once" do
     index = Words::SenseIndex.open(dataset)
     synsets = sense_lines.map { |line| line.split[1] }.uniq
