@@ -19,7 +19,7 @@ RSpec.describe "the cost of a dictionary", :slow do
   # which is microseconds, so a repeat that costs an index read of 2 ms stands out.
   let(:repeat_lookup_ms) { 0.5 }
   # The first read of the sense index, which builds a table once for each dictionary and leaves a
-  # copy of it: the README states 1.0 to 1.8 s for the build and under 10 ms in every process
+  # copy of it: the README states about a second for the build and under 10 ms in every process
   # after it. This ceiling is wide, against the 2.1 s a read of the whole index cost at open.
   let(:first_index_read_ms) { 10_000 }
   # A fraction of the 110 MB an open used to hold, and many times what it holds now.
@@ -90,7 +90,7 @@ RSpec.describe "the cost of a dictionary", :slow do
   end
 
   # The README states the first lookup of a word as 0.8 to 2.7 ms and the build of the sense index
-  # as 1.0 to 1.8 s once. Both are ceilings here, wide enough for a busy machine and narrow enough
+  # as about a second once. Both are ceilings here, wide enough for a busy machine and narrow enough
   # to catch a read of the index at open, which took 2.1 s.
   it "answers a word it has not met, and reads the sense index once for all of them" do
     words = Words::Wordnet.new(:pure, dataset)
