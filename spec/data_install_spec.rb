@@ -199,9 +199,36 @@ RSpec.describe "installing a dictionary" do
   # fetch something other than the archive, and the digest would be all that stood between it and
   # a reader.
   describe "what a download asks the network for" do
-    it "asks the release's own host and port over TLS, for its own path" do
+    # A machine's own proxy variables would decide the arguments the connection is opened with, so
+    # these are read as a machine that names none and then as ones that do.
+    def with_proxy_variables(values)
+      keys = %w[https_proxy HTTPS_PROXY http_proxy HTTP_PROXY all_proxy ALL_PROXY]
+      original = keys.to_h { |key| [key, ENV.fetch(key, nil)] }
+      keys.each { |key| ENV.delete(key) }
+      values.each { |key, value| ENV[key] = value }
+      yield
+    ensure
+      keys.each { |key| original[key].nil? ? ENV.delete(key) : ENV[key] = original[key] }
+    end
+
+    # A proxy address, built rather than written out: the reserved names under .example cannot be
+    # anyone's proxy, and the address of one is not something this repository should hold.
+    def proxy_url(host, port)
+      URI::HTTP.build(host: host, port: port).to_s
+    end
+
+    def fetch_asking(path = File.join(@data_dir, "fetched.tar.gz"))
       response = answer_with(File.binread(archive))
+      http = instance_double(Net::HTTP)
+      allow(Net::HTTP).to receive(:start).and_yield(http)
+      allow(http).to receive(:request) { |_request, &block| block.call(response) }
+
+      Words::Data::Fetch.to(release, path)
+    end
+
+    it "asks the release's own host and port over TLS, for its own path" do
       asked = []
+      response = answer_with(File.binread(archive))
       http = instance_double(Net::HTTP)
       allow(Net::HTTP).to receive(:start).and_yield(http)
       allow(http).to receive(:request) do |request, &block|
@@ -210,12 +237,37 @@ RSpec.describe "installing a dictionary" do
       end
 
       path = File.join(@data_dir, "fetched.tar.gz")
-      expect(Words::Data::Fetch.to(release, path)).to eq path
+      with_proxy_variables({}) { expect(Words::Data::Fetch.to(release, path)).to eq path }
 
-      expect(Net::HTTP).to have_received(:start).with("wordnetcode.princeton.edu", 443, use_ssl: true)
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, nil, nil, nil, nil, use_ssl: true)
       expect(asked.map(&:class)).to eq [Net::HTTP::Get]
       expect(asked.map(&:path)).to eq ["/3.0/WordNet-3.0.tar.gz"]
       expect(File.binread(path)).to eq File.binread(archive)
+    end
+
+    # The complaint a machine without a network is given names the variables it can set, so the
+    # download has to read the one it names for a TLS address.
+    it "reaches the network through the proxy named for a TLS address" do
+      with_proxy_variables({ "HTTPS_PROXY" => proxy_url("proxy.example", 3128) }) { fetch_asking }
+
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, "proxy.example", 3128, nil, nil, use_ssl: true)
+    end
+
+    it "keeps reaching it through the one it read before, where that is all a machine names" do
+      with_proxy_variables({ "http_proxy" => "proxy.example:8080" }) { fetch_asking }
+
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, "proxy.example", 8080, nil, nil, use_ssl: true)
+    end
+
+    it "reads the scheme's own variable before the one that names a proxy for every scheme" do
+      with_proxy_variables({ "all_proxy" => proxy_url("every.example", 1080),
+                             "https_proxy" => proxy_url("tls.example", 8443) }) { fetch_asking }
+
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, "tls.example", 8443, nil, nil, use_ssl: true)
     end
 
     # The file a download is written to holds an archive a dictionary is read from, and it lies in a

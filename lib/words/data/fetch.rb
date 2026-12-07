@@ -56,7 +56,8 @@ module Words
         # redirect points at.
         def fetch(uri, path)
           redirect = nil
-          Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https") do |http|
+          proxy = proxy_for(uri)
+          Net::HTTP.start(uri.host, uri.port, *proxy, use_ssl: uri.scheme == "https") do |http|
             http.request(Net::HTTP::Get.new(uri.request_uri)) do |response|
               redirect = answer(response, uri, path)
             end
@@ -106,11 +107,45 @@ module Words
           nil
         end
 
+        # The proxy this machine reaches the network through, as the four arguments the connection
+        # takes, or four nils when it names none.
+        #
+        # The variable read first is the one for the address's own scheme, spelled either way, then
+        # the one that names a proxy for every scheme. A TLS address falls back to `http_proxy` after
+        # that, which is the only variable the connection used to read: a machine that reached the
+        # network only through it goes on doing so, and one that names `HTTPS_PROXY` is obeyed.
+        #
+        # @param [URI] uri The address about to be read.
+        # @return [Array(String, Integer, String, String), Array(nil, nil, nil, nil)] The proxy.
+        def proxy_for(uri)
+          value = proxy_value(uri)
+          return [nil, nil, nil, nil] if value.nil?
+
+          # A value with no scheme is read as a scheme-relative reference, which is what a bare
+          # `host:port` means here: the connection decides how to reach it.
+          proxy = URI.parse(value)
+          proxy = URI.parse("//#{value}") if proxy.host.nil?
+          [proxy.host, proxy.port, proxy.user, proxy.password]
+        rescue URI::InvalidURIError
+          [nil, nil, nil, nil]
+        end
+
+        # The value the machine names for the address's scheme, or nil when it names none.
+        #
+        # @param [URI] uri The address about to be read.
+        # @return [String, nil] The proxy the environment names.
+        def proxy_value(uri)
+          names = uri.scheme == "https" ? %w[https_proxy HTTPS_PROXY http_proxy HTTP_PROXY] : %w[http_proxy HTTP_PROXY]
+          (names + %w[all_proxy ALL_PROXY]).filter_map { |name| ENV[name] }
+                                           .find { |each| !each.empty? }
+        end
+
         # What to do when the network does not answer, rather than only that it did not.
         def network_message(uri:, error:)
           "could not fetch #{uri}: #{error.message} (#{error.class}). Check the network and any " \
-            "proxy this machine needs, HTTPS_PROXY among them, or install an archive you already " \
-            "have with Words::Data.install(\"princeton-3.0\", \"path/to/WordNet-3.0.tar.gz\")."
+            "proxy this machine needs, https_proxy or HTTPS_PROXY for an address served over TLS, " \
+            "or install an archive you already have with " \
+            "Words::Data.install(\"princeton-3.0\", \"path/to/WordNet-3.0.tar.gz\")."
         end
 
       end
