@@ -198,6 +198,25 @@ RSpec.describe Words::Morphology do
       expect(pairs.map(&:size).uniq).to eq [2]
       expect(pairs.map(&:last) - %w[noun verb adj adv]).to be_empty
     end
+
+    # Two readings can leave a form of the same length in different parts of speech, and then the
+    # part of speech decides: "flies" is read as -ies in the noun and in the verb, and the noun is
+    # tried first. The whole answer is stated, because the order of everything after the first two
+    # is what tells a reading of this form from a reading of a following one.
+    it "answers an earlier part of speech before a later one where the endings are as long" do
+      pairs = described_class.new(fixture).base_forms_with_pos("flies")
+
+      expect(pairs).to eq [%w[fly noun], %w[fly verb], %w[flie verb], %w[fli verb], %w[flie noun]]
+    end
+
+    # A part of speech's rules are tried in the order they are written, so where two of them leave
+    # a form of the same length, the rule nearer the front answers first: "bigger" is -er to nothing
+    # before it is -er to e.
+    it "answers a rule written first before one written later at the same length" do
+      pairs = described_class.new(fixture).base_forms_with_pos("bigger")
+
+      expect(pairs).to eq [%w[bigg adj], %w[bigge adj]]
+    end
   end
 
   describe "a lookup that reaches a base form" do
