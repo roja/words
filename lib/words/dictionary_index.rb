@@ -48,6 +48,17 @@ module Words
         term.length > 1 ? term[0, 2] : term
       end
 
+      # How a term is written before it is looked for: the letters as they are, with no space
+      # around it, and every run of space or underscore inside it written as the one underscore the
+      # index files use. A caller may type the word with a space either side of it, or with two
+      # between its words, and it is the same word.
+      #
+      # @param [String, nil] term The term as a caller wrote it.
+      # @return [String] The term as the index writes it.
+      def normalise(term)
+        term.to_s.strip.gsub(/[\s_]+/, "_").downcase
+      end
+
       # The lemma an index entry begins with.
       #
       # @param [String] line One line of an index file.
@@ -86,7 +97,7 @@ module Words
     #   that is what the form is an inflection of.
     # @return [Hash, nil] The homographs, or nil when the dictionary holds no such term.
     def homographs(term, pos: nil)
-      term = term.to_s.tr(" ", "_").downcase
+      term = self.class.normalise(term)
       return nil if term.empty?
 
       parts = pos.nil? ? POS : [pos]
@@ -101,7 +112,7 @@ module Words
     # @param [String] term The word to look for.
     # @return [true, false] Whether any part of speech holds an entry in the term's group.
     def group?(term)
-      term = term.to_s.tr(" ", "_").downcase
+      term = self.class.normalise(term)
       return false if term.empty?
 
       key = self.class.key_for(term)

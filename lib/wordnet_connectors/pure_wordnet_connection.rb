@@ -120,7 +120,7 @@ module Words
               Words::NOT_CONNECTED
       end
 
-      term = term.to_s.tr(" ", "_").downcase
+      term = DictionaryIndex.normalise(term)
       cache = (@lookups ||= {})
       return cache[term] if cache.key?(term)
 
@@ -146,15 +146,9 @@ module Words
       synset_id = synset_id.to_s
       return nil unless synset_id.match?(SYNSET_ID)
 
-      offset = synset_id[1..].to_i
-      line = line_at(SHORT_TO_POS_FILE_TYPE[synset_id[0, 1]], offset)
+      line = line_holding(synset_id)
 
-      # A synset's line begins at the offset its id names and starts with that offset, eight
-      # digits wide. Seeking anywhere else reads another synset, or the middle of a line, or the
-      # licence a data file begins with, and none of those is the synset asked for.
-      return nil if line.nil? || !line.start_with?("#{format('%08d', offset)} ")
-
-      synset_hash(synset_id, line)
+      synset_hash(synset_id, line) unless line.nil?
 
     end
 
@@ -243,7 +237,7 @@ module Words
     #   base form of it.
     def homographs_of(term)
 
-      term = term.to_s.tr(" ", "_").downcase
+      term = DictionaryIndex.normalise(term)
       readings = DictionaryIndex::POS.each_with_object({}) do |pos, found|
         ([term] + @morphology.base_forms(term, pos)).each do |word|
           homographs = @dictionary.homographs(word, pos: pos)
@@ -253,6 +247,40 @@ module Words
       return nil if readings.empty?
 
       homographs_hash(term, readings)
+
+    end
+
+    # The line the dictionary writes a synset on, or nil where no line holds it.
+    #
+    # A synset's line begins at the offset its id names and starts with that offset, eight digits
+    # wide. Seeking anywhere else reads another synset, or the middle of a line, or the licence a
+    # data file begins with, and none of those is the synset asked for. An id whose letter is the
+    # satellites' has to reach a satellite too: the letter an adjective is listed under names the
+    # head of a cluster, so an "s" id that reaches an "a" line names no sense, rather than naming
+    # the adjective the satellite hangs from.
+    #
+    # @param [String] synset_id The id of the synset wanted.
+    # @return [String, nil] The line, or nil where the dictionary writes no such synset.
+    def line_holding(synset_id)
+
+      offset = synset_id[1..].to_i
+      line = line_at(SHORT_TO_POS_FILE_TYPE[synset_id[0, 1]], offset)
+
+      return nil if line.nil? || !line.start_with?("#{format('%08d', offset)} ")
+      return nil if synset_id.start_with?("s") && letter_of_line(line) != "s"
+
+      line
+
+    end
+
+    # The part of speech a data file's line is written under, as the one letter the line carries
+    # after the number of its lexicographer's file.
+    #
+    # @param [String] line One line of a data file.
+    # @return [String] The letter.
+    def letter_of_line(line)
+
+      line.split(" ", 4)[2]
 
     end
 

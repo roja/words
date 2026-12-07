@@ -136,8 +136,18 @@ module Words
       lexical[:lex]
 
     end
-    # The spelling this method had until 1.0, kept so a call written against it goes on working.
-    alias lexical_catagory lexical_category
+
+    # The spelling this method had until 1.0, kept so a call written against it goes on working,
+    # and answered with the line that says what it is called now.
+    #
+    # @return [Symbol, nil] The name of the lexicographer's file, as #lexical_category answers it.
+    def lexical_catagory
+
+      Deprecation.warn_once("lexical_catagory is spelled lexical_category, and will answer to " \
+                            "that name alone in a later version")
+      lexical_category
+
+    end
 
     # What that file holds, as the files describe it: "nouns denoting animals", for one.
     #
