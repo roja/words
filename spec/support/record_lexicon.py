@@ -22,8 +22,9 @@ edition, the reader and how many answers the block holds: a block that grew past
 then a file of its own rather than a fixture a diff cannot be read in.
 
 A digest covers `SYNSET_BLOCK` sense lines, `LEMMA_BLOCK` lemma lines, `FORM_BLOCK` form lines,
-`COUNT_BLOCK` count lines or `RELATION_BLOCK` relation lines, and each line is the one
-`spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a field by \\x1f.
+`COUNT_BLOCK` count lines, `FREQUENCY_BLOCK` lemma counts or `RELATION_BLOCK` relation lines, and each
+line is the one `spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a field by
+\\x1f.
 
 A lemma line is the answer to the lookup a program makes, which is the reader's own lookup with its
 morphology on: the senses a word is in, and the senses of the word it is an inflection of.
@@ -35,6 +36,13 @@ dictionary's own exception lists are compared. The base is the one the part of s
 under rather than every base a list gives, since the senses of both are one answer. It is written as
 the reader presents a lemma, with spaces for the underscores an index writes. The senses are a set in
 the order of their ids, as the lemma line's are.
+
+A frequency line is a lemma and how often the dictionary's own count list, `cntlist.rev`, says it
+was tagged: the counts of the senses a lookup of the lemma answers, added up, and nothing where no
+sense was counted. A word reached through another base form is given the base form's counts in the
+part of speech it was reached for, since a count hangs from a sense key and the sense answered is the
+base's; 861 lemmas of Princeton WordNet 3.0's index and 628 of Open English WordNet 2025's are also
+forms the exception lists name, and those are the lemmas the rule changes.
 
 A relation line is every pointer a sense holds, named by the reader's own name for that pointer and
 answered by the sense it points at. The reader files a pointer between two words against the lemma
@@ -68,6 +76,7 @@ import sys
 
 SYNSET_BLOCK = 500
 LEMMA_BLOCK = 1000
+FREQUENCY_BLOCK = 1000
 FORM_BLOCK = 500
 COUNT_BLOCK = 500
 RELATION_BLOCK = 500
@@ -218,6 +227,19 @@ def form_line(form, reader):
     return FIELD.join([form, ENTRY.join(sorted(bases)), ",".join(sorted(ids))])
 
 
+def lemma_count_line(lemma, reader):
+    """The line one lemma is compared by for its frequency: the lemma, and how often it was tagged.
+
+    The count of a sense is the one the dictionary's own count list, `cntlist.rev`, gives its sense
+    key, which is the reader's own reading of that file, and a lemma's count is the counts of the
+    senses a lookup of it answers added up. A lemma no sense of which was counted answers nothing,
+    which the gem answers as nil rather than as a count of zero.
+    """
+    counts = [found.count() for found in reader.lemmas(lemma)]
+    total = sum(counts)
+    return FIELD.join([lemma, str(total) if total else ""])
+
+
 def count_lines(directory):
     """The line one sense is compared by for its count: its id, and how often its senses were tagged.
 
@@ -322,6 +344,8 @@ def main():
 
     counts = count_lines(arguments.dictionary)
 
+    frequencies = [lemma_count_line(lemma, reader) for lemma in index_lemmas(arguments.dictionary)]
+
     # A sense is keyed by the letter the index files list it with, since that is the letter the
     # gem's side reaches the same sense by.
     relations = relation_lines(arguments.dictionary,
@@ -331,6 +355,7 @@ def main():
                               ("lemmas", LEMMA_BLOCK, lemma_lines),
                               ("forms", FORM_BLOCK, form_lines),
                               ("counts", COUNT_BLOCK, counts),
+                              ("frequencies", FREQUENCY_BLOCK, frequencies),
                               ("relations", RELATION_BLOCK, relations)]:
         recorded = {
             "edition": arguments.edition,
@@ -352,14 +377,16 @@ def main():
                 handle.write(line + "\n")
             for line in form_lines:
                 handle.write(line + "\n")
+            for line in frequencies:
+                handle.write(line + "\n")
             for line in counts:
                 handle.write(line + "\n")
             for line in relations:
                 handle.write(line + "\n")
 
-    print("%s: %d senses, %d lemmas, %d forms, %d counts, %d senses' relations, written to %s" % (
-        arguments.edition, len(sense_lines), len(lemma_lines), len(form_lines), len(counts),
-        len(relations), arguments.out))
+    print("%s: %d senses, %d lemmas, %d forms, %d counts, %d lemma frequencies, %d senses' relations, "
+          "written to %s" % (arguments.edition, len(sense_lines), len(lemma_lines), len(form_lines),
+                            len(counts), len(frequencies), len(relations), arguments.out))
     return 0
 
 

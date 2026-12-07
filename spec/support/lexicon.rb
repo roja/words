@@ -142,6 +142,26 @@ module Lexicon
     end
   end
 
+  # The line each lemma is compared by for its frequency: the lemma, and how often it was tagged.
+  #
+  # A reading of the dictionary's own count list, over every lemma its index names, and the one block
+  # that compares a count rather than an answer the dictionary gives directly. A word reached through
+  # another base form is given the base form's counts in the part of speech it was reached for, since
+  # a count hangs from a sense key and the sense answered is the base's: 861 of Princeton WordNet
+  # 3.0's index lemmas and 628 of Open English WordNet 2025's are also forms the exception lists
+  # name, and a lemma the count list never counted answers nothing, which is the gem's nil.
+  #
+  # @param [Words::Wordnet] words The dictionary, opened.
+  # @param [String] directory The directory its data files are in.
+  # @return [Enumerator<String>] One line for each lemma.
+  def lemma_count_lines(words, directory)
+    Enumerator.new do |lines|
+      lemmas(directory).sort.each do |lemma|
+        lines << [lemma, words.find(lemma)&.frequency].join(FIELD)
+      end
+    end
+  end
+
   # The line each sense is compared by for its relations: its id, and every relation it holds,
   # each named as the reader names that pointer and answered by the sense it points at.
   #
@@ -311,7 +331,7 @@ module Lexicon
   # The one line that says a recording holds a different number of answers, or of blocks, from what
   # this gem answered, or nil when the two agree on both.
   def mismatch_of(recorded, lines, found, label)
-    return "#{recorded['count']} #{label}s were recorded and #{lines.length} were answered" \
+    return "#{recorded['count']} #{plural(label)} were recorded and #{lines.length} were answered" \
       unless recorded["count"] == lines.length
     return nil if recorded.fetch("digests").length == found.length
 
@@ -321,8 +341,14 @@ module Lexicon
   # One block of answers that differ, as the line that names it: how many blocks there are, which
   # one it is, and the first and last sense or lemma in it.
   def disagreement(label:, index:, of:, block:)
-    "#{label}s #{index + 1} of #{of} differ: #{block.length} of them, " \
+    "#{plural(label)} #{index + 1} of #{of} differ: #{block.length} of them, " \
       "#{names_of(block).first} to #{names_of(block).last}"
+  end
+
+  # What one line of a block is called, in the plural, since a report names how many of them differ:
+  # "sense" is "senses" and "frequency" is "frequencies".
+  def plural(label)
+    label.end_with?("y") ? "#{label[0..-2]}ies" : "#{label}s"
   end
 
   # The id or the lemma each line of a block is of.
