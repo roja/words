@@ -74,8 +74,7 @@ module Lexicon
     "#{fields[2]}#{fields[0]}"
   end
 
-  # The line each lemma is compared by: the lemma, the ids of the senses it is in, and how often it
-  # was tagged.
+  # The line each lemma is compared by: the lemma, and the senses a lookup of it answers.
   #
   # @param [Words::Wordnet] words The dictionary, opened.
   # @param [String] directory The directory its data files are in.
@@ -86,7 +85,7 @@ module Lexicon
         homographs = words.find(lemma)
         next if homographs.nil?
 
-        lines << [lemma, sense_ids_of(homographs), homographs.frequency].join(FIELD)
+        lines << [lemma, sense_ids_of(homographs)].join(FIELD)
       end
     end
   end

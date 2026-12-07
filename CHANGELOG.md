@@ -92,8 +92,9 @@ about each.
   lemma of a synset (`mouse%1:05:00::`) and `Synset#sense_key(word)` gives one of them.
 - Word frequencies, the feature asked for in 2011: `Synset#frequency` is how often the senses of a
   synset were tagged in the semantic concordance, added up over the lemmas it holds, and
-  `Homographs#frequency` is how often the word looked up was tagged, or the base form it was found
-  under, and not the other words that share its synsets: `find("mouse").frequency` is 14.
+  `Homographs#frequency` is how often the word looked up was tagged, or the one base form it was
+  found under in each part of speech, and not the other words that share its synsets:
+  `find("mouse").frequency` is 14.
 - A sense no count is recorded for answers nil, and so does a word or a synset none of whose senses
   was tagged. Zero is not a count the concordance ever made, so it is not an answer: Open English
   WordNet ships no `cntlist` and writes a zero for every sense, and a dictionary read from its

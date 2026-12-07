@@ -19,6 +19,16 @@ empty file says), and a directory nothing but its owner can write.
 
 A digest covers `SYNSET_BLOCK` sense lines, then `LEMMA_BLOCK` lemma lines, and each line is the
 one `spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a field by \\x1f.
+
+A lemma line is the answer to the lookup a program makes, which is the reader's own lookup with its
+morphology on: the senses a word is in, and the senses of the word it is an inflection of. How often
+a word was tagged is compared by `spec/frequency_lookup_spec.rb` against its own recording, because
+one word may be reached through more than one base form and the count of the word asked for is a
+rule of its own rather than a reading of the dictionary.
+
+The reader adds a noun rule the dictionary's own morphological rules do not have, which answers a
+word of its own making for eleven terms ("graves" reaches "graf"); the recording takes that rule out,
+so that both sides apply the dictionary's rules.
 """
 
 import argparse
@@ -100,9 +110,11 @@ def pos_letter(part):
     return "a" if part == "s" else part
 
 
-def lemma_line(lemma, senses):
-    ids = ",".join(sorted(set(senses["ids"])))
-    return FIELD.join([lemma, ids, str(senses["count"])])
+def lemma_line(lemma, reader):
+    """The line one lemma is compared by: the lemma, and the senses a lookup of it answers."""
+    ids = sorted({"%(pos)s%(offset)08d" % {"pos": pos_letter(synset.pos()), "offset": synset.offset()}
+                  for synset in reader.synsets(lemma)})
+    return FIELD.join([lemma, ",".join(ids)])
 
 
 def digests(lines, size):
@@ -130,6 +142,12 @@ def main():
 
     reader = WordNetCorpusReader(directory, None)
 
+    # The noun rule the dictionary does not have, taken out of the reader's table before any lookup:
+    # it answers "graf" for "graves", which is a word the dictionary does not hold.
+    noun_rules = WordNetCorpusReader.MORPHOLOGICAL_SUBSTITUTIONS["n"]
+    WordNetCorpusReader.MORPHOLOGICAL_SUBSTITUTIONS["n"] = [rule for rule in noun_rules
+                                                            if rule != ("ves", "f")]
+
     located = {}
     for synset in reader.all_synsets():
         part = synset.pos()
@@ -138,16 +156,7 @@ def main():
     sense_lines = [synset_line(identifier, located[identifier]) for identifier in sense_ids(arguments.dictionary)
                    if identifier in located]
 
-    senses = {}
-    for synset in located.values():
-        for lemma in synset.lemmas():
-            name = lemma.name().lower().replace(" ", "_")
-            entry = senses.setdefault(name, {"ids": [], "count": 0})
-            entry["ids"].append("%s%08d" % (pos_letter(synset.pos()), synset.offset()))
-            entry["count"] += lemma.count()
-
-    lemma_lines = [lemma_line(lemma, senses[lemma]) for lemma in index_lemmas(arguments.dictionary)
-                   if lemma in senses]
+    lemma_lines = [lemma_line(lemma, reader) for lemma in index_lemmas(arguments.dictionary)]
 
     recorded = {
         "edition": arguments.edition,
