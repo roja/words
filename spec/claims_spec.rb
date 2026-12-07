@@ -51,6 +51,16 @@ RSpec.describe "what the gem says about where it runs" do
     expect(quickstart).to match_array(systems_named.values)
   end
 
+  # The README points at examples.rb as the place to see more, so something has to run it: a file a
+  # document points at and nothing runs is a claim nobody checks.
+  it "runs the examples file the README points at" do
+    expect(readme).to include("[examples.rb](examples.rb)")
+    expect(File).to exist(File.join(root, "examples.rb"))
+
+    steps = jobs.values.flat_map { |job| job["steps"] }.filter_map { |step| step["run"] }
+    expect(steps.join("\n")).to include("ruby examples.rb")
+  end
+
   # A tag the README filters on, or a tier it names, has to be a tier the suite knows: a filter for
   # a tag no example carries reads as if it did something.
   it "names only the tiers the suite declares" do
