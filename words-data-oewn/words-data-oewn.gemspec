@@ -25,11 +25,24 @@ Gem::Specification.new do |spec|
   spec.license = "CC-BY-4.0"
   spec.required_ruby_version = ">= 3.1"
 
+  # A push of this gem has to be signed with a second factor, and these are the pages a reader of
+  # its own page is sent to.
   spec.metadata = {
-    "bug_tracker_uri" => "#{spec.homepage}/issues"
+    "bug_tracker_uri" => "#{spec.homepage}/issues",
+    "source_code_uri" => spec.homepage,
+    "changelog_uri" => "#{spec.homepage}/blob/master/CHANGELOG.md",
+    "rubygems_mfa_required" => "true"
   }
 
-  spec.files = Dir.chdir(__dir__) { Dir["data/**/*", "lib/**/*.rb", "NOTICE.txt", "README.md"] }
-                  .select { |path| File.file?(path) }
+  # The data is read by the library, and the version of this gem is the edition's, so the library it
+  # names is the one whose API reads that edition.
+  spec.add_dependency "words", "~> 1.0"
+
+  # The listing is taken inside the gem's own directory, and so is the check that each path is a
+  # file: a build run from anywhere else would otherwise select the names against the caller's
+  # directory and ship the readme alone.
+  spec.files = Dir.chdir(__dir__) do
+    Dir["data/**/*", "lib/**/*.rb", "NOTICE.txt", "README.md"].select { |path| File.file?(path) }
+  end
   spec.require_paths = ["lib"]
 end
