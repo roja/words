@@ -118,8 +118,8 @@ about each.
 - A lookup reads, in this order: the edition pinned; the dictionary the user's last
   `words data install` chose; a data gem's edition; then a dictionary the system installed. Installing
   `words-data-oewn` no longer takes over from a dictionary the user installed on purpose, and a data
-  gem is found through the gemspecs on the machine rather than through the gems a bundle loaded, so a
-  program answers the same inside and outside a bundle.
+  gem is found through the gemspecs installed on the machine, the ones a bundle with a path of its own
+  would hide among them, so a program answers the same inside and outside a bundle.
 - An edition is named with its year: `:oewn_2025` where the connector reported `:oewn`.
 - `Words::Wordnet#synset(synset_id)` refuses an id no synset of the edition read begins at, naming the
   edition, rather than answering nil.

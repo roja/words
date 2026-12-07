@@ -296,6 +296,19 @@ RSpec.describe Words::Data do
 
       expect(described_class::DataGem.directory).to eq packed
     end
+
+    # A bundle kept in a directory of its own replaces the set of gems Ruby reads with the bundle's:
+    # `bundle config path vendor/bundle` makes those the only ones a program inside it can see, so a
+    # data gem installed on the machine would be missed, and the same machine would answer with
+    # another edition inside the bundle and outside it. The set the bundle replaced is read as well.
+    it "finds a gem installed on the machine when a bundle's own path hides it" do
+      packed = data_gem_in(@data_dir)
+      allow(Gem).to receive(:path).and_return([File.join(@data_dir, "vendor", "bundle")])
+      allow(::Bundler).to receive(:original_env)
+        .and_return({ "GEM_HOME" => @data_dir, "GEM_PATH" => nil })
+
+      expect(described_class::DataGem.directory).to eq packed
+    end
   end
 
   describe "unpacking an archive" do
