@@ -4,7 +4,7 @@
 
 `words` is a Ruby library for WordNet, the English lexical database: give it a word and it answers with that word's senses, their definitions and examples, and the relations between senses, such as synonyms, hypernyms and antonyms. It reads the dictionary files WordNet itself ships, in plain Ruby, with no compiled extension and no runtime dependency.
 
-`words` was first written in 2010, over fifteen years ago. This release brings that library up to date. It reads the WordNet editions in use today and never answers `nil` for a word a dictionary holds. It fetches its own dictionary, so nothing has to be installed first, and answers an inflected word with its base form. A program written against the gem in 2010 finds the calls its users make still working, and where a call has changed it answers as it did or says so once.
+`words` was first written in 2010, over fifteen years ago. This release brings that library up to date. It reads the WordNet editions in use today and never answers `nil` for a word a dictionary holds. It fetches its own dictionary, so nothing has to be installed first, and answers an inflected word with its base form. A program written against the gem in 2010 finds its calls still working, or told once where one has changed.
 
 ## Status
 
@@ -80,7 +80,8 @@ placental, placental mammal, eutherian, eutherian mammal
 ```
 
 - An inflected word, answered with the word it comes from, in every part of speech it can be read
-  in. It reads the binary's exception lists and WordNet's own rules for regular endings:
+  in. It reads the binary's exception lists and WordNet's own rules for regular endings, so
+  `runners-up` finds `runner-up` while `attorneys general` finds nothing.
 
 ```sh
 ruby -rwords -e 'words = Words::Wordnet.new; puts words.lemmatize("mice"); puts words.lemmatize("was"); puts words.find("geese").lemma'
