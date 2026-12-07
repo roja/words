@@ -383,6 +383,9 @@ RSpec.describe "installing a dictionary" do
   describe "a directory it cannot write" do
     it "says which directory to give it rather than printing a stack trace" do
       skip "no permission bits on Windows" if Gem.win_platform?
+      # A root account writes anywhere, so there is no such directory to make: a container running
+      # the suite as root would see this fail for a reason that is not a fault in the gem.
+      skip "root writes into a directory it may not" if Process.uid.zero?
 
       locked = File.join(@data_dir, "locked")
       FileUtils.mkdir_p(locked)
