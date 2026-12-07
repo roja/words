@@ -110,34 +110,38 @@ module Words
         # The proxy this machine reaches the network through, as the four arguments the connection
         # takes, or four nils when it names none.
         #
-        # The variable read first is the one for the address's own scheme, spelled either way, then
-        # the one that names a proxy for every scheme. A TLS address falls back to `http_proxy` after
-        # that, which is the only variable the connection used to read: a machine that reached the
-        # network only through it goes on doing so, and one that names `HTTPS_PROXY` is obeyed.
+        # Ruby's own lookup is used, so the variables are the ones it reads for an address: the one for
+        # the address's own scheme, spelled either way, then the one that names a proxy for every
+        # scheme, and `no_proxy`, which names the hosts a machine reaches directly, is honoured rather
+        # than ignored. The connection's own lookup reads the environment as an `http` address whatever
+        # it connects to, which is why a TLS address read only `http_proxy` before this: that variable
+        # is still read, after the address's own, so a machine that reached the network through it
+        # alone goes on doing so.
         #
         # @param [URI] uri The address about to be read.
         # @return [Array(String, Integer, String, String), Array(nil, nil, nil, nil)] The proxy.
         def proxy_for(uri)
-          value = proxy_value(uri)
-          return [nil, nil, nil, nil] if value.nil?
+          proxy = uri.find_proxy || as_http(uri).find_proxy
+          return [nil, nil, nil, nil] if proxy.nil?
 
           # A value with no scheme is read as a scheme-relative reference, which is what a bare
           # `host:port` means here: the connection decides how to reach it.
-          proxy = URI.parse(value)
-          proxy = URI.parse("//#{value}") if proxy.host.nil?
+          proxy = URI.parse("//#{proxy}") if proxy.host.nil?
           [proxy.host, proxy.port, proxy.user, proxy.password]
-        rescue URI::InvalidURIError
+        rescue URI::Error
           [nil, nil, nil, nil]
         end
 
-        # The value the machine names for the address's scheme, or nil when it names none.
+        # The same address as one served over plain HTTP, which is how the connection's own lookup
+        # reads the environment whatever scheme it connects to, and which is where `http_proxy` is
+        # read from for a TLS address.
         #
         # @param [URI] uri The address about to be read.
-        # @return [String, nil] The proxy the environment names.
-        def proxy_value(uri)
-          names = uri.scheme == "https" ? %w[https_proxy HTTPS_PROXY http_proxy HTTP_PROXY] : %w[http_proxy HTTP_PROXY]
-          (names + %w[all_proxy ALL_PROXY]).filter_map { |name| ENV[name] }
-                                           .find { |each| !each.empty? }
+        # @return [URI::HTTP] The address, as one served over plain HTTP.
+        def as_http(uri)
+          parts = { host: uri.host, path: "/" }
+          parts[:port] = uri.port if uri.port
+          URI::HTTP.build(parts)
         end
 
         # What to do when the network does not answer, rather than only that it did not.

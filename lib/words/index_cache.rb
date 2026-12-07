@@ -77,7 +77,7 @@ module Words
       #
       # @param [String, nil] path The file to keep the copy in.
       # @param [Hash] prefixes The table to cache.
-      # @return [void]
+      # @return [true, false] Whether a copy was written.
       def write(path, prefixes)
         write_whole(path) { |file| file.write(JSON.generate({ "format" => FORMAT, "prefixes" => prefixes })) }
       end

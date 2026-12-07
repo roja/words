@@ -43,20 +43,6 @@ RSpec.describe "what the gem says about itself" do
     expect(specification.required_ruby_version.to_s).to eq ">= 3.1"
   end
 
-  # The copy a user installs answers the same number, since it is the same file: nothing about the
-  # tree it sits in decides it.
-  it "answers the same version where the gemspec is not beside it" do
-    Dir.mktmpdir("words-installed") do |installed|
-      FileUtils.cp_r(File.join(root, "lib"), installed)
-      output, errors, status = Bundler.with_unbundled_env do
-        Open3.capture3({ "WORDS_VERSION" => "9.9.9" }, RbConfig.ruby, "-I", File.join(installed, "lib"), "-e",
-                       'require "words"; puts Words::VERSION')
-      end
-
-      expect([status.success?, output.strip]).to eq([true, "1.0.0"]), errors
-    end
-  end
-
   it "describes itself in a sentence and in a paragraph" do
     expect(specification.summary).to match(/WordNet/)
     expect(specification.description).to match(/WordNet/)

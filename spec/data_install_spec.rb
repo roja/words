@@ -202,7 +202,7 @@ RSpec.describe "installing a dictionary" do
     # A machine's own proxy variables would decide the arguments the connection is opened with, so
     # these are read as a machine that names none and then as ones that do.
     def with_proxy_variables(values)
-      keys = %w[https_proxy HTTPS_PROXY http_proxy HTTP_PROXY all_proxy ALL_PROXY]
+      keys = %w[https_proxy HTTPS_PROXY http_proxy HTTP_PROXY all_proxy ALL_PROXY no_proxy NO_PROXY]
       original = keys.to_h { |key| [key, ENV.fetch(key, nil)] }
       keys.each { |key| ENV.delete(key) }
       values.each { |key, value| ENV[key] = value }
@@ -268,6 +268,17 @@ RSpec.describe "installing a dictionary" do
 
       expect(Net::HTTP).to have_received(:start)
         .with("wordnetcode.princeton.edu", 443, "tls.example", 8443, nil, nil, use_ssl: true)
+    end
+
+    # A machine that reaches some hosts directly says so, and a proxy named beside it is for the
+    # others: the address it names is fetched without one, whatever variables name a proxy.
+    it "reaches the address directly where the machine names it in no_proxy" do
+      with_proxy_variables({ "https_proxy" => proxy_url("proxy.example", 3128),
+                             "http_proxy" => proxy_url("proxy.example", 3128),
+                             "no_proxy" => "wordnetcode.princeton.edu" }) { fetch_asking }
+
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, nil, nil, nil, nil, use_ssl: true)
     end
 
     # The file a download is written to holds an archive a dictionary is read from, and it lies in a
@@ -641,6 +652,24 @@ RSpec.describe "installing a dictionary" do
 
       expect(File.read(File.join(live, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
       expect(File.read(File.join(live, Words::Data::NOTICE_FILE))).to include recorded.sha256
+    end
+
+    # The same file, named against a digest it does not have: a named archive is not trusted for
+    # being named, and the complaint names both digests. Every other example in this file passes the
+    # check, so this one and the one above are the only two that read it.
+    it "refuses one whose digest is not the one recorded, and installs nothing from it" do
+      path = archive
+      recorded = release_recording(path, digest: "0" * 64)
+
+      with_data_dir(@data_dir) do
+        allow(Words::Data).to receive(:verify).and_call_original
+        stub_const("Words::Data::RELEASES", { "princeton-3.0" => recorded })
+
+        expect { Words::Data.install("princeton-3.0", path) }
+          .to raise_error(Words::BadWordnetDataset, /SHA-256/)
+      end
+
+      expect(File.exist?(File.join(destination, Words::Data::Pointer::FILE))).to be false
     end
   end
 

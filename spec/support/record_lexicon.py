@@ -27,8 +27,9 @@ one word may be reached through more than one base form and the count of the wor
 rule of its own rather than a reading of the dictionary.
 
 The reader adds a noun rule the dictionary's own morphological rules do not have, which answers a
-word of its own making for eleven terms ("graves" reaches "graf"); the recording takes that rule out,
-so that both sides apply the dictionary's rules.
+word of its own making: it reaches `graf` for `graves`, a word the dictionary does not hold. The
+recording takes that rule out, so that both sides apply the dictionary's rules. It changes the
+answer for one lemma of Princeton WordNet 3.0's index and for none of Open English WordNet 2025's.
 """
 
 import argparse
