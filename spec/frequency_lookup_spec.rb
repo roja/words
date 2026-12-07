@@ -22,12 +22,14 @@ RSpec.describe "a word's frequency, and the senses it is made of", :slow do
     File.readlines(File.join(dataset, "index.sense"), chomp: true).reject { |line| line.strip.empty? }
   end
 
+  # The reference reader counts a sense the concordance never tagged as nothing, and its zero is
+  # this gem's nil: a word it counted no times is one no count was recorded for.
   it "counts a word as the reference reader counts it" do
     golden["words"].each do |word, count|
       found = words.find(word)
 
       expect(found).not_to be_nil, "expected #{word.inspect} to be found"
-      expect(found.frequency).to eq(count), "frequency of #{word.inspect}"
+      expect(found.frequency).to eq(count.zero? ? nil : count), "frequency of #{word.inspect}"
     end
   end
 
@@ -73,7 +75,7 @@ RSpec.describe "a word's frequency, and the senses it is made of", :slow do
     letters = Words::SenseIndex::POS_LETTERS
 
     expect(synsets.length).to eq 117_374
-    expect(synsets.sum { |offset| letters.sum { |letter| index.count_of("#{letter}#{offset}") } })
+    expect(synsets.sum { |offset| letters.filter_map { |letter| index.count_of("#{letter}#{offset}") }.sum })
       .to eq golden["totals"]["count"]
   end
 end

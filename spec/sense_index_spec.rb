@@ -135,12 +135,12 @@ RSpec.describe Words::SenseIndex do
       expect(counts.compact.length).to be < counts.length
     end
 
-    # "bat" and "bats" name one synset, and the concordance tagged only "bat": the synset answers
-    # the count it has, the one lemma answers none, and no sense of either answers zero.
+    # "bat" and "chiropteran" name one synset, and the concordance tagged only "bat": the synset
+    # answers the count it has, the untagged lemma answers none, and no sense of either answers zero.
     it "answers no count for one lemma of a synset whose other lemma has one" do
       expect(index.senses("n02139199").map { |sense| sense["count"] }).to eq [2, nil]
       expect(index.count_of("n02139199")).to eq 2
-      expect(index.count_of_lemma("n02139199", "bats")).to be_nil
+      expect(index.count_of_lemma("n02139199", "chiropteran")).to be_nil
       expect(index.count_of_lemma("n02139199", "bat")).to eq 2
     end
   end

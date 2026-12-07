@@ -104,17 +104,6 @@ module Words
         text.gsub(/-+/, "-")
       end
 
-      # One line of a sense index as its key, its synset, its number and its count.
-      #
-      # @param [String] line One line of `index.sense`.
-      # @return [Hash, nil] The sense, or nil for a line that is not one.
-      def parse_line(line)
-        key, offset, number, count = line.split
-        return nil if key.nil? || offset.nil?
-
-        { "key" => key, "number" => number.to_i, "count" => count.to_i }
-      end
-
     end
 
     # @param [String, Pathname] directory The directory holding the dictionary's data files.
