@@ -126,6 +126,30 @@ RSpec.describe "installing a dictionary" do
       expect(File.read(File.join(destination, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
     end
 
+    # The count a redirect limit names is the number of redirects followed, so five of them lead to
+    # the archive rather than one short of it.
+    it "follows five redirects to the archive" do
+      allow_http_to_answer_in_turn(*Array.new(5) { redirect_to("#{release.url}.elsewhere") },
+                                   answer_with(File.binread(archive)))
+
+      with_data_dir(@data_dir) do
+        expect(Words::Data.install("princeton-3.0")).to eq destination
+      end
+
+      expect(File.read(File.join(destination, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+    end
+
+    # A dictionary is read once and trusted, so the connection it arrives over is part of what is
+    # being trusted: a redirect that would stop being verified is refused rather than followed.
+    it "refuses a redirect from an address read over TLS to one that would not be" do
+      allow_http_to_answer_in_turn(redirect_to("http://wordnetcode.princeton.edu/3.0/WordNet-3.0.tar.gz"))
+
+      with_data_dir(@data_dir) do
+        expect { Words::Data.install("princeton-3.0") }
+          .to raise_error(Words::BadWordnetDataset, /not served over TLS/)
+      end
+    end
+
     # A redirect that leads to another redirect and another is a server that never answers with
     # the archive: the download stops rather than following them for ever, and says how many
     # turns it took before it stopped.
@@ -136,6 +160,28 @@ RSpec.describe "installing a dictionary" do
         expect { Words::Data.install("princeton-3.0") }
           .to raise_error(Words::BadWordnetDataset, /redirected more than 5 times/)
       end
+    end
+  end
+
+  # The line that says what is being fetched is a claim about the run, so a dictionary that is
+  # already installed is not said to be fetched: the command says where it is instead.
+  describe "a dictionary already installed" do
+    it "says where it is, and prints nothing about fetching it" do
+      FileUtils.mkdir_p(destination)
+      Words::Data::Archive::REQUIRED_FILES.each { |name| FileUtils.touch(File.join(destination, name)) }
+      File.write(File.join(destination, Words::Data::NOTICE_FILE), "Archive SHA-256: #{release.sha256}\n")
+
+      out = StringIO.new
+      err = StringIO.new
+      with_data_dir(@data_dir) do
+        allow(Net::HTTP).to receive(:start) { raise "the archive was fetched again" }
+
+        expect(Words::Command.run(%w[data install], out: out, err: err)).to eq 0
+      end
+
+      expect(out.string).not_to match(/fetching/)
+      expect(out.string).to match(/already installed/)
+      expect(err.string).to be_empty
     end
   end
 

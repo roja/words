@@ -39,7 +39,7 @@ module Words
         def to(release, path)
           uri = URI.parse(release.url)
 
-          REDIRECTS.times do
+          (REDIRECTS + 1).times do
             redirect = fetch(uri, path)
             return path if redirect.nil?
 
@@ -69,11 +69,25 @@ module Words
         def answer(response, uri, path)
           case response
           when Net::HTTPSuccess then write_body(response, path, uri)
-          when Net::HTTPRedirection then URI.join(uri.to_s, response["location"])
+          when Net::HTTPRedirection then redirected_to(uri, response)
           else
             raise BadWordnetDataset, "#{uri} answered #{response.code} #{response.message}, so there " \
                                      "is no archive to unpack."
           end
+        end
+
+        # The address a redirect points at. A redirect from an address read over TLS to one that
+        # would not be is refused rather than followed: a dictionary is read once and trusted, so
+        # the connection it arrives over is the one that was asked for.
+        def redirected_to(uri, response)
+          destination = URI.join(uri.to_s, response["location"])
+
+          return destination unless uri.scheme == "https" && destination.scheme != "https"
+
+          raise BadWordnetDataset, "#{uri} redirects to #{destination}, which is not served over " \
+                                   "TLS. A download that would stop being verified is refused rather " \
+                                   "than followed: fetch the dictionary from an address served over " \
+                                   "https, or install it by hand and name its directory."
         end
 
         # Writes the body of a reply to a file of its own, created exclusively: a file that is

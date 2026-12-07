@@ -110,7 +110,7 @@ module Words
     # names its names over and over.
     #
     # @param [String] term The specific term that is desired from within wordnet.
-    # @result [Hash, nil] The lemma, its lemmas by part of speech, its tag sense counts and its
+    # @return [Hash, nil] The lemma, its lemmas by part of speech, its tag sense counts and its
     #   synset ids, or nil when the dictionary holds no such word.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def homographs(term)
@@ -120,7 +120,7 @@ module Words
               Words::NOT_CONNECTED
       end
 
-      term = term.to_s.tr(" ", "_").downcase
+      term = DictionaryIndex.normalise(term)
       cache = (@lookups ||= {})
       return cache[term] if cache.key?(term)
 
@@ -133,7 +133,7 @@ module Words
     # Locates from a synset_id a specific synset and constructs a synset hash.
     #
     # @param [String] synset_id The synset id to locate.
-    # @result [Hash, nil] The synset's id, lexicographer's file, part of speech, words, relations
+    # @return [Hash, nil] The synset's id, lexicographer's file, part of speech, words, relations
     #   and gloss, or nil when the dictionary holds no such synset.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def synset(synset_id)
@@ -146,22 +146,16 @@ module Words
       synset_id = synset_id.to_s
       return nil unless synset_id.match?(SYNSET_ID)
 
-      offset = synset_id[1..].to_i
-      line = line_at(SHORT_TO_POS_FILE_TYPE[synset_id[0, 1]], offset)
+      line = line_holding(synset_id)
 
-      # A synset's line begins at the offset its id names and starts with that offset, eight
-      # digits wide. Seeking anywhere else reads another synset, or the middle of a line, or the
-      # licence a data file begins with, and none of those is the synset asked for.
-      return nil if line.nil? || !line.start_with?("#{format('%08d', offset)} ")
-
-      synset_hash(synset_id, line)
+      synset_hash(synset_id, line) unless line.nil?
 
     end
 
     # Whether the dictionary this connection reads ships a sense index. A dictionary without one
     # names its senses nowhere, and answers no sense key and no frequency.
     #
-    # @result [true, false] Whether it ships one.
+    # @return [true, false] Whether it ships one.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def ships_sense_index?
 
@@ -178,7 +172,7 @@ module Words
     # it holds, added up.
     #
     # @param [String] synset_id The id of the synset.
-    # @result [Integer] The count, zero when the dictionary ships no sense index.
+    # @return [Integer] The count, zero when the dictionary ships no sense index.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def frequency(synset_id)
 
@@ -196,7 +190,7 @@ module Words
     #
     # @param [String] synset_id The id of the synset.
     # @param [String] lemma The lemma inside it, in any case and with spaces or underscores.
-    # @result [Integer] The count, zero when the dictionary ships no sense index or names no
+    # @return [Integer] The count, zero when the dictionary ships no sense index or names no
     #   such sense.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def lemma_frequency(synset_id, lemma)
@@ -225,7 +219,7 @@ module Words
     # The complaint made when no dictionary was found: what to do about it, and where a search
     # looked.
     #
-    # @result [String] The message.
+    # @return [String] The message.
     def no_dictionary_message
 
       "Failed to locate a WordNet dictionary. `words data install` fetches one into your own data " \
@@ -239,11 +233,11 @@ module Words
     # inflection belongs to each of them: "dogs" is both a plural noun and a third person verb.
     #
     # @param [String] term The term to read.
-    # @result [Hash, nil] The homographs, or nil if the dictionary holds neither the term nor a
+    # @return [Hash, nil] The homographs, or nil if the dictionary holds neither the term nor a
     #   base form of it.
     def homographs_of(term)
 
-      term = term.to_s.tr(" ", "_").downcase
+      term = DictionaryIndex.normalise(term)
       readings = DictionaryIndex::POS.each_with_object({}) do |pos, found|
         ([term] + @morphology.base_forms(term, pos)).each do |word|
           homographs = @dictionary.homographs(word, pos: pos)
@@ -256,6 +250,40 @@ module Words
 
     end
 
+    # The line the dictionary writes a synset on, or nil where no line holds it.
+    #
+    # A synset's line begins at the offset its id names and starts with that offset, eight digits
+    # wide. Seeking anywhere else reads another synset, or the middle of a line, or the licence a
+    # data file begins with, and none of those is the synset asked for. An id whose letter is the
+    # satellites' has to reach a satellite too: the letter an adjective is listed under names the
+    # head of a cluster, so an "s" id that reaches an "a" line names no sense, rather than naming
+    # the adjective the satellite hangs from.
+    #
+    # @param [String] synset_id The id of the synset wanted.
+    # @return [String, nil] The line, or nil where the dictionary writes no such synset.
+    def line_holding(synset_id)
+
+      offset = synset_id[1..].to_i
+      line = line_at(SHORT_TO_POS_FILE_TYPE[synset_id[0, 1]], offset)
+
+      return nil if line.nil? || !line.start_with?("#{format('%08d', offset)} ")
+      return nil if synset_id.start_with?("s") && letter_of_line(line) != "s"
+
+      line
+
+    end
+
+    # The part of speech a data file's line is written under, as the one letter the line carries
+    # after the number of its lexicographer's file.
+    #
+    # @param [String] line One line of a data file.
+    # @return [String] The letter.
+    def letter_of_line(line)
+
+      line.split(" ", 4)[2]
+
+    end
+
     # The homographs hash the connectors hand to Words::Homographs, from what each part of speech
     # answered. The senses are listed part of speech by part of speech, as the index files hold
     # them, and the lemma is the term itself where the dictionary holds it, otherwise the first
@@ -263,7 +291,7 @@ module Words
     #
     # @param [String] term The term that was read.
     # @param [Hash] readings The entries found, by the letter of their part of speech.
-    # @result [Hash] The homographs hash.
+    # @return [Hash] The homographs hash.
     def homographs_hash(term, readings)
 
       { "lemma" => primary_lemma(term, readings),
@@ -279,7 +307,7 @@ module Words
     #
     # @param [String] term The term that was read.
     # @param [Hash] readings The entries found, by the letter of their part of speech.
-    # @result [String] The base form.
+    # @return [String] The base form.
     def primary_lemma(term, readings)
 
       answered = [[term, nil]] + @morphology.base_forms_with_pos(term)

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "open3"
+
 # What the gem says about itself in its gemspec is a claim a user relies on when they install it, so
 # each of these is checked against the file that ships rather than left to the description.
 RSpec.describe "what the gem says about itself" do
@@ -19,6 +21,20 @@ RSpec.describe "what the gem says about itself" do
     expect(specification.license).to eq "MIT"
     expect(specification.files).to include "LICENSE"
     expect(File.read(File.join(root, "LICENSE"))).to start_with "Copyright"
+  end
+
+  # A release candidate is built to be installed and looked at, not to be released: it carries a
+  # version that says so, so that building one never takes the number the release itself will have.
+  it "builds a release candidate under the version the candidate carries" do
+    path = File.expand_path("../lib", __dir__)
+    # A process of its own, outside the bundler: a bundler reads the gemspec again when it starts,
+    # and a version the candidate carries is not the one the lockfile names.
+    output, errors, status = Bundler.with_unbundled_env do
+      Open3.capture3({ "WORDS_VERSION" => "1.0.0.rc1" }, RbConfig.ruby, "-I", path, "-e",
+                     'require "words"; puts Words::VERSION')
+    end
+
+    expect([status.success?, output.strip]).to eq([true, "1.0.0.rc1"]), errors
   end
 
   it "names the Ruby version it needs, and the version is the one tested" do

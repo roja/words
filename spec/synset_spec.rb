@@ -41,6 +41,19 @@ RSpec.describe Words::Synset do
       expect(words.synset("r00000001")).to be_nil
     end
 
+    # An id whose letter is the satellites' names a satellite, and a head adjective is written under
+    # the adjectives' letter: an "s" id at the offset of a head names no sense the dictionary holds,
+    # rather than naming the adjective the satellite hangs from.
+    it "returns nil for a satellite id whose offset holds an adjective that hangs from nothing" do
+      expect(words.synset("a00013887").synset_type).to be :adjective
+      expect(words.synset("s00013887")).to be_nil
+    end
+
+    it "reads a satellite under either letter, since its index writes it as an adjective" do
+      expect(words.synset("s00020103").synset_type).to be :adjective_satallite
+      expect(words.synset("a00020103").synset_type).to be :adjective_satallite
+    end
+
     it "returns nil for an id that is not a synset id at all" do
       expect(words.synset("not a synset")).to be_nil
       expect(words.synset("")).to be_nil
@@ -278,8 +291,14 @@ RSpec.describe Words::Synset do
       expect(words.synset("n02139199").lexical_category).to be :noun_animal
     end
 
-    it "still answers to the spelling it had, which is kept as a deprecated alias" do
-      expect(words.synset("n02139199").lexical_catagory).to be :noun_animal
+    # A caller written against the spelling this method had until 1.0 goes on working, and is told
+    # in one line what the name is now: an alias that says nothing is a call that looks current.
+    it "still answers to the spelling it had, and says once what it is called now" do
+      answered = nil
+
+      expect { answered = words.synset("n02139199").lexical_catagory }
+        .to output(/lexical_catagory is spelled lexical_category/).to_stderr
+      expect(answered).to be :noun_animal
     end
   end
 

@@ -55,9 +55,11 @@ Style/NumericLiterals:
 # The index, a synset and a connector each read one file format: where a group of entries begins,
 # what an entry holds, the columns of one, and the parts of a synset line. Each is one object's job,
 # so the length they need is allowed rather than the reading split across files: the lexicographer's
-# file table is the one part big enough to live on its own, and it does.
+# file table is the one part big enough to live on its own, and it does. A class that keeps the
+# spelling a call had until 1.0, and says what that call is called now, carries a few lines more
+# than the reading it does, which is why the allowance is a little over what the reading takes.
 Metrics/ClassLength:
-  Max: 145
+  Max: 150
 
 # A relation asks whether it holds between senses rather than between words, which is a question a
 # program that reads relations already asks by this name. Renaming it would break those programs,

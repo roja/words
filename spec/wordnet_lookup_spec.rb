@@ -44,6 +44,18 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
       expect(sample.reject { |lemma| words.find(lemma) }).to be_empty
     end
 
+    # A caller types a word, and the keyboard offers more than one way to type the same word: a
+    # space either side of it, two between its words, a tab where a space goes, or an underscore
+    # where the index writes one. All of them are the word the dictionary holds.
+    it "reads a word however the space around and inside it was typed" do
+      [" mouse", "mouse ", "\tmouse", "MOUSE", "mouse\n", "mouse"].each do |typed|
+        expect(words.find(typed)&.lemma).to eq("mouse"), "#{typed.inspect} was not read as mouse"
+      end
+      ["new  york", "new_york", "  new york ", "New York"].each do |typed|
+        expect(words.find(typed)&.lemma).to eq("new york"), "#{typed.inspect} was not read as new york"
+      end
+    end
+
     it "returns nil for a word the dictionary does not hold" do
       expect(words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf")).to be_nil
     end
@@ -106,7 +118,7 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
         expect(synset.words).to eq(expected["words"]), "words of #{synset_id}"
         expect(synset.gloss).to eq(expected["gloss"]), "gloss of #{synset_id}"
         expect(synset.lexical_filenum).to eq(expected["lexical_filenum"]), "lexical file of #{synset_id}"
-        expect(synset.lexical_catagory.to_s).to eq(expected["lexical_catagory"]), "lexical category of #{synset_id}"
+        expect(synset.lexical_category.to_s).to eq(expected["lexical_catagory"]), "lexical category of #{synset_id}"
         expect(synset.relations.size).to eq(expected["relation_count"]), "relations of #{synset_id}"
         expect(synset.relations(:hypernym).map { |relation| relation.destination.synset_id })
           .to eq(expected["hypernyms"]), "hypernyms of #{synset_id}"

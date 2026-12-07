@@ -8,12 +8,12 @@ require File.join(File.dirname(__FILE__), "words", "version.rb")
 require File.join(File.dirname(__FILE__), "words", "deprecation.rb")
 require File.join(File.dirname(__FILE__), "words", "data.rb")
 require File.join(File.dirname(__FILE__), "words", "command.rb")
-require File.join(File.dirname(__FILE__), "homographs.rb")
-require File.join(File.dirname(__FILE__), "morphology.rb")
-require File.join(File.dirname(__FILE__), "sense_index.rb")
-require File.join(File.dirname(__FILE__), "edition.rb")
-require File.join(File.dirname(__FILE__), "index_cache.rb")
-require File.join(File.dirname(__FILE__), "dictionary_index.rb")
+require File.join(File.dirname(__FILE__), "words", "homographs.rb")
+require File.join(File.dirname(__FILE__), "words", "morphology.rb")
+require File.join(File.dirname(__FILE__), "words", "sense_index.rb")
+require File.join(File.dirname(__FILE__), "words", "edition.rb")
+require File.join(File.dirname(__FILE__), "words", "index_cache.rb")
+require File.join(File.dirname(__FILE__), "words", "dictionary_index.rb")
 
 # A pure Ruby interface to WordNet: a word's senses, the definitions and examples they carry, and
 # the relations between them, read out of the dictionary's own data files.
@@ -29,9 +29,13 @@ module Words
   # Where a dictionary is looked for on a machine that has one installed, in the order tried. A
   # dictionary somewhere else is named when it is opened, or kept in the data directory with
   # `words data install`.
+  # Where a dictionary installed by the system is found, in the order it is looked for. The
+  # Homebrew formula has moved to 3.1 and to Apple Silicon's prefix, so both sit beside the 3.0
+  # path it used to install under.
   DEFAULT_WORDNET_LOCATIONS = ["/usr/share/wordnet/", "/usr/local/share/wordnet/", "/usr/local/WordNet-3.0/",
                                "/opt/WordNet-3.0/", "/opt/wordnet/", "/opt/local/share/WordNet-3.0/",
-                               "/usr/local/Cellar/wordnet/3.0/"].freeze
+                               "/opt/homebrew/share/wordnet/", "/opt/homebrew/Cellar/wordnet/3.1/",
+                               "/usr/local/Cellar/wordnet/3.1/", "/usr/local/Cellar/wordnet/3.0/"].freeze
 
   # Raised when a connector is named that this version does not ship.
   class BadWordnetConnector < RuntimeError; end
@@ -276,13 +280,20 @@ module Words
 
     end
 
-    # The directories a search looks in, in the order it looks: the ones named, or where a
-    # dictionary is normally installed and then the ones this version fetched.
+    # The directories a search looks in, in the order it looks: the ones named, or the dictionary
+    # this version fetched or a data gem carries, and then the ones the system installed.
+    #
+    # A copy the user asked for comes first, so a fetch or a data gem is read rather than a
+    # dictionary the system installed years ago, and the system's own is the fallback that makes
+    # the gem work on a machine where nothing was fetched.
+    #
+    # @param [Array<String>, :search] base_dirs The directories named, or :search for the order.
+    # @return [Array<String>] The directories, in the order they are tried.
     def self.directories_to_try(base_dirs)
 
       return [base_dirs].flatten unless base_dirs == :search
 
-      DEFAULT_WORDNET_LOCATIONS + Data.directories
+      Data.directories + DEFAULT_WORDNET_LOCATIONS
 
     end
 

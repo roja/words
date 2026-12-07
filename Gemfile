@@ -12,4 +12,5 @@ group :lint do
   gem "rubocop-packaging", "~> 0.5", require: false
   gem "rubocop-performance", "~> 1.20", require: false
   gem "rubocop-rspec", "~> 3.0", require: false
+  gem "yard", "~> 0.9", require: false
 end

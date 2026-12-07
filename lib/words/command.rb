@@ -6,6 +6,8 @@ module Words
   # answers without a WordNet install of the user's own.
   module Command
 
+    # What the command prints when it is asked how to be used, or given something it does not know:
+    # the shapes it takes, and the editions it fetches.
     USAGE = <<~USAGE.freeze
       usage: words data install [EDITION]   fetch a dictionary, with its licence notice
              words data path                print where dictionaries are kept
@@ -68,12 +70,24 @@ module Words
       def install(name, out:, err:)
         name ||= Data::RELEASES.keys.first
         release = Data.release(name)
-        out.puts("fetching #{release.name} from #{release.url}")
-        out.puts("installed #{release.name} in #{Data.install(name)}")
+
+        out.puts(install_report(name, release))
         0
       rescue BadWordnetDataset => e
         err.puts("words data install: #{e.message}")
         1
+      end
+
+      # What an install says it did: a dictionary already installed is not fetched again, and the
+      # line that says what is being fetched is not printed for a fetch that never happens.
+      #
+      # @param [String, nil] name The release named on the command line, or nil for the default.
+      # @param [Release] release The release.
+      # @return [String] The line.
+      def install_report(name, release)
+        return "#{release.name} is already installed in #{Data.directory(release)}" if Data.installed?(release)
+
+        "fetching #{release.name} from #{release.url}\ninstalled #{release.name} in #{Data.install(name)}"
       end
 
       def unknown(complaint, err:)

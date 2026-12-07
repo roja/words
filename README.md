@@ -4,7 +4,7 @@
 
 `words` is a Ruby library for WordNet, the English lexical database: give it a word and it answers with that word's senses, their definitions and examples, and the relations between senses, such as synonyms, hypernyms and antonyms. It reads the dictionary files WordNet itself ships, in plain Ruby, with no compiled extension and no runtime dependency.
 
-`words` was first written in 2010, over fifteen years ago. This release brings that library up to date. It reads the WordNet editions in use today and never answers `nil` for a word a dictionary holds. It fetches its own dictionary, so nothing has to be installed first, and it answers an inflected word with the word it comes from. A program written against the gem in 2010 finds the calls its users make still working, and where a call has changed it answers as it did or says so once.
+`words` was first written in 2010, over fifteen years ago. This release brings that library up to date. It reads the WordNet editions in use today and never answers `nil` for a word a dictionary holds. It fetches its own dictionary, so nothing has to be installed first, and answers an inflected word with its base form. A program written against the gem in 2010 finds the calls its users make still working, and where a call has changed it answers as it did or says so once.
 
 ## Status
 
@@ -117,9 +117,9 @@ The gem ships no WordNet data. `words data install` fetches Princeton WordNet 3.
 
 Open English WordNet is read too, when you point the gem at a copy of it. That edition derives from Princeton WordNet under the WordNet licence, and the Open English WordNet team further develops it under the Creative Commons Attribution 4.0 International licence. Credit both. The gem reads those files and redistributes none of them.
 
-There is a second gem, `words-data-oewn`, carrying Open English WordNet 2025 already unpacked, so a machine that installs it needs no download and no zip reader. `words` looks for an installed data gem before its own fetched dictionary, and reads whichever edition it finds. Its sense tag counts are Princeton's, carried across by sense key, and a sense Princeton holds no count for answers zero.
+There is a second gem, `words-data-oewn`, carrying Open English WordNet 2025 already unpacked, so a machine that installs it needs no download and no zip reader. `words` looks for an installed data gem before its own fetched dictionary, and reads whichever edition it finds. Both come before a dictionary the system installed. Its sense tag counts are Princeton's, carried across by sense key, and a sense Princeton holds no count for answers zero.
 
-- `WORDS_DATA_DIR` names the directory dictionaries are fetched into, which is `~/.local/share/words` by default. An empty value says the gem keeps no dictionary of its own.
+- `WORDS_DATA_DIR` names the directory dictionaries are fetched into, which is `~/.local/share/words` by default, or `%LOCALAPPDATA%\words` on Windows. An empty value says the gem keeps no dictionary of its own.
 - `WORDS_CACHE_DIR` names the directory a dictionary's lookup index is cached in, which is `~/.cache/words` by default. An empty value keeps no copy, and the index is read afresh each time.
 
 ## Working on it
