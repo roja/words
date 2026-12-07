@@ -43,6 +43,6 @@ RSpec.describe "the counts carried into Open English WordNet", :slow do
     index = Words::SenseIndex.open(edition_with_carried_counts)
 
     expect(index.count_of("n01686848")).to eq 42
-    expect(index.count_of("n08550503")).to eq 0
+    expect(index.count_of("n08550503")).to be_nil
   end
 end

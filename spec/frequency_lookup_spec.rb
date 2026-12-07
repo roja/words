@@ -32,12 +32,13 @@ RSpec.describe "a word's frequency, and the senses it is made of", :slow do
   end
 
   # Byte offsets are per data file: at 00001740 the noun is "entity", the verb "breathe", the
-  # adjective "able" and the adverb "a cappella", and the four hold counts of their own.
+  # adjective "able" and the adverb "a cappella", and the first three hold counts of their own. The
+  # adverb's sense was never tagged, and answers no count rather than one of zero.
   it "answers a synset with the counts of its own senses alone" do
     expect(words.synset("n00001740").frequency).to eq 11
     expect(words.synset("v00001740").frequency).to eq 25
     expect(words.synset("a00001740").frequency).to eq 70
-    expect(words.synset("r00001740").frequency).to be_zero
+    expect(words.synset("r00001740").frequency).to be_nil
   end
 
   it "answers every sense of the index under the synset its key names" do

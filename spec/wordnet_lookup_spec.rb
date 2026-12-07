@@ -152,7 +152,7 @@ RSpec.describe "a lookup in a WordNet dictionary", :slow do
       mouse = words.find("mouse").nouns.first
 
       expect(mouse.sense_keys).to eq ["mouse%1:05:00::"]
-      expect(mouse.frequency).to be_zero
+      expect(mouse.frequency).to be_nil
     end
 
     it "reaches a base form, through the rules and through the exception lists" do
