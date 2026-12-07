@@ -6,7 +6,7 @@ RSpec.describe "the directories the gem uses by default" do
   # A home directory of our own, so that the defaults are read from what the environment names.
   around do |example|
     home = Dir.mktmpdir("words-home")
-    names = %w[HOME XDG_DATA_HOME XDG_CACHE_HOME WORDS_DATA_DIR WORDS_CACHE_DIR]
+    names = %w[HOME XDG_DATA_HOME XDG_CACHE_HOME WORDS_DATA_DIR WORDS_CACHE_DIR LOCALAPPDATA]
     kept = names.to_h { |name| [name, ENV.fetch(name, nil)] }
     names.each { |name| ENV.delete(name) }
     ENV["HOME"] = home
@@ -15,6 +15,10 @@ RSpec.describe "the directories the gem uses by default" do
     kept.each { |name, value| value.nil? ? ENV.delete(name) : ENV[name] = value }
     FileUtils.remove_entry(home) if home && File.directory?(home)
   end
+
+  # A system that keeps a program's data somewhere else is asked about separately, below: these are
+  # the defaults of a system that follows the XDG directories.
+  before { allow(Words::Data).to receive(:windows?).and_return(false) }
 
   it "keeps a fetched dictionary under ~/.local/share/words" do
     expect(Words::Data.home).to eq File.join(ENV.fetch("HOME"), ".local", "share", "words")

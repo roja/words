@@ -16,9 +16,13 @@ RSpec.describe "the layout of the library" do
   end
   let(:lib) { File.expand_path("../lib", __dir__) }
 
-  # Runs a program against this checkout's library, and answers what it wrote to each stream.
+  # Runs a program against this checkout's library, and answers what it wrote to each stream. It
+  # runs outside the bundler: a bundler reads the gemspec again when it starts, and a warning it
+  # makes about its own reading is not one this library made.
   def run_program(lines)
-    Open3.capture3(RbConfig.ruby, "-I", lib, "-e", lines.join("\n"))
+    Bundler.with_unbundled_env do
+      Open3.capture3(RbConfig.ruby, "-I", lib, "-e", lines.join("\n"))
+    end
   end
 
   # What a program prints for each file it loads: the class it asked for, in the order it asked.
