@@ -2,17 +2,15 @@
 
 require "open3"
 
-# Every file the library keeps is under lib/words/, so a `require "synset"` written for another
-# gem's file cannot reach this one by accident. A program that required the old path keeps working
-# and is told once where the file went, and each of those is asked in a process of its own: a
-# warning is made once per process, and nothing required into this one can be loaded again.
+# The code of every file the library keeps is under lib/words/, and the three names a published
+# version had at the top of lib forward there and say so once. Each is asked in a process of its
+# own: a warning is made once per process, and nothing required into this one can be loaded again.
 RSpec.describe "the layout of the library" do
-  # The files that moved, by the name they were required under, and the class each one defines.
+  # The files a published version had at the top of lib, by the name they were required under, and
+  # the class each one defines.
   let(:moved) do
-    { "dictionary_index" => "Words::DictionaryIndex", "edition" => "Words::Edition",
-      "homographs" => "Words::Homographs", "index_cache" => "Words::IndexCache",
-      "morphology" => "Words::Morphology", "relation" => "Words::Relation",
-      "sense_index" => "Words::SenseIndex", "synset" => "Words::Synset" }
+    { "homographs" => "Words::Homographs", "relation" => "Words::Relation",
+      "synset" => "Words::Synset" }
   end
   let(:lib) { File.expand_path("../lib", __dir__) }
 
@@ -59,6 +57,17 @@ RSpec.describe "the layout of the library" do
 
     expect(status).to be_success
     expect(errors.scan("requiring \"synset\"").length).to eq 1
+  end
+
+  # A bare name at the top of lib is one another gem may answer to as well, so it is kept only where
+  # a published version of this library had a file by that name: four in 0.4.6, of which evocations
+  # is no longer a class here and so is not forwardable. A shim for a name no version ever shipped
+  # takes a path away from that other gem and gives nothing back.
+  it "keeps a bare path only where a published version shipped one" do
+    released = %w[homographs relation synset]
+    bare = Dir[File.join(lib, "*.rb")].map { |path| File.basename(path, ".rb") } - %w[words]
+
+    expect(bare.sort).to eq released.sort
   end
 
   it "keeps the code of each file under lib/words/, and a shim no longer than the line it says" do
