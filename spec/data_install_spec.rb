@@ -228,7 +228,10 @@ RSpec.describe "installing a dictionary" do
 
     it "asks the release's own host and port over TLS, for its own path" do
       asked = []
-      response = answer_with(File.binread(archive))
+      # The archive is written once and the bytes that answer the request are those: an archive is a
+      # gzip stream, and writing it again stamps it with the second it was written in.
+      served = File.binread(archive)
+      response = answer_with(served)
       http = instance_double(Net::HTTP)
       allow(Net::HTTP).to receive(:start).and_yield(http)
       allow(http).to receive(:request) do |request, &block|
@@ -243,7 +246,7 @@ RSpec.describe "installing a dictionary" do
         .with("wordnetcode.princeton.edu", 443, nil, nil, nil, nil, use_ssl: true)
       expect(asked.map(&:class)).to eq [Net::HTTP::Get]
       expect(asked.map(&:path)).to eq ["/3.0/WordNet-3.0.tar.gz"]
-      expect(File.binread(path)).to eq File.binread(archive)
+      expect(File.binread(path)).to eq served
     end
 
     # The complaint a machine without a network is given names the variables it can set, so the
