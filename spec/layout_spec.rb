@@ -2,17 +2,15 @@
 
 require "open3"
 
-# Every file the library keeps is under lib/words/, so a `require "synset"` written for another
-# gem's file cannot reach this one by accident. A program that required the old path keeps working
-# and is told once where the file went, and each of those is asked in a process of its own: a
-# warning is made once per process, and nothing required into this one can be loaded again.
+# The code of every file the library keeps is under lib/words/, and the three names a published
+# version had at the top of lib forward there and say so once. Each is asked in a process of its
+# own: a warning is made once per process, and nothing required into this one can be loaded again.
 RSpec.describe "the layout of the library" do
-  # The files that moved, by the name they were required under, and the class each one defines.
+  # The files a published version had at the top of lib, by the name they were required under, and
+  # the class each one defines.
   let(:moved) do
-    { "dictionary_index" => "Words::DictionaryIndex", "edition" => "Words::Edition",
-      "homographs" => "Words::Homographs", "index_cache" => "Words::IndexCache",
-      "morphology" => "Words::Morphology", "relation" => "Words::Relation",
-      "sense_index" => "Words::SenseIndex", "synset" => "Words::Synset" }
+    { "homographs" => "Words::Homographs", "relation" => "Words::Relation",
+      "synset" => "Words::Synset" }
   end
   let(:lib) { File.expand_path("../lib", __dir__) }
 
