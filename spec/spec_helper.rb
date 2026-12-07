@@ -58,7 +58,17 @@ RSpec.configure do |config|
 
   # The lookup index is cached under the user's cache directory; keep a suite's copies in a
   # directory of its own, so a test run never writes over what a real use of the gem cached.
-  spec_cache = Dir.mktmpdir("words-spec-cache")
-  ENV["WORDS_CACHE_DIR"] = spec_cache if ENV["WORDS_CACHE_DIR"].to_s.empty?
-  config.after(:suite) { FileUtils.remove_entry(spec_cache) }
+  #
+  # The directory is made when a suite starts rather than when this file loads, because the
+  # mutation check forks a loaded suite once per mutation: a directory made at load belongs to the
+  # parent that forked, and the first process to finish takes it from every process still running,
+  # which is a suite that failed after its examples had passed.
+  spec_cache = nil
+  config.before(:suite) do
+    if ENV["WORDS_CACHE_DIR"].to_s.empty?
+      spec_cache = Dir.mktmpdir("words-spec-cache")
+      ENV["WORDS_CACHE_DIR"] = spec_cache
+    end
+  end
+  config.after(:suite) { FileUtils.remove_entry(spec_cache) if spec_cache }
 end
