@@ -17,6 +17,17 @@ module Words
       # The name of the file, inside a release's directory, that names the copy read from it.
       FILE = "current"
 
+      # Windows refuses to replace a file another handle has open, and refuses to read one that is
+      # being replaced, for as long as that handle is open. A reader holds this file open only for
+      # the length of the read that names a copy, so the two calls that touch it while an install
+      # runs are tried again for a moment before a refusal is answered.
+      #
+      # How many times such a call is tried again.
+      ATTEMPTS = 50
+      # How long to wait between those tries, in seconds: far longer than a read, and far shorter
+      # than a program's patience.
+      PAUSE = 0.002
+
       class << self
 
         # The copy of a dictionary in a release's directory that is read: the one the pointer names
@@ -43,7 +54,7 @@ module Words
           path = File.join(edition, FILE)
           return nil unless File.file?(path)
 
-          pointed_at = File.read(path).strip
+          pointed_at = attempt { File.read(path) }.strip
           return nil if pointed_at.empty? || pointed_at != File.basename(pointed_at)
 
           pointed_at
@@ -62,8 +73,29 @@ module Words
           written = "#{pointer}.written"
           FileUtils.mkdir_p(edition)
           File.write(written, "#{File.basename(copy)}\n")
-          File.rename(written, pointer)
+          attempt { File.rename(written, pointer) }
           File.basename(copy)
+        end
+
+        private
+
+        # Runs a call Windows refuses while another handle holds the file, trying it again for a
+        # moment. On a system that refuses a call for its own reasons a refusal is the answer, and
+        # is raised at once rather than waited on.
+        #
+        # @yieldreturn [Object] What the call answers.
+        # @return [Object] What the call answered.
+        def attempt
+          refusals = 0
+          begin
+            yield
+          rescue SystemCallError
+            raise unless Words::Data.windows? && refusals < ATTEMPTS
+
+            refusals += 1
+            sleep PAUSE
+            retry
+          end
         end
 
       end

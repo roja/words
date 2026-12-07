@@ -56,7 +56,8 @@ module Words
         # redirect points at.
         def fetch(uri, path)
           redirect = nil
-          Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https") do |http|
+          proxy = proxy_for(uri)
+          Net::HTTP.start(uri.host, uri.port, *proxy, use_ssl: uri.scheme == "https") do |http|
             http.request(Net::HTTP::Get.new(uri.request_uri)) do |response|
               redirect = answer(response, uri, path)
             end
@@ -106,11 +107,49 @@ module Words
           nil
         end
 
+        # The proxy this machine reaches the network through, as the four arguments the connection
+        # takes, or four nils when it names none.
+        #
+        # Ruby's own lookup is used, so the variables are the ones it reads for an address: the one for
+        # the address's own scheme, spelled either way, then the one that names a proxy for every
+        # scheme, and `no_proxy`, which names the hosts a machine reaches directly, is honoured rather
+        # than ignored. The connection's own lookup reads the environment as an `http` address whatever
+        # it connects to, which is why a TLS address read only `http_proxy` before this: that variable
+        # is still read, after the address's own, so a machine that reached the network through it
+        # alone goes on doing so.
+        #
+        # @param [URI] uri The address about to be read.
+        # @return [Array(String, Integer, String, String), Array(nil, nil, nil, nil)] The proxy.
+        def proxy_for(uri)
+          proxy = uri.find_proxy || as_http(uri).find_proxy
+          return [nil, nil, nil, nil] if proxy.nil?
+
+          # A value with no scheme is read as a scheme-relative reference, which is what a bare
+          # `host:port` means here: the connection decides how to reach it.
+          proxy = URI.parse("//#{proxy}") if proxy.host.nil?
+          [proxy.host, proxy.port, proxy.user, proxy.password]
+        rescue URI::Error
+          [nil, nil, nil, nil]
+        end
+
+        # The same address as one served over plain HTTP, which is how the connection's own lookup
+        # reads the environment whatever scheme it connects to, and which is where `http_proxy` is
+        # read from for a TLS address.
+        #
+        # @param [URI] uri The address about to be read.
+        # @return [URI::HTTP] The address, as one served over plain HTTP.
+        def as_http(uri)
+          parts = { host: uri.host, path: "/" }
+          parts[:port] = uri.port if uri.port
+          URI::HTTP.build(parts)
+        end
+
         # What to do when the network does not answer, rather than only that it did not.
         def network_message(uri:, error:)
           "could not fetch #{uri}: #{error.message} (#{error.class}). Check the network and any " \
-            "proxy this machine needs, HTTPS_PROXY among them, or install an archive you already " \
-            "have with Words::Data.install(\"princeton-3.0\", \"path/to/WordNet-3.0.tar.gz\")."
+            "proxy this machine needs, https_proxy or HTTPS_PROXY for an address served over TLS, " \
+            "or install an archive you already have with " \
+            "Words::Data.install(\"princeton-3.0\", \"path/to/WordNet-3.0.tar.gz\")."
         end
 
       end

@@ -55,7 +55,7 @@ about each.
 
 - `words data install` fetches Princeton WordNet 3.0 into the user's own data
   directory and unpacks it there with the licence notice it travels under. A lookup finds it
-  after the usual system locations, so a `gem install words` on a machine with nothing else
+  before the usual system locations, so a `gem install words` on a machine with nothing else
   installed answers out of the box. `WORDS_DATA_DIR` names the directory.
 - `words data path`, `words data list` and `words version` report where dictionaries are kept,
   which ones this version fetches, and the version.
@@ -92,8 +92,9 @@ about each.
   lemma of a synset (`mouse%1:05:00::`) and `Synset#sense_key(word)` gives one of them.
 - Word frequencies, the feature asked for in 2011: `Synset#frequency` is how often the senses of a
   synset were tagged in the semantic concordance, added up over the lemmas it holds, and
-  `Homographs#frequency` is how often the word looked up was tagged, or the base form it was found
-  under, and not the other words that share its synsets: `find("mouse").frequency` is 14.
+  `Homographs#frequency` is how often the word looked up was tagged, or the one base form it was
+  found under in each part of speech, and not the other words that share its synsets:
+  `find("mouse").frequency` is 14.
 - A sense no count is recorded for answers nil, and so does a word or a synset none of whose senses
   was tagged. Zero is not a count the concordance ever made, so it is not an answer: Open English
   WordNet ships no `cntlist` and writes a zero for every sense, and a dictionary read from its
@@ -133,10 +134,21 @@ about each.
   once both succeed and a program that resolves the dictionary during a re-install is given a whole
   copy rather than a directory that is briefly not there. The copy a re-install replaced is removed
   at the start of the next install, so a program that opened the dictionary during one goes on
-  reading a copy that is there.
+  reading a copy that is there. On Windows, where a file another handle has open cannot be replaced
+  or read, that little move and the read of it are tried again for a moment rather than failing the
+  install or answering nothing.
+- A cache file is made exclusively, as the archive a fetch writes is: a cache directory another
+  account can write in, through `WORDS_CACHE_DIR` or `XDG_CACHE_HOME`, can no longer be used to
+  overwrite a file with a cache by planting a link at the name the cache is written to.
+- A dictionary is read from the top of the copy it is installed as. An archive that lays its data
+  files out in a directory below that is refused, rather than unpacked and named as the copy to
+  read, where no lookup could open it.
 - A fetch or an install that cannot finish says what to do about it, in one line: a machine with
-  no network or a proxy that says no is told about `HTTPS_PROXY` and about installing an archive
-  it already has, and a directory it cannot write is named. Neither prints a stack trace.
+  no network or a proxy that says no is told about `https_proxy` and `HTTPS_PROXY` for an address
+  served over TLS, and about installing an archive it already has, and a directory it cannot write
+  is named. A proxy is read the way Ruby reads one for the address being fetched, so a TLS address
+  is fetched through `https_proxy` or `HTTPS_PROXY` rather than only through `http_proxy`, and a
+  host `no_proxy` names is fetched directly. Neither prints a stack trace.
 - An archive is a dictionary only when it carries the data files and the licence they are read
   under, and one that lays its files out in directories under the data directory unpacks rather
   than failing. A dictionary that has lost one of its files is installed again rather than taken

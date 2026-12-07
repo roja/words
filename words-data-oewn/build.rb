@@ -95,9 +95,15 @@ module Build
     <<~NOTICE
       Open English WordNet 2025, unpacked for the words gem.
 
-      Open English WordNet 2025, release 2025-edition, from
-      https://github.com/globalwordnet/english-wordnet, licensed under Creative Commons Attribution
-      4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/.
+      Open English WordNet 2025, release 2025-edition, made by the Open English WordNet team and
+      published from https://github.com/globalwordnet/english-wordnet, licensed under Creative
+      Commons Attribution 4.0 International (CC BY 4.0),
+      https://creativecommons.org/licenses/by/4.0/. The edition derives from Princeton WordNet,
+      whose words, senses and relations it carries forward under the licence below.
+
+      The edition's files name no individual authors and carry no citation file, so this notice
+      credits the team that publishes it; a work that reproduces the data should cite the release
+      itself, as its repository asks.
 
       The sense tag counts in cntlist are carried across from Princeton WordNet 3.0 by sense key:
       #{with_commas(counts[:carried])} of the #{with_commas(counts[:senses])} senses carry one. A sense no count is recorded for

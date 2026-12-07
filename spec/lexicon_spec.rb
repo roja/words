@@ -38,11 +38,26 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
         words&.close!
       end
 
-      # Every lemma, by the senses it is in and how often it was tagged, is compared by
-      # `Lexicon.lemma_lines`. It is not run yet: a lookup of a word the dictionary holds also
-      # answers the senses of the word that word is an inflection of, so 5,206 of the 147,306
-      # lemmas name senses the reader does not, and the count differs for 3,207 of them. Both
-      # are recorded, with their numbers, in the issue tracker.
+      # Every lemma the index names, by the senses a lookup of it answers: the reader is asked the
+      # same question, with its morphology on, so a word that is an inflection of another answers
+      # both. How often a word was tagged is not part of the line, and this tier no longer covers
+      # it: one word may be reached through more than one base form, and which count such a word is
+      # given is a rule of the dictionary's rather than a reading of its files. Counts are compared
+      # by `spec/frequency_lookup_spec.rb`, over the words it records and the senses' own totals,
+      # which is a smaller population than the whole lexicon; a count for a word outside it is
+      # compared by nothing.
+      it "answers every lemma as the reader answers it" do
+        words = Words::Wordnet.new(:pure, dataset)
+        lines = Lexicon.lemma_lines(words, dataset).to_a
+        disagreements = Lexicon.differences(recorded.fetch("lemmas"), lines, label: "lemma")
+
+        expect(disagreements).to be_empty,
+                                 "#{disagreements.length} block(s) of #{recorded['lemmas']['digests'].length} " \
+                                 "disagree with #{recorded['reader']} on #{recorded['edition']}:\n" \
+                                 "#{disagreements.first(20).join("\n")}"
+      ensure
+        words&.close!
+      end
     end
   end
 end

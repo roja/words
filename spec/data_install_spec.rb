@@ -199,9 +199,39 @@ RSpec.describe "installing a dictionary" do
   # fetch something other than the archive, and the digest would be all that stood between it and
   # a reader.
   describe "what a download asks the network for" do
-    it "asks the release's own host and port over TLS, for its own path" do
+    # A machine's own proxy variables would decide the arguments the connection is opened with, so
+    # these are read as a machine that names none and then as ones that do.
+    def with_proxy_variables(values)
+      keys = %w[https_proxy HTTPS_PROXY http_proxy HTTP_PROXY all_proxy ALL_PROXY no_proxy NO_PROXY]
+      original = keys.to_h { |key| [key, ENV.fetch(key, nil)] }
+      keys.each { |key| ENV.delete(key) }
+      values.each { |key, value| ENV[key] = value }
+      yield
+    ensure
+      keys.each { |key| original[key].nil? ? ENV.delete(key) : ENV[key] = original[key] }
+    end
+
+    # A proxy address, built rather than written out: the reserved names under .example cannot be
+    # anyone's proxy, and the address of one is not something this repository should hold.
+    def proxy_url(host, port)
+      URI::HTTP.build(host: host, port: port).to_s
+    end
+
+    def fetch_asking(path = File.join(@data_dir, "fetched.tar.gz"))
       response = answer_with(File.binread(archive))
+      http = instance_double(Net::HTTP)
+      allow(Net::HTTP).to receive(:start).and_yield(http)
+      allow(http).to receive(:request) { |_request, &block| block.call(response) }
+
+      Words::Data::Fetch.to(release, path)
+    end
+
+    it "asks the release's own host and port over TLS, for its own path" do
       asked = []
+      # The archive is written once and the bytes that answer the request are those: an archive is a
+      # gzip stream, and writing it again stamps it with the second it was written in.
+      served = File.binread(archive)
+      response = answer_with(served)
       http = instance_double(Net::HTTP)
       allow(Net::HTTP).to receive(:start).and_yield(http)
       allow(http).to receive(:request) do |request, &block|
@@ -210,12 +240,48 @@ RSpec.describe "installing a dictionary" do
       end
 
       path = File.join(@data_dir, "fetched.tar.gz")
-      expect(Words::Data::Fetch.to(release, path)).to eq path
+      with_proxy_variables({}) { expect(Words::Data::Fetch.to(release, path)).to eq path }
 
-      expect(Net::HTTP).to have_received(:start).with("wordnetcode.princeton.edu", 443, use_ssl: true)
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, nil, nil, nil, nil, use_ssl: true)
       expect(asked.map(&:class)).to eq [Net::HTTP::Get]
       expect(asked.map(&:path)).to eq ["/3.0/WordNet-3.0.tar.gz"]
-      expect(File.binread(path)).to eq File.binread(archive)
+      expect(File.binread(path)).to eq served
+    end
+
+    # The complaint a machine without a network is given names the variables it can set, so the
+    # download has to read the one it names for a TLS address.
+    it "reaches the network through the proxy named for a TLS address" do
+      with_proxy_variables({ "HTTPS_PROXY" => proxy_url("proxy.example", 3128) }) { fetch_asking }
+
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, "proxy.example", 3128, nil, nil, use_ssl: true)
+    end
+
+    it "keeps reaching it through the one it read before, where that is all a machine names" do
+      with_proxy_variables({ "http_proxy" => "proxy.example:8080" }) { fetch_asking }
+
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, "proxy.example", 8080, nil, nil, use_ssl: true)
+    end
+
+    it "reads the scheme's own variable before the one that names a proxy for every scheme" do
+      with_proxy_variables({ "all_proxy" => proxy_url("every.example", 1080),
+                             "https_proxy" => proxy_url("tls.example", 8443) }) { fetch_asking }
+
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, "tls.example", 8443, nil, nil, use_ssl: true)
+    end
+
+    # A machine that reaches some hosts directly says so, and a proxy named beside it is for the
+    # others: the address it names is fetched without one, whatever variables name a proxy.
+    it "reaches the address directly where the machine names it in no_proxy" do
+      with_proxy_variables({ "https_proxy" => proxy_url("proxy.example", 3128),
+                             "http_proxy" => proxy_url("proxy.example", 3128),
+                             "no_proxy" => "wordnetcode.princeton.edu" }) { fetch_asking }
+
+      expect(Net::HTTP).to have_received(:start)
+        .with("wordnetcode.princeton.edu", 443, nil, nil, nil, nil, use_ssl: true)
     end
 
     # The file a download is written to holds an archive a dictionary is read from, and it lies in a
@@ -331,6 +397,9 @@ RSpec.describe "installing a dictionary" do
   describe "a directory it cannot write" do
     it "says which directory to give it rather than printing a stack trace" do
       skip "no permission bits on Windows" if Gem.win_platform?
+      # A root account writes anywhere, so there is no such directory to make: a container running
+      # the suite as root would see this fail for a reason that is not a fault in the gem.
+      skip "root writes into a directory it may not" if Process.uid.zero?
 
       locked = File.join(@data_dir, "locked")
       FileUtils.mkdir_p(locked)
@@ -480,6 +549,133 @@ RSpec.describe "installing a dictionary" do
     end
   end
 
+  # Windows refuses to replace a file that another handle has open, and a reader holds the pointer
+  # open for the length of the read that names a copy. An install that moved the name while a read
+  # was under way failed with a permission error and did not promote the copy it had unpacked, and
+  # a read that arrived as the name was moved answered nothing at all. Both are refused for as long
+  # as a handle is open rather than for good, so both are tried again for a moment.
+  describe "a pointer another handle holds" do
+    let(:changed) { archive(members.merge("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 beast\n")) }
+
+    # Refuses the first move of the pointer, as a handle open for a read refuses it, and passes
+    # every other rename through.
+    def refuse_the_pointer_once(counter)
+      allow(File).to receive(:rename).and_wrap_original do |original, *arguments|
+        if File.basename(arguments.last) == Words::Data::Pointer::FILE && counter.empty?
+          counter << 1
+          raise Errno::EACCES, "another handle holds it"
+        end
+
+        original.call(*arguments)
+      end
+    end
+
+    it "moves the name anyway, rather than failing the install" do
+      path = archive
+      refusals = []
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", path)
+        allow(Words::Data).to receive(:windows?).and_return(true)
+        refuse_the_pointer_once(refusals)
+
+        Words::Data.install("princeton-3.0", changed)
+      end
+
+      expect(refusals.length).to eq 1
+      expect(File.read(File.join(live, "data.noun"))).to eq "00000000 05 n 00 beast\n"
+    end
+
+    # A replace refused for good is not one to wait for, so the wait is short and it ends.
+    it "gives up on a replace refused every time, naming the directory to write" do
+      path = archive
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", path)
+        allow(Words::Data).to receive(:windows?).and_return(true)
+        allow(File).to receive(:rename).and_wrap_original do |original, *arguments|
+          raise Errno::EACCES, "another handle holds it" if File.basename(arguments.last) == Words::Data::Pointer::FILE
+
+          original.call(*arguments)
+        end
+
+        expect { Words::Data.install("princeton-3.0", changed) }
+          .to raise_error(Words::BadWordnetDataset, /name a directory this account can write/i)
+      end
+    end
+
+    it "names the copy it is given, rather than nothing, when a read is refused once" do
+      path = archive
+
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", path)
+        named = Words::Data::Pointer.name(destination)
+        expect(named).not_to be_nil
+
+        allow(Words::Data).to receive(:windows?).and_return(true)
+        refusals = []
+        allow(File).to receive(:read).and_wrap_original do |original, *arguments|
+          if File.basename(arguments.first.to_s) == Words::Data::Pointer::FILE && refusals.empty?
+            refusals << 1
+            raise Errno::EACCES, "another handle holds it"
+          end
+
+          original.call(*arguments)
+        end
+
+        expect(Words::Data::Pointer.name(destination)).to eq named
+        expect(refusals.length).to eq 1
+      end
+    end
+  end
+
+  # A machine with no network is told to fetch the archive somewhere else and name it to the code
+  # that installs it. That path is the one an install takes a file from rather than the network, and
+  # the digest check is the same one: every other example here passes the check, so this one is the
+  # only one that reads it.
+  describe "an archive named rather than fetched" do
+    # The release, with the digest of the archive this example wrote: an archive of the dictionary
+    # is thirty megabytes, and the digest is what an install compares a named file against.
+    def release_recording(path, digest: Digest::SHA256.file(path).hexdigest)
+      recorded = Words::Data::RELEASES.fetch("princeton-3.0").dup
+      recorded.sha256 = digest
+      recorded
+    end
+
+    it "installs the files it carries, checking it against the digest the release records" do
+      path = archive
+      recorded = release_recording(path)
+
+      with_data_dir(@data_dir) do
+        allow(Words::Data).to receive(:verify).and_call_original
+        stub_const("Words::Data::RELEASES", { "princeton-3.0" => recorded })
+
+        Words::Data.install("princeton-3.0", path)
+      end
+
+      expect(File.read(File.join(live, "data.noun"))).to eq members["WordNet-3.0/dict/data.noun"]
+      expect(File.read(File.join(live, Words::Data::NOTICE_FILE))).to include recorded.sha256
+    end
+
+    # The same file, named against a digest it does not have: a named archive is not trusted for
+    # being named, and the complaint names both digests. Every other example in this file passes the
+    # check, so this one and the one above are the only two that read it.
+    it "refuses one whose digest is not the one recorded, and installs nothing from it" do
+      path = archive
+      recorded = release_recording(path, digest: "0" * 64)
+
+      with_data_dir(@data_dir) do
+        allow(Words::Data).to receive(:verify).and_call_original
+        stub_const("Words::Data::RELEASES", { "princeton-3.0" => recorded })
+
+        expect { Words::Data.install("princeton-3.0", path) }
+          .to raise_error(Words::BadWordnetDataset, /SHA-256/)
+      end
+
+      expect(File.exist?(File.join(destination, Words::Data::Pointer::FILE))).to be false
+    end
+  end
+
   describe "an archive of the wrong shape" do
     # An archive is written by someone else, and a member whose name climbs out of the directory it
     # unpacks into would be written wherever it pointed: it is passed over rather than followed.
@@ -509,6 +705,22 @@ RSpec.describe "installing a dictionary" do
         expect { Words::Data.install("princeton-3.0", archive("WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")) }
           .to raise_error(Words::BadWordnetDataset, /data\.noun/)
       end
+    end
+
+    # A copy is read from its own directory, which is where a lookup opens data.noun: a dictionary
+    # whose data files sit in a directory below that is one no reader could open, so it is refused
+    # rather than named as the copy to read. A member is kept at the place its name gives it, so
+    # only the name at the top of the copy is one a dictionary is read from.
+    it "refuses an archive whose data files sit in a directory below the copy" do
+      path = archive("WordNet-3.0/dict/dbfiles/data.noun" => "00000000 05 n 00 animal\n",
+                     "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")
+
+      with_data_dir(@data_dir) do
+        expect { Words::Data.install("princeton-3.0", path) }
+          .to raise_error(Words::BadWordnetDataset, /data\.noun/)
+      end
+
+      expect(File.exist?(File.join(destination, Words::Data::Pointer::FILE))).to be false
     end
 
     it "refuses an archive that carries the data and no licence" do

@@ -14,8 +14,10 @@ RSpec.describe "the notice the data gem travels with" do
     expect(notice).to include("answers none, never zero")
   end
 
-  it "credits both editions and their licences" do
-    expect(notice).to include("Creative Commons Attribution")
+  it "credits the team that makes the edition, the edition it derives from, and both licences" do
+    expect(notice).to include("made by the Open English WordNet team")
+    expect(notice).to include("derives from Princeton WordNet")
+    expect(notice).to include("Commons Attribution 4.0 International (CC BY 4.0)")
     expect(notice).to include("Princeton WordNet 3.0, Copyright 2006 by Princeton University")
     expect(notice).to include("LICENSE-princeton")
   end

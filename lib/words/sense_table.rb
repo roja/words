@@ -278,20 +278,16 @@ module Words
 
     # Keeps a copy of the table at the path given, with the samples a check of it needs.
     #
+    # A cache is a convenience, so a write the file system refuses is passed over: the table is built
+    # again by the next program that opens the dictionary.
+    #
     # @param [String, nil] path The file to keep the copy in.
     # @param [Array<Array>] samples The positions and keys a check reads back.
-    # @return [void]
+    # @return [true, false] Whether a copy was kept.
     def keep(path, samples)
-      return if path.nil?
-
-      FileUtils.mkdir_p(File.dirname(path))
-      temporary = "#{path}.#{Process.pid}"
-      File.binwrite(temporary, "#{MAGIC}#{[samples.size].pack('N')}#{header_of(samples)}#{@data}")
-      File.rename(temporary, path)
-    rescue SystemCallError
-      nil # a dictionary that cannot be cached is read again next time, and nothing more
-    ensure
-      File.unlink(temporary) if temporary && File.exist?(temporary)
+      IndexCache.write_whole(path) do |file|
+        file.write("#{MAGIC}#{[samples.size].pack('N')}#{header_of(samples)}#{@data}")
+      end
     end
 
     private
