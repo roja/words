@@ -36,6 +36,17 @@ RSpec.describe "the calls version 0.4.6 documented" do
     expect(warnings.join).to match(/rufus-tokyo/)
   end
 
+  # The third argument of the old constructor named a built dataset, which this version does not
+  # read: the dictionary is named as the second argument and a lookup reads its own files. A
+  # program that passed one goes on working, and is told once where the argument went.
+  it "says so once when a built dataset is named, and reads the dictionary anyway" do
+    warnings = capture_warnings { @wordnet = wordnet(:pure, fixture, "/nowhere/data.tct") }
+
+    expect(@wordnet.connected?).to be true
+    expect(@wordnet.find("bat")).not_to be_nil
+    expect(warnings.join).to match(/no longer read/)
+  end
+
   # The README showed "bat, noun/verb" for a word the dictionary holds as both, so this walks one
   # of those: a lemma whose parts of speech are named in the order the index writes them.
   it "walks a word the way the README walked it" do

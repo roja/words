@@ -45,7 +45,7 @@ if __FILE__ == $PROGRAM_NAME
 
   puts wordnet.find("bat").nouns.first.definition
   puts wordnet.find("bat").nouns.first.examples.inspect
-  puts wordnet.synset("n02139199").words.inspect
+  puts wordnet.synset(wordnet.find("bat").nouns.first.synset_id).words.inspect
 
   wordnet.close!
 
