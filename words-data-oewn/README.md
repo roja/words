@@ -8,6 +8,9 @@ reads the edition it carries.
 gem install words words-data-oewn
 ```
 
+Its version follows the edition it carries rather than the library's: `2025.1.0` is the 2025 edition,
+first build. The library it is read by is the one it names, `words ~> 1.0`.
+
 The edition is not in this repository. `ruby words-data-oewn/build` fetches the release, refuses it
 unless its SHA-256 is the one the build records, unpacks it, and writes the sense tag counts Princeton
 WordNet 3.0 holds for these senses, carried across by sense key. Then build the gem from its own
