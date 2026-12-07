@@ -26,8 +26,10 @@ about each.
 - A lookup of an inflected word answers the senses of the word it comes from, where 0.4.6
   answered `nil`: `find("mice")` is `mouse`, in every part of speech the form can be read in.
   `Homographs#lemma` is that base form, and `#lemma(pos)` is the base form of one part of speech.
-  A word the dictionary holds is still its own base form, so a lookup of a word it holds answers
-  what it held before.
+  A word the dictionary holds is answered as itself, and in a part of speech it does not hold it
+  in, also as the base form it can be read as there: `find("abashed")` answers the adjective and
+  the verb `abash`. That is what the reference reader answers, and it is more than 0.4.6 answered
+  for such a word, which was the word's own senses alone.
 - `Words::Synset#words` reports a satellite adjective's lemma without the `(a)`, `(p)` or `(ip)`
   the data file writes after it, so `fast(a)` reads `fast`. `#markers` reports the marker each
   lemma carries, for a program that wants it.

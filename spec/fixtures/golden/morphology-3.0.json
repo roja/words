@@ -1,5 +1,5 @@
 {
- "_note": "Ten inflected and ambiguous forms, with the senses each one reaches. The base forms and the synset ids are the answers the Natural Language Toolkit's WordNet reader (Bird, Klein and Loper, Natural Language Processing with Python, 2009) gives over Princeton WordNet 3.0, in the order it gives them, each synset once. The lemmatize entry is the base form this gem answers with, in the order Wordnet#lemmatize documents.",
+ "_note": "Thirteen inflected and ambiguous forms, three of them words the dictionary holds as themselves and also reads as the base form of another word, with the senses each one reaches. The base forms and the synset ids are the answers the Natural Language Toolkit's WordNet reader (Bird, Klein and Loper, Natural Language Processing with Python, 2009) gives over Princeton WordNet 3.0, in the order it gives them, each synset once. The lemmatize entry is the base form this gem answers with, in the order Wordnet#lemmatize documents.",
  "_licence": "The synset ids are those of Princeton WordNet 3.0, copyright 2006 by Princeton University, redistributed under the terms beside this fixture.",
  "terms": {
   "was": {
@@ -316,6 +316,53 @@
    "synset_ids": [
     "n08462320",
     "n05816622"
+   ]
+  },
+  "abashed": {
+   "lemmatize": "abashed",
+   "base_forms": {
+    "v": [
+     "abash"
+    ],
+    "a": [
+     "abashed"
+    ]
+   },
+   "synset_ids": [
+    "v01792097",
+    "a00531628"
+   ]
+  },
+  "abode": {
+   "lemmatize": "abode",
+   "base_forms": {
+    "n": [
+     "abode"
+    ],
+    "v": [
+     "abide"
+    ]
+   },
+   "synset_ids": [
+    "n08558963",
+    "n03259505",
+    "v02637202",
+    "v00668099"
+   ]
+  },
+  "aas": {
+   "lemmatize": "aas",
+   "base_forms": {
+    "n": [
+     "aas",
+     "aa"
+    ]
+   },
+   "synset_ids": [
+    "n06698031",
+    "n14931472",
+    "n08010191",
+    "n06697935"
    ]
   }
  }
