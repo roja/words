@@ -110,6 +110,58 @@ RSpec.describe Words::Morphology do
 
       expect(morphology.base_forms("mice", :pronoun)).to eq []
     end
+
+    # A list line the build wrote without a base form is one line, not the end of the list: it is
+    # passed over, and the lines after it are read as they would be without it.
+    it "passes over a line with no base form, and reads the lines after it" do
+      morphology = described_class.new(dictionary_with(extra: { "noun" => ["boxes\n", "\n", "mice mouse\n"] }))
+
+      expect(morphology.base_forms("mice", "noun")).to eq ["mouse"]
+      expect(morphology.base_forms("boxes", "noun")).to eq %w[boxe box]
+    end
+
+    # A rule that would take the whole word leaves no base form: an answer of nothing is not a word
+    # the dictionary holds, so it is dropped rather than offered.
+    it "makes no base form of a word a rule would leave empty" do
+      morphology = described_class.new(dictionary_with)
+
+      expect(morphology.base_forms("s", "noun")).to eq []
+    end
+
+    # The directory a dictionary is in is named as a string or as a path, and a path is not a
+    # string: both are read.
+    it "reads the lists of a directory named as a path" do
+      morphology = described_class.new(Pathname.new(dictionary_with(extra: { "noun" => ["mice mouse\n"] })))
+
+      expect(morphology.base_forms("mice", "noun")).to eq ["mouse"]
+    end
+
+    # A directory named from where the program is is the one meant, so a run that says where it is
+    # and then names a dictionary beside it reads that dictionary.
+    it "reads the lists of a directory named from where the program is" do
+      directory = dictionary_with(extra: { "noun" => ["mice mouse\n"] })
+
+      Dir.chdir(File.dirname(directory)) do
+        expect(described_class.new(File.basename(directory)).base_forms("mice", "noun")).to eq ["mouse"]
+      end
+    end
+
+    # Whether a list holds a form is asked about a form however it is written, and about a part of
+    # speech the dictionary may hold no list for.
+    it "answers whether a list holds a form, however it is written" do
+      morphology = described_class.new(dictionary_with(extra: { "noun" => ["mice mouse\n"] }))
+
+      expect(morphology.listed?("Mice", "noun")).to be true
+      expect(morphology.listed?(:mice, "noun")).to be true
+      expect(morphology.listed?("mice", :pronoun)).to be false
+    end
+
+    # A base form a list names is not also offered as a rule's reading of the same form.
+    it "names a base form once, though a list and a rule both reach it" do
+      morphology = described_class.new(dictionary_with(extra: { "noun" => ["boxes box\n"] }))
+
+      expect(morphology.base_forms_with_pos("boxes").count(%w[box noun])).to eq 1
+    end
   end
 
   describe "the order the parts of speech are tried in" do

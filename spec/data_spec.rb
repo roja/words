@@ -171,6 +171,93 @@ RSpec.describe Words::Data do
           .to raise_error(Words::BadWordnetDataset, /words data install/)
       end
     end
+
+    # The directory a release is kept in holds the copy its pointer names, and a reader is given
+    # that copy rather than the directory holding it.
+    it "searches a release through the copy its pointer names" do
+      edition = File.join(@data_dir, "wordnet", "princeton-3.0")
+      FileUtils.mkdir_p(File.join(edition, "copy"))
+      FileUtils.touch(File.join(edition, "copy", "data.noun"))
+      File.write(File.join(edition, described_class::Pointer::FILE), "copy\n")
+
+      with_data_dir(@data_dir) do
+        expect(described_class.directories).to include File.join(edition, "copy")
+        expect(described_class.directories).not_to include edition
+      end
+    end
+
+    # A release is found twice in the data directory, once by the name this version keeps it under
+    # and once by the search that also finds what a user put there by hand, and a search that tried
+    # it twice would read it twice.
+    it "names each directory once, though a release is found by name and by the search" do
+      path = dictionary("princeton-3.0")
+
+      with_data_dir(@data_dir) do
+        expect(described_class.directories.count(path)).to eq 1
+        expect(described_class.directories).to eq described_class.directories.uniq
+      end
+    end
+
+    # What a user put there by hand is tried after what this version keeps there, in the order the
+    # names have, so that a machine with two of them answers the same way every run.
+    it "tries the dictionaries it keeps before the ones placed by hand, in the order of their names" do
+      dictionary("zzz-placed")
+      dictionary("aaa-placed")
+
+      with_data_dir(@data_dir) do
+        expect(described_class.directories.last(2)).to eq [File.join(@data_dir, "wordnet", "aaa-placed"),
+                                                           File.join(@data_dir, "wordnet", "zzz-placed")]
+      end
+    end
+
+    # The order a directory lists its entries in is not an order, so the search orders them itself:
+    # a machine whose file system answers another way still tries the same dictionary first.
+    it "orders the dictionaries a user placed, whatever order the directory lists them in" do
+      dictionary("aaa-placed")
+      dictionary("zzz-placed")
+      listed = Dir.glob(File.join(@data_dir, "wordnet", "*")).reverse
+      allow(Dir).to receive(:glob).and_return(listed)
+
+      with_data_dir(@data_dir) do
+        expect(described_class.directories.last(2)).to eq [File.join(@data_dir, "wordnet", "aaa-placed"),
+                                                           File.join(@data_dir, "wordnet", "zzz-placed")]
+      end
+    end
+
+    # The search names the data directory and the copy of each release this version keeps there, and
+    # nothing else: a directory a search would try and find no dictionary in is one it has no reason
+    # to open.
+    it "names the data directory and each release it keeps, and nothing else" do
+      with_data_dir(@data_dir) do
+        expect(described_class.directories).to eq [File.join(@data_dir, "wordnet"),
+                                                   File.join(@data_dir, "wordnet", "princeton-3.0")]
+      end
+    end
+  end
+
+  describe "the edition a data gem carries" do
+    it "answers the directory of a data gem that is installed" do
+      FileUtils.mkdir_p(File.join(@data_dir, "gem", "data"))
+      specification = instance_double(Gem::Specification, full_gem_path: File.join(@data_dir, "gem"))
+      allow(Gem::Specification).to receive(:find_by_name).with(Words::Data::DataGem::NAME).and_return(specification)
+
+      expect(described_class::DataGem.directory).to eq File.join(@data_dir, "gem", "data")
+    end
+
+    it "answers nothing when the data gem is not installed" do
+      allow(Gem::Specification).to receive(:find_by_name).and_raise(Gem::LoadError, "no such gem")
+
+      expect(described_class::DataGem.directory).to be_nil
+    end
+
+    # A gem that is installed and unpacked by hand may hold no data directory at all, and a path
+    # that is not there is one a search would try and fail to read.
+    it "answers nothing when the gem is installed without its data" do
+      specification = instance_double(Gem::Specification, full_gem_path: File.join(@data_dir, "gem"))
+      allow(Gem::Specification).to receive(:find_by_name).and_return(specification)
+
+      expect(described_class::DataGem.directory).to be_nil
+    end
   end
 
   describe "unpacking an archive" do
@@ -235,6 +322,89 @@ RSpec.describe Words::Data do
 
       expect(File).not_to exist(File.join(destination, "old.noun"))
       expect(File).to exist(File.join(described_class::Pointer.live(destination), "data.noun"))
+    end
+
+    # A copy is named after the archive it came from and a suffix no other run can make: two
+    # installs never choose the same directory, and a person reading the destination can tell which
+    # archive a copy holds without opening it.
+    it "names the copy it writes after the archive it came from" do
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n",
+                     "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")
+      destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+
+      copy = described_class.unpack(release, path, destination)
+
+      expect(File.basename(copy)).to match(/\A#{release.sha256[0, 8]}-[0-9a-f]{8}\z/)
+      expect(described_class::Pointer.live(destination)).to eq copy
+    end
+
+    # A re-install removes what no reader can reach: the copies an earlier install left behind, and
+    # the staging and backup directories of one that was killed. The copy the pointer names stays,
+    # because a reader resolving the dictionary during this install is given it.
+    it "removes what no reader can reach, and keeps the copy the pointer names" do
+      destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+      FileUtils.mkdir_p(File.join(destination, "stale-copy"))
+      FileUtils.mkdir_p(File.join(destination, "kept-copy"))
+      FileUtils.mkdir_p("#{destination}.new")
+      FileUtils.mkdir_p("#{destination}.old")
+      File.write(File.join(destination, described_class::Pointer::FILE), "kept-copy\n")
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n",
+                     "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")
+
+      copy = described_class.unpack(release, path, destination)
+
+      expect(Dir.children(destination))
+        .to contain_exactly(described_class::Pointer::FILE, "kept-copy", File.basename(copy))
+      expect(File).not_to exist("#{destination}.new")
+      expect(File).not_to exist("#{destination}.old")
+    end
+
+    # A copy nothing points at is one no reader can reach, and a run that fails after writing one
+    # leaves the destination as it found it: a directory beside the pointer that nothing names is
+    # what a later install would have to clean up.
+    it "removes the copy it wrote when the pointer cannot be moved" do
+      destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+      path = archive("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 animal\n",
+                     "WordNet-3.0/LICENSE" => "WordNet Release 3.0\n")
+      allow(described_class::Pointer).to receive(:point_at).and_raise(Errno::EIO)
+
+      expect { described_class.unpack(release, path, destination) }.to raise_error(Errno::EIO)
+      expect(Dir.children(destination)).to be_empty
+    end
+
+    # The directory a copy is written into is empty: a run that was killed leaves one of the same
+    # name behind, and what it wrote there is not part of the copy this run writes.
+    it "empties a directory a killed run left, and makes the one it writes into" do
+      stale = File.join(@data_dir, "stale-copy")
+      FileUtils.mkdir_p(stale)
+      File.write(File.join(stale, "half-written"), "x")
+
+      path = described_class::Archive.new(release).empty_directory(stale)
+
+      expect(path).to eq stale
+      expect(File).to be_directory(stale)
+      expect(Dir.children(stale)).to be_empty
+    end
+
+    # A real archive carries its directories as members of their own, and a directory is not a
+    # file: it is passed over rather than read as one and written where a directory belongs.
+    it "passes over the directory members a real archive carries" do
+      path = File.join(@data_dir, "with-a-directory.tar.gz")
+      File.open(path, "wb") do |file|
+        Zlib::GzipWriter.wrap(file) do |gzip|
+          Gem::Package::TarWriter.new(gzip) do |tar|
+            tar.mkdir("WordNet-3.0/dict/dbfiles", 0o755)
+            add_member(tar, "WordNet-3.0/dict/data.noun", "00000000 05 n 00 animal\n")
+            add_member(tar, "WordNet-3.0/LICENSE", "WordNet Release 3.0\n")
+          end
+        end
+      end
+      destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+
+      described_class.unpack(release, path, destination)
+
+      expect(File.read(File.join(described_class::Pointer.live(destination), "data.noun")))
+        .to eq "00000000 05 n 00 animal\n"
     end
   end
 
@@ -308,6 +478,44 @@ RSpec.describe Words::Data do
   it "refuses the name of a dictionary it does not fetch" do
     expect { described_class.install("princeton-9.9") }
       .to raise_error(Words::BadWordnetDataset, /there is no dictionary called princeton-9.9.*princeton-3.0/)
+  end
+
+  # A program asks whether a dictionary is installed before it fetches one, and it has either the
+  # name a release is kept under or the release itself.
+  it "answers whether a dictionary is installed, by its name and by the release" do
+    release = described_class::RELEASES.fetch("princeton-3.0")
+    destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+    FileUtils.mkdir_p(destination)
+    Words::Data::Archive::REQUIRED_FILES.each { |name| FileUtils.touch(File.join(destination, name)) }
+    File.write(File.join(destination, Words::Data::NOTICE_FILE), "Archive SHA-256: #{release.sha256}\n")
+
+    with_data_dir(@data_dir) do
+      expect(described_class.installed?("princeton-3.0")).to be true
+      expect(described_class.installed?(release)).to be true
+    end
+  end
+
+  # The notice is what says which archive the copy came from, and a copy without it is one this
+  # version cannot say it would have fetched: it counts as not installed rather than as installed
+  # and unaccounted for.
+  it "counts a dictionary without its notice as not installed" do
+    release = described_class::RELEASES.fetch("princeton-3.0")
+    destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+    FileUtils.mkdir_p(destination)
+    Words::Data::Archive::REQUIRED_FILES.each { |name| FileUtils.touch(File.join(destination, name)) }
+    File.write(File.join(destination, Words::Data::NOTICE_FILE), "Archive SHA-256: #{release.sha256}\n")
+    FileUtils.rm(File.join(destination, Words::Data::NOTICE_FILE))
+
+    with_data_dir(@data_dir) { expect(described_class.installed?(release)).to be false }
+  end
+
+  # The complaint names what this version does fetch, so that a person who mistyped a name reads
+  # the ones that work rather than only that theirs did not.
+  it "names every dictionary this version fetches when it refuses a name" do
+    expect { described_class.release("princeton-9.9") }
+      .to raise_error(Words::BadWordnetDataset,
+                      "there is no dictionary called princeton-9.9. This version fetches: " \
+                      "#{described_class::RELEASES.keys.join(', ')}.")
   end
 
   it "fetches the archive it names, and reads the dictionary out of it", :slow do
