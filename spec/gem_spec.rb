@@ -76,6 +76,14 @@ RSpec.describe "what the gem says about itself" do
     expect(specification.files.grep(/build_wordnet/)).to be_empty
   end
 
+  # A push is refused unless the gem asks for mfa, and the two links are what a reader of its page
+  # follows to the source it came from and to the notes on what changed.
+  it "asks for mfa on a push, and names its source and its changelog" do
+    expect(specification.metadata["rubygems_mfa_required"]).to eq "true"
+    expect(specification.metadata["source_code_uri"]).to eq "https://github.com/roja/words"
+    expect(specification.metadata["changelog_uri"]).to eq "https://github.com/roja/words/blob/master/CHANGELOG.md"
+  end
+
   it "ships the library and its examples, and not the suite" do
     expect(specification.files).to include "examples.rb"
     expect(specification.files).to include "lib/words.rb"
