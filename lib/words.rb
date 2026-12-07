@@ -67,13 +67,19 @@ module Words
     #   are in, or :search to look for one where dictionaries are normally installed and in the
     #   user's data directory.
     # @param [String, Symbol] data_path The directory a built dataset is looked for in, or :default
-    #   for the one inside the gem directory.
+    #   for the one inside the gem directory. A path is no longer read, and says so once: the reader
+    #   reads the dictionary's own files.
     # @raise [BadWordnetConnector] If the connector named is not one this version ships.
     # @raise [BadWordnetDataset] If there is no dictionary to open.
     def initialize(connector_type = :pure, wordnet_path = :search, data_path = :default)
 
       # Check and specify useful paths
       wordnet_path = Wordnet.locate_wordnet(wordnet_path)
+      unless data_path == :default
+        Deprecation.warn_once("the third argument of Words::Wordnet.new, the path of a built dataset, " \
+                              "is no longer read: this version reads the dictionary's own files, and " \
+                              "the dictionary is named as the second argument")
+      end
       data_path = (if data_path == :default
                      Pathname.new(File.join(File.dirname(__FILE__), "..",
                                             "data"))
