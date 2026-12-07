@@ -1,0 +1,20 @@
+integration: rspec
+usage: opensource
+jobs: 16
+includes:
+  - lib
+requires:
+  - words
+# The downloader, the installer and the morphology, which are what the release notes claim the suite
+# covers.
+matcher:
+  subjects:
+    - Words::Data*
+    - Words::Morphology*
+# Every mutation runs the tests that executed the lines it mutated, read from the recording the suite
+# writes with `rake mutation:record`. Mutant's own selection answers by name instead, picking the example file
+# that names a subject, which is how about one test in seven came to run against a mutation and the
+# survivor count stopped being a coverage number.
+selection:
+  strategy: context_map
+  path: coverage/record

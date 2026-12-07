@@ -2,6 +2,22 @@
 
 $LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
 
+# The mutation check asks which test executed the line it mutated, and mutant's own selection answers
+# it by name: the example file that names a subject, which leaves most of the suite unrun and makes a
+# survivor list meaningless. A per test recording answers it with what actually ran. Recording costs
+# a whole run of the tier, so it happens only when WORDS_COVERAGE names where to write it.
+if ENV["WORDS_COVERAGE"]
+  require "simplecov"
+
+  SimpleCov.start do
+    track_tests
+    coverage_dir ENV.fetch("WORDS_COVERAGE")
+    add_filter "/spec/"
+    # The recording mutant reads is `coverage.json`, which the HTML formatter does not write.
+    formatter SimpleCov::Formatter::JSONFormatter
+  end
+end
+
 require "fileutils"
 require "tmpdir"
 require "words"

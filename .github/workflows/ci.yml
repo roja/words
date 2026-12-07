@@ -18,7 +18,7 @@ jobs:
     name: rspec, Ruby ${{ matrix.ruby }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     env:
-      BUNDLE_WITHOUT: lint
+      BUNDLE_WITHOUT: lint mutation
     strategy:
       fail-fast: false
       matrix:
@@ -133,7 +133,7 @@ jobs:
     name: WordNet datasets, ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     env:
-      BUNDLE_WITHOUT: lint
+      BUNDLE_WITHOUT: lint mutation
     strategy:
       fail-fast: false
       matrix:
@@ -189,7 +189,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
-      BUNDLE_WITHOUT: lint
+      BUNDLE_WITHOUT: lint mutation
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1

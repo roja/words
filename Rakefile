@@ -22,4 +22,17 @@ task :docs do
   puts output.lines.grep(/% documented/).first
 end
 
+# The recording the mutation check selects its tests from: which test executed which line. Mutant
+# answers that question by name instead, picking the example file that names a subject, and most of
+# the suite then never runs against a mutation. The recording is written by a run of the fast tier, so it is a
+# task of its own and never part of the gate or CI.
+namespace :mutation do
+  desc "Record which test executed which line, for the mutation check"
+  task :record do
+    env = { "WORDS_COVERAGE" => "coverage/record" }
+    command = [RbConfig.ruby, "-S", "rspec", "--tag", "~slow", "--tag", "~nightly"]
+    abort("the recording could not be written") unless system(env, *command)
+  end
+end
+
 task default: :spec
