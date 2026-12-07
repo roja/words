@@ -23,29 +23,29 @@ RSpec.describe "what the gem says about itself" do
     expect(File.read(File.join(root, "LICENSE"))).to start_with "Copyright"
   end
 
-  # A release candidate is built to be installed and looked at, not to be released: it carries a
-  # version that says so, so that building one never takes the number the release itself will have.
-  it "builds a release candidate under the version the candidate carries" do
+  # A version is what the source says. A variable in the environment of a build or of a program is
+  # not a version: one left over on a machine would rename the gem it builds, and the number a
+  # release ships under would be whatever the shell happened to hold.
+  it "answers the version its source names, whatever the environment says" do
     path = File.expand_path("../lib", __dir__)
-    # A process of its own, outside the bundler: a bundler reads the gemspec again when it starts,
-    # and a version the candidate carries is not the one the lockfile names.
+    # A process of its own, outside the bundler: the library is loaded again where it is required,
+    # and the number it answers has to be the one the file holds.
     output, errors, status = Bundler.with_unbundled_env do
-      Open3.capture3({ "WORDS_VERSION" => "1.0.0.rc1" }, RbConfig.ruby, "-I", path, "-e",
+      Open3.capture3({ "WORDS_VERSION" => "banana" }, RbConfig.ruby, "-I", path, "-e",
                      'require "words"; puts Words::VERSION')
     end
 
-    expect([status.success?, output.strip]).to eq([true, "1.0.0.rc1"]), errors
+    expect([status.success?, output.strip]).to eq([true, "1.0.0"]), errors
+    expect(File.read(File.join(root, "lib", "words", "version.rb"))).not_to match(/ENV\[/)
   end
 
   it "names the Ruby version it needs, and the version is the one tested" do
     expect(specification.required_ruby_version.to_s).to eq ">= 3.1"
   end
 
-  # The version an installed gem answers is its own: a caller that happens to have WORDS_VERSION in
-  # its environment, for instance a shell that built a candidate, is not told the gem is another
-  # version. What marks the source tree is the gemspec beside the library, which the gem does not
-  # ship, so the copy here has the library and no gemspec.
-  it "answers its own version where it is not a source tree" do
+  # The copy a user installs answers the same number, since it is the same file: nothing about the
+  # tree it sits in decides it.
+  it "answers the same version where the gemspec is not beside it" do
     Dir.mktmpdir("words-installed") do |installed|
       FileUtils.cp_r(File.join(root, "lib"), installed)
       output, errors, status = Bundler.with_unbundled_env do
