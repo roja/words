@@ -9,4 +9,7 @@ gemspec
 # installs it.
 group :lint do
   gem "rubocop", "~> 1.0", require: false
+  gem "rubocop-packaging", "~> 0.5", require: false
+  gem "rubocop-performance", "~> 1.20", require: false
+  gem "rubocop-rspec", "~> 3.0", require: false
 end

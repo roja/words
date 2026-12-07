@@ -58,7 +58,7 @@ module Words
           check(out)
         end
 
-      private
+        private
 
         def request(uri, path)
           redirect = nil

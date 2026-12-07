@@ -60,7 +60,7 @@ module Words
         path
       end
 
-    private
+      private
 
       # Writes the dictionary's own files, and its licence, out of the archive. A dictionary is
       # only one that carries both: data files to read, and the licence they are read under.

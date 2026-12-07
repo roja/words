@@ -59,7 +59,7 @@ module Words
             { senses: senses, carried: lines.size, without: senses - lines.size }
           end
 
-        private
+          private
 
           def add(counts, line)
             count, key, sense_count = line.split

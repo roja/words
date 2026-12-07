@@ -105,7 +105,7 @@ module Words
         end
       end
 
-    private
+      private
 
       def fits_file?(path, offsets)
         File.open(path, "rb") do |file|

@@ -5,6 +5,10 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+  # The nightly tier reads a whole dictionary, so it runs on a schedule rather than on every
+  # change. The fast and slow tiers cover what a change can break before this job sees it.
+  schedule:
+    - cron: "17 2 * * *"
 
 permissions:
   contents: read
@@ -27,7 +31,7 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - name: Run the fast tier
-        run: bundle exec rspec --tag ~slow
+        run: bundle exec rspec --tag ~slow --tag ~nightly
 
   lint:
     name: RuboCop
@@ -163,3 +167,35 @@ jobs:
           '
       - name: Run the slow tier against both editions
         run: bundle exec rspec --tag slow
+
+  # The whole lexicon, every sense and every lemma, against what an outside reader recorded for the
+  # same edition. A hundred thousand senses take minutes, so this runs on the schedule the workflow
+  # names rather than on a change.
+  nightly:
+    name: Whole lexicon, both editions
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE_WITHOUT: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - name: Fetch Princeton WordNet 3.0 with the gem
+        shell: bash
+        env:
+          WORDS_DATA_DIR: ${{ runner.temp }}/words-data
+        run: |
+          bundle exec words data install princeton-3.0
+          echo "WORDS_WORDNET=$(bundle exec ruby -Ilib -rwords -e 'puts Words::Data.directory(Words::Data::RELEASES["princeton-3.0"])')" >> "$GITHUB_ENV"
+      - name: Fetch Open English WordNet 2025
+        shell: bash
+        run: |
+          curl -sSLo oewn.zip https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025.zip
+          mkdir -p "$RUNNER_TEMP/oewn"
+          unzip -q oewn.zip -d "$RUNNER_TEMP/oewn"
+          echo "WORDS_OEWN=$(dirname "$(find "$RUNNER_TEMP/oewn" -name data.noun | head -n 1)")" >> "$GITHUB_ENV"
+      - name: Run the nightly tier against both editions
+        run: bundle exec rspec --tag nightly

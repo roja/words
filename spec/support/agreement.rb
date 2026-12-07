@@ -19,7 +19,7 @@ module Agreement
   # The name this version gives each edition, as the golden files name them.
   EDITION_NAMES = { "princeton-3.0" => :princeton_30, "oewn-2025" => :oewn }.freeze
 
-module_function
+  module_function
 
   # Every term of a golden file whose answer differs, each as one line naming the term and the
   # attributes that differ.
@@ -77,7 +77,7 @@ module AgreementDetails
   # spells the lemma "3-D" as "3--d", and the key of that lemma reads "3-d".
   KEY_ESCAPES = { "-apos-" => "'", "-sol-" => "/", "-plus-" => "+" }.freeze
 
-module_function
+  module_function
 
   # What the gem answered that the reader did not, for one term, as a list of lines.
   def differences(expected, found)

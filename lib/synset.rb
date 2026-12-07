@@ -1,69 +1,32 @@
-# coding: utf-8
+# frozen_string_literal: true
 
 # local includes
-require File.join(File.dirname(__FILE__), 'relation.rb')
+require File.join(File.dirname(__FILE__), "relation.rb")
+require File.join(File.dirname(__FILE__), "words", "gloss.rb")
+require File.join(File.dirname(__FILE__), "words", "lexical_category.rb")
 
 module Words
 
+  # One sense of a word: the lemmas it holds, the definition and examples it carries, the sense
+  # keys its lemmas are named by, and the relations it has to other senses.
+  #
+  # A synset is built from one line of a dictionary's data file, and the id it was reached by.
+  # Numbers in the line are the file's: a word's lexical id is hexadecimal, and the count of senses
+  # it holds is written the same way.
   class Synset
 
-    SYNSET_TYPE_TO_SYMBOL = {"n" => :noun, "v" => :verb, "a" => :adjective, "r" => :adverb, "s" => :adjective_satallite }
-    SYNSET_TYPE_TO_NUMBER = { "n" => 1, "v" => 2, "a" => 3, "r" => 4, "s" => 5 }
+    SYNSET_TYPE_TO_SYMBOL = { "n" => :noun, "v" => :verb, "a" => :adjective, "r" => :adverb,
+                              "s" => :adjective_satallite }.freeze
+    SYNSET_TYPE_TO_NUMBER = { "n" => 1, "v" => 2, "a" => 3, "r" => 4, "s" => 5 }.freeze
 
     # The marker WordNet writes after a satellite adjective's lemma, which says where it stands
     # among the cluster it hangs from: (a), (p) or (ip).
     LEMMA_MARKER = /\((a|p|ip)\)\z/
 
-    NUM_TO_LEX = [{ :lex => :adj_all, :description => "all adjective clusters" },
-                  { :lex => :adj_pert, :description => "relational adjectives (pertainyms)" },
-                  { :lex => :adv_all, :description => "all adverbs" },
-                  { :lex => :noun_Tops, :description => "unique beginner for nouns" },
-                  { :lex => :noun_act, :description => "nouns denoting acts or actions" },
-                  { :lex => :noun_animal, :description => "nouns denoting animals" },
-                  { :lex => :noun_artifact, :description => "nouns denoting man-made objects" },
-                  { :lex => :noun_attribute, :description => "nouns denoting attributes of people and objects" },
-                  { :lex => :noun_body, :description => "nouns denoting body parts" },
-                  { :lex => :noun_cognition, :description => "nouns denoting cognitive processes and contents" },
-                  { :lex => :noun_communication, :description => "nouns denoting communicative processes and contents" },
-                  { :lex => :noun_event, :description => "nouns denoting natural events" },
-                  { :lex => :noun_feeling, :description => "nouns denoting feelings and emotions" },
-                  { :lex => :noun_food, :description => "nouns denoting foods and drinks" },
-                  { :lex => :noun_group, :description => "nouns denoting groupings of people or objects" },
-                  { :lex => :noun_location, :description => "nouns denoting spatial position" },
-                  { :lex => :noun_motive, :description => "nouns denoting goals" },
-                  { :lex => :noun_object, :description => "nouns denoting natural objects (not man-made)" },
-                  { :lex => :noun_person, :description => "nouns denoting people" },
-                  { :lex => :noun_phenomenon, :description => "nouns denoting natural phenomena" },
-                  { :lex => :noun_plant, :description => "nouns denoting plants" },
-                  { :lex => :noun_possession, :description => "nouns denoting possession and transfer of possession" },
-                  { :lex => :noun_process, :description => "nouns denoting natural processes" },
-                  { :lex => :noun_quantity, :description => "nouns denoting quantities and units of measure" },
-                  { :lex => :noun_relation, :description => "nouns denoting relations between people or things or ideas" },
-                  { :lex => :noun_shape, :description => "nouns denoting two and three dimensional shapes" },
-                  { :lex => :noun_state, :description => "nouns denoting stable states of affairs" },
-                  { :lex => :noun_substance, :description => "nouns denoting substances" },
-                  { :lex => :noun_time, :description => "nouns denoting time and temporal relations" },
-                  { :lex => :verb_body, :description => "verbs of grooming, dressing and bodily care" },
-                  { :lex => :verb_change, :description => "verbs of size, temperature change, intensifying, etc." },
-                  { :lex => :verb_cognition, :description => "verbs of thinking, judging, analyzing, doubting" },
-                  { :lex => :verb_communication, :description => "verbs of telling, asking, ordering, singing" },
-                  { :lex => :verb_competition, :description => "verbs of fighting, athletic activities" },
-                  { :lex => :verb_consumption, :description => "verbs of eating and drinking" },
-                  { :lex => :verb_contact, :description => "verbs of touching, hitting, tying, digging" },
-                  { :lex => :verb_creation, :description => "verbs of sewing, baking, painting, performing" },
-                  { :lex => :verb_emotion, :description => "verbs of feeling" },
-                  { :lex => :verb_motion, :description => "verbs of walking, flying, swimming" },
-                  { :lex => :verb_perception, :description => "verbs of seeing, hearing, feeling" },
-                  { :lex => :verb_possession, :description => "verbs of buying, selling, owning" },
-                  { :lex => :verb_social, :description => "verbs of political and social activities and events" },
-                  { :lex => :verb_stative, :description => "verbs of being, having, spatial relations" },
-                  { :lex => :verb_weather, :description => "verbs of raining, snowing, thawing, thundering" },
-                  { :lex => :adj_ppl, :description => "participial adjectives" }]
-
     # A question and an array for each relation type, defined once here rather than on the class
     # for every synset built: #hypernyms? asks whether a synset has such a relation, #hypernyms
     # answers them.
-    Relation::SYMBOL_TO_RELATION.keys.each do |relation_type|
+    Relation::SYMBOL_TO_RELATION.each_key do |relation_type|
 
       define_method("#{relation_type}s?") do
         relations(relation_type).any?
@@ -86,8 +49,8 @@ module Words
     def initialize(synset_id, wordnet_connection, homographs, synset_hash = nil)
 
       @wordnet_connection = wordnet_connection
-        @synset_hash = synset_hash || wordnet_connection.synset(synset_id)
-        @homographs = homographs
+      @synset_hash = synset_hash || wordnet_connection.synset(synset_id)
+      @homographs = homographs
 
     end
 
@@ -117,7 +80,7 @@ module Words
 
     def words_with_lexical_ids
 
-      @words_with_num ||= @synset_hash["words"].split('|').map { |entry| lemma_entry(entry) }
+      @words_with_lexical_ids ||= @synset_hash["words"].split("|").map { |entry| lemma_entry(entry) }
 
     end
 
@@ -154,7 +117,7 @@ module Words
 
     def lexical
 
-      NUM_TO_LEX[lexical_filenum.to_i]
+      LexicalCategory.for(lexical_filenum)
 
     end
 
@@ -174,15 +137,15 @@ module Words
 
     end
 
-    # The definition a gloss begins with, without the examples that may follow it. The data files
-    # put the examples in double quotes after the definition, and they do not always put a
-    # separator before the first of them, so the definition is what comes before the first quote,
-    # less the punctuation that held it.
+    # The definition a gloss begins with, without the examples that follow it. The data files put
+    # the examples in double quotes after the definition, and they do not always put a separator
+    # before the first of them, so the definition is read out of the gloss by the one reader of it
+    # that the comparison against another reader uses too.
     #
     # @return [String] The definition of the synset.
     def definition
 
-      @definition ||= gloss.to_s.split('"').first.to_s.sub(/[;,\s]+\z/, "")
+      @definition ||= Gloss.definition(gloss)
 
     end
 
@@ -197,13 +160,19 @@ module Words
     end
 
     # The sense keys of the synset, one for each lemma it holds, in the order the data file
-    # writes the lemmas. A dictionary that ships no sense index answers none.
+    # writes the lemmas. A key is built from the line the synset is read from, the way WordNet
+    # builds one: the lemma, the number of its part of speech, the lexicographer's file, the
+    # lemma's own id, and, for a satellite adjective, the lemma that it hangs from. A dictionary
+    # that ships no sense index answers none.
     #
     # @return [Array<String>] The sense keys, such as "mouse%1:05:00::".
     def sense_keys
 
-      keys = keys_for_words
-      @sense_keys ||= keys.compact
+      @sense_keys ||= if @wordnet_connection.ships_sense_index?
+                        words_with_lexical_ids.filter_map { |lemma| sense_key_of(lemma) }
+                      else
+                        []
+                      end
 
     end
 
@@ -214,7 +183,7 @@ module Words
     def sense_key(word)
 
       position = words.index { |each| each.casecmp?(word.to_s) }
-      position && keys_for_words[position]
+      position && sense_keys[position]
 
     end
 
@@ -240,11 +209,7 @@ module Words
 
     end
 
-    def homographs
-
-      @homographs
-
-    end
+    attr_reader :homographs
 
     def inspect
 
@@ -254,16 +219,8 @@ module Words
 
     def relations(type = :all)
 
-      @relations ||= @synset_hash["relations"].split('|').map { |relation| Relation.new(relation, self, @wordnet_connection) }
-
-        case
-        when Relation::SYMBOL_TO_RELATION.include?(type.to_sym)
-          @relations.select { |relation| relation.relation_type == type.to_sym }
-        when Relation::RELATION_TO_SYMBOL.include?(type.to_s)
-          @relations.select { |relation| relation.relation_type == Relation::RELATION_TO_SYMBOL[type.to_s] }
-        else
-          @relations
-        end
+      wanted = wanted_relation_type(type)
+      wanted.nil? ? all_relations : all_relations.select { |relation| relation.relation_type == wanted }
 
     end
 
@@ -283,13 +240,15 @@ module Words
 
     def to_s
 
-      @to_s ||= "#{synset_type.to_s.capitalize} including word(s): #{words.map { |word| '"' + word + '"' }.join(', ')} meaning: #{gloss}"
+      @to_s ||= "#{synset_type.to_s.capitalize} including word(s): #{words.map do |word|
+        "\"#{word}\""
+      end.join(', ')} meaning: #{gloss}"
 
     end
 
     alias word lemma
 
-  private
+    private
 
     # What is said the first time a program asks a sense for its evocations: that they are not
     # built here, and what a dictionary does publish about a sense's company.
@@ -300,11 +259,60 @@ module Words
 
     end
 
-    # The sense key of each lemma of the synset, in the order the data file writes them, with nil
-    # where the dictionary's sense index names none for a lemma.
-    def keys_for_words
+    # One lemma's sense key, in the shape the data line holds it: the lemma as the file spells it,
+    # the part of speech's number, the lexicographer's file, and the lemma's own id, which the file
+    # writes in hexadecimal. A satellite adjective's key names the adjective it hangs from. A
+    # synset whose line names a part of speech the files do not have answers no key, since the
+    # number its key would carry is the one the letter stands for.
+    def sense_key_of(lemma)
 
-      @keys_for_words ||= @wordnet_connection.sense_keys(synset_id, words)
+      type = SYNSET_TYPE_TO_NUMBER[@synset_hash["synset_type"]]
+      return nil if type.nil?
+
+      format("%<lemma>s%%%<type>d:%<file>02d:%<id>02d:%<head>s:%<head_id>s",
+             **key_fields(lemma, type)).downcase
+
+    end
+
+    # The parts of a sense key, by name, among them the lemma a satellite adjective hangs from.
+    def key_fields(lemma, type)
+
+      head = head_lemma
+
+      { lemma: lemma[:word].tr(" ", "_"), type: type, file: lexical_filenum.to_i,
+        id: lemma[:lexical_id].to_i(16), head: head ? head[:word].tr(" ", "_") : "",
+        head_id: head ? format("%02d", head[:lexical_id].to_i(16)) : "" }
+
+    end
+
+    # The first lemma of the adjective a satellite adjective is similar to, which its key names,
+    # or nil for a synset of another part of speech or one that hangs from nothing.
+    def head_lemma
+
+      return nil unless @synset_hash["synset_type"] == "s"
+      return @head_lemma if defined?(@head_lemma)
+
+      @head_lemma = relations(:similar_to).first&.destination&.words_with_lexical_ids&.first
+
+    end
+
+    def all_relations
+
+      @all_relations ||= @synset_hash["relations"].to_s.split("|").map do |relation|
+        Relation.new(relation, self, @wordnet_connection)
+      end
+
+    end
+
+    # The relation type a caller asked for, by its name or by the symbol the data files write. A
+    # type the dictionary has no name for asks for every relation.
+    def wanted_relation_type(type)
+
+      if Relation::SYMBOL_TO_RELATION.include?(type.to_sym)
+        type.to_sym
+      elsif Relation::RELATION_TO_SYMBOL.include?(type.to_s)
+        Relation::RELATION_TO_SYMBOL[type.to_s]
+      end
 
     end
 
@@ -322,7 +330,7 @@ module Words
 
       word, _, lexical_id = entry.rpartition(".")
       word, marker = split_marker(word)
-      { :word => word.gsub('_', ' '), :lexical_id => lexical_id, :marker => marker }
+      { word: word.tr("_", " "), lexical_id: lexical_id, marker: marker }
 
     end
 

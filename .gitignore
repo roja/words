@@ -23,6 +23,8 @@ nbproject
 
 ## PROJECT::SPECIFIC
 /data
+# A dictionary unpacked into a checkout, and the lock an install into it leaves beside it.
+/wordnet
 # The data gem's edition is fetched and unpacked when that gem is built, never committed.
 /words-data-oewn/data
 
@@ -33,3 +35,6 @@ nbproject
 
 ## BUILD OUTPUT
 tmp/
+
+# Mutation testing reports, kept out of the tree.
+.mutant/

@@ -22,6 +22,21 @@ RSpec.describe "the cost of a dictionary", :slow do
   let(:first_index_read_ms) { 10_000 }
   # A fraction of the 110 MB an open used to hold, and many times what it holds now.
   let(:open_memory_mb) { 40 }
+  # What two opens add to the memory of a process of their own, printed in megabytes. A second
+  # process is what makes this a measurement: memory an earlier example freed is still held by this
+  # one, and would hide what the opens took.
+  let(:two_opens_script) do
+    <<~'RUBY'
+      def held
+        File.read("/proc/self/status")[/VmRSS:\s+(\d+) kB/, 1].to_i / 1024.0
+      end
+
+      before = held
+      one = Words::Wordnet.new(:pure, ENV.fetch("WORDS_WORDNET"))
+      two = Words::Wordnet.new(:pure, ENV.fetch("WORDS_WORDNET"))
+      print (held - before).round(1)
+    RUBY
+  end
 
   before do
     skip "no WordNet dictionary: set WORDS_WORDNET to a directory of data files" unless dataset
@@ -41,22 +56,6 @@ RSpec.describe "the cost of a dictionary", :slow do
   # The memory this process holds, in megabytes, where the system reports it.
   def resident_megabytes
     File.read("/proc/self/status")[/VmRSS:\s+(\d+) kB/, 1].to_i / 1024.0
-  end
-
-  # What two opens add to the memory of a process of their own, printed in megabytes. A second
-  # process is what makes this a measurement: memory an earlier example freed is still held by this
-  # one, and would hide what the opens took.
-  let(:two_opens_script) do
-    <<~'RUBY'
-      def held
-        File.read("/proc/self/status")[/VmRSS:\s+(\d+) kB/, 1].to_i / 1024.0
-      end
-
-      before = held
-      one = Words::Wordnet.new(:pure, ENV.fetch("WORDS_WORDNET"))
-      two = Words::Wordnet.new(:pure, ENV.fetch("WORDS_WORDNET"))
-      print (held - before).round(1)
-    RUBY
   end
 
   def memory_of_two_opens

@@ -1,0 +1,3 @@
+# The fixture dictionary is data, read by byte offset: a line ending converted on checkout would
+# move every synset past it, so these files are kept exactly as they are committed.
+spec/fixtures/wordnet/** -text

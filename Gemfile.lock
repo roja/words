@@ -57,6 +57,16 @@ GEM
       parser (>= 3.3.7.2)
       prism (>= 1.7)
       racc
+    rubocop-packaging (0.6.0)
+      lint_roller (~> 1.1.0)
+      rubocop (>= 1.72.1, < 2.0)
+    rubocop-performance (1.27.0)
+      lint_roller (~> 1.1)
+      rubocop (>= 1.89.0, < 2.0)
+      rubocop-ast (>= 1.47.1, < 2.0)
+    rubocop-rspec (3.11.0)
+      lint_roller (~> 1.1)
+      rubocop (~> 1.92)
     ruby-progressbar (1.13.0)
     unicode-display_width (3.3.0)
       unicode-emoji (~> 4.3)
@@ -80,6 +90,9 @@ DEPENDENCIES
   rake (~> 13.0)
   rspec (~> 3.13)
   rubocop (~> 1.0)
+  rubocop-packaging (~> 0.5)
+  rubocop-performance (~> 1.20)
+  rubocop-rspec (~> 3.0)
   words!
 
 BUNDLED WITH

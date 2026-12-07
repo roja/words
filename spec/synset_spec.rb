@@ -32,6 +32,15 @@ RSpec.describe Words::Synset do
       expect(words.synset("n99999999")).to be_nil
     end
 
+    # An id whose offset lands in the notice at the head of a data file names no synset: the line
+    # read there is the licence, and answering it would answer with the notice's words.
+    it "returns nil for an id that lands in the notice at the head of a data file" do
+      expect(words.synset("n00000001")).to be_nil
+      expect(words.synset("a00000001")).to be_nil
+      expect(words.synset("v00000001")).to be_nil
+      expect(words.synset("r00000001")).to be_nil
+    end
+
     it "returns nil for an id that is not a synset id at all" do
       expect(words.synset("not a synset")).to be_nil
       expect(words.synset("")).to be_nil
@@ -99,6 +108,66 @@ RSpec.describe Words::Synset do
     end
   end
 
+  # A synset is built from the line a connector read, so a line the files never write still has to
+  # answer rather than raise: a part of speech the files have no number for names no key, and a
+  # connector that keeps no relations answers an empty list.
+  describe "the sense keys of a synset whose line names what the files do not" do
+    def synset_of_type(type, relations = "")
+      described_class.new("n02139199", words.wordnet_connection, nil,
+                          { "synset_id" => "n02139199", "lexical_filenum" => "05",
+                            "synset_type" => type, "words" => "bat.0", "relations" => relations,
+                            "gloss" => "a turn trying to get a hit" })
+    end
+
+    it "answers no key for a part of speech the files have no number for" do
+      expect(synset_of_type("x").sense_keys).to eq []
+    end
+
+    it "holds no relation where its line names none" do
+      expect(synset_of_type("n", nil).relations).to eq []
+      expect(synset_of_type("n", nil).hypernyms?).to be false
+    end
+
+    it "refuses to say whether the dictionary ships a sense index while closed" do
+      words.close!
+
+      expect { words.wordnet_connection.ships_sense_index? }
+        .to raise_error(Words::NoWordnetConnection)
+    end
+  end
+
+  # A sense key is built from the line the synset is read from, which is where WordNet writes the
+  # lemma, the lexicographer's file and the lemma's own id, so a sense index that names no key for
+  # one lemma leaves the synset's keys whole rather than leaving a nil in the list.
+  describe "the sense keys of a synset its sense index names one key of" do
+    # A copy of the fixture with one lemma's line taken out of its sense index.
+    def dictionary_without_key(lemma)
+      Dir.mktmpdir("words-without-key") do |directory|
+        source = File.expand_path("fixtures/wordnet", __dir__)
+        FileUtils.cp_r("#{source}/.", directory)
+        %w[noun verb adj adv].each { |pos| PaddedDictionary.pad(File.join(directory, "data.#{pos}")) }
+        index = File.join(directory, "index.sense")
+        kept = File.readlines(index, chomp: true).reject { |line| line.start_with?("#{lemma}%") }
+        File.write(index, kept.map { |line| "#{line}\n" }.join)
+        yield directory
+      end
+    end
+
+    it "answers a key for every lemma the line names, and no nil" do
+      dictionary_without_key("chiropteran") do |directory|
+        held = Words::Wordnet.new(:pure, directory)
+        synset = held.synset("n02139199")
+
+        expect(synset.words).to eq %w[bat chiropteran]
+        expect(synset.sense_keys).to eq %w[bat%1:05:00:: chiropteran%1:05:00::]
+        expect(synset.sense_keys).not_to include nil
+        expect(synset.sense_key("chiropteran")).to eq "chiropteran%1:05:00::"
+      ensure
+        held&.close!
+      end
+    end
+  end
+
   describe "what a synset says it means" do
     it "reports the definition on its own" do
       expect(words.synset("n00458456").definition).to eq "(baseball) a turn trying to get a hit"
@@ -152,6 +221,33 @@ RSpec.describe Words::Synset do
       expect(synset.definition).to eq "set down according to a plan:"
       expect(synset.examples).to eq ["a carefully laid table with places set for four people",
                                      "stones laid in a pattern"]
+    end
+
+    # A gloss that names its example and then says who wrote it leaves the attribution after the
+    # quote, and a definition does not carry the name of the person it was quoted from.
+    it "drops an attribution the data file writes after an example" do
+      synset = synset_with_gloss("complete change in character or condition; " \
+                                 '"the change of a substance into another"; - Henry Miller')
+
+      expect(synset.definition).to eq "complete change in character or condition"
+    end
+
+    # Some glosses quote a word inside brackets, and the word is quoted rather than said, so it
+    # goes with the examples. What the file leaves of the bracket stays, as WordNet's own reader
+    # answers it.
+    it "leaves a phrase a gloss quotes inside brackets with its examples" do
+      synset = synset_with_gloss("significant progress (especially in the phrase " \
+                                 '"make a dent")')
+
+      expect(synset.definition).to eq "significant progress (especially in the phrase )"
+      expect(synset.examples).to eq ["make a dent"]
+    end
+
+    it "ends a definition at a quote the data file left unpaired" do
+      synset = synset_with_gloss("not wearing a jacket; " \
+                                 '"a man in shirt sleeves means you are not wearing anything')
+
+      expect(synset.definition).to eq "not wearing a jacket"
     end
 
     it "still reports the whole gloss, which is what it always did" do

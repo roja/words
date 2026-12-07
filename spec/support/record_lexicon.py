@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Record what an outside reader answers for a whole WordNet dictionary.
+
+The suite compares a dictionary against this recording rather than against the reader itself,
+because the reader is Python and the dictionary is a hundred thousand senses. Nothing of the
+dictionary is copied into the repository: each block of answers is reduced to a digest, and
+`spec/lexicon_spec.rb` computes the same digests from this gem and names the block that differs.
+
+Usage, with NLTK and a dictionary of the edition wanted:
+
+    python3 spec/support/record_lexicon.py --dictionary DIR --edition princeton-3.0 \\
+        --out spec/fixtures/golden/lexicon-princeton-3.0.json
+
+The dictionary directory is the one holding data.noun and index.sense. NLTK's own data directory
+lookup is not used: the reader is pointed at the files given, so the recording is of that edition.
+Three things NLTK needs are not in every release: a `lexnames` file (the standard list, carried by
+any WordNet distribution), a `cntlist.rev` (absent where the edition carries no counts, which an
+empty file says), and a directory nothing but its owner can write.
+
+A digest covers `SYNSET_BLOCK` sense lines, then `LEMMA_BLOCK` lemma lines, and each line is the
+one `spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a field by \\x1f.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+
+SYNSET_BLOCK = 500
+LEMMA_BLOCK = 1000
+FILES = ["noun", "verb", "adj", "adv"]
+FIELD = "\t"
+ENTRY = "\x1f"
+READER = "NLTK 3.10.4 WordNetCorpusReader"
+
+
+def definition_of(text):
+    """The definition a gloss gives: no examples quoted after it, no names they were quoted from.
+
+    The same rule `Words::Gloss.definition` applies, to the answer the reader gives, which is the
+    gloss with its examples already taken out.
+    """
+    text = re.sub(r'"[^"]*"', "", text or "")
+    if '"' in text:
+        text = text.split('"')[0]
+    while True:
+        stripped = re.sub(r"(?:[;,:]\s*)+-\s*[^;]*", "", text)
+        if stripped == text:
+            return text.rstrip(" \t\r\n\f\v;,\"'(")
+        text = stripped
+
+
+def sense_ids(directory):
+    """Every sense a dictionary holds, as type letter and offset, in the order of its data files."""
+    ids = []
+    for part in FILES:
+        path = os.path.join(directory, "data." + part)
+        if not os.path.exists(path):
+            continue
+        with open(path, "rb") as handle:
+            for line in handle:
+                fields = line.split()
+                if len(fields) < 3 or not fields[0].decode().isdigit() or len(fields[0]) != 8:
+                    continue
+                ids.append(fields[2].decode() + fields[0].decode())
+    return sorted(ids)
+
+
+def index_lemmas(directory):
+    """Every lemma the index files name, once each, in the spelling the index writes it."""
+    lemmas = set()
+    for part in FILES:
+        path = os.path.join(directory, "index." + part)
+        if not os.path.exists(path):
+            continue
+        with open(path, "rb") as handle:
+            for line in handle:
+                fields = line.split()
+                if len(fields) > 1:
+                    lemmas.add(fields[0].decode())
+    return sorted(lemmas)
+
+
+def synset_line(identifier, synset):
+    lemmas = [lemma.name().replace("_", " ") for lemma in synset.lemmas()]
+    keys = [lemma.key() for lemma in synset.lemmas()]
+    return FIELD.join([
+        identifier,
+        definition_of(synset.definition()),
+        ENTRY.join(lemmas),
+        ENTRY.join(keys),
+        ENTRY.join(synset.examples()),
+    ])
+
+
+def pos_letter(part):
+    """The letter a lemma's senses are compared under: a satellite adjective is an adjective."""
+    return "a" if part == "s" else part
+
+
+def lemma_line(lemma, senses):
+    ids = ",".join(sorted(set(senses["ids"])))
+    return FIELD.join([lemma, ids, str(senses["count"])])
+
+
+def digests(lines, size):
+    return [
+        hashlib.sha256(("\n".join(block) + "\n").encode()).hexdigest()
+        for block in (lines[start:start + size] for start in range(0, len(lines), size))
+    ]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dictionary", required=True, help="directory holding data.noun and index.sense")
+    parser.add_argument("--edition", required=True, help="the edition, as the fixture names it")
+    parser.add_argument("--out", required=True, help="where to write the digest file")
+    parser.add_argument("--lines", help="where to write the lines themselves, to read a block that differs")
+    arguments = parser.parse_args()
+
+    import nltk.data
+    from nltk.corpus.reader.wordnet import WordNetCorpusReader
+
+    # Recent NLTK reads only from the directories it is told about, so the one given is named to it
+    # before the reader is pointed at it.
+    directory = os.path.abspath(arguments.dictionary)
+    nltk.data.path.insert(0, directory)
+
+    reader = WordNetCorpusReader(directory, None)
+
+    located = {}
+    for synset in reader.all_synsets():
+        part = synset.pos()
+        located["%s%08d" % (part, synset.offset())] = synset
+
+    sense_lines = [synset_line(identifier, located[identifier]) for identifier in sense_ids(arguments.dictionary)
+                   if identifier in located]
+
+    senses = {}
+    for synset in located.values():
+        for lemma in synset.lemmas():
+            name = lemma.name().lower().replace(" ", "_")
+            entry = senses.setdefault(name, {"ids": [], "count": 0})
+            entry["ids"].append("%s%08d" % (pos_letter(synset.pos()), synset.offset()))
+            entry["count"] += lemma.count()
+
+    lemma_lines = [lemma_line(lemma, senses[lemma]) for lemma in index_lemmas(arguments.dictionary)
+                   if lemma in senses]
+
+    recorded = {
+        "edition": arguments.edition,
+        "reader": READER,
+        "synsets": {
+            "count": len(sense_lines),
+            "block": SYNSET_BLOCK,
+            "digests": digests(sense_lines, SYNSET_BLOCK),
+        },
+        "lemmas": {
+            "count": len(lemma_lines),
+            "block": LEMMA_BLOCK,
+            "digests": digests(lemma_lines, LEMMA_BLOCK),
+        },
+    }
+
+    if arguments.lines:
+        with open(arguments.lines, "w") as handle:
+            for line in sense_lines:
+                handle.write(line + "\n")
+            for line in lemma_lines:
+                handle.write(line + "\n")
+
+    with open(arguments.out, "w") as handle:
+        json.dump(recorded, handle, indent=1, sort_keys=True)
+        handle.write("\n")
+
+    print("%s: %d senses, %d lemmas, %s" % (arguments.edition, len(sense_lines), len(lemma_lines),
+                                            arguments.out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
