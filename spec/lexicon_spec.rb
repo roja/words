@@ -3,7 +3,8 @@
 require "json"
 
 # The whole lexicon, against an outside reader: every sense of the dictionary and every lemma its
-# index names, compared with what NLTK 3.10.4's `WordNetCorpusReader` answered over the same files.
+# index names, compared with what NLTK 3.10.4's `WordNetCorpusReader` answered over the same files,
+# and every sense's count against a reading of the dictionary's own `index.sense`.
 # The reader's answers are recorded as a digest of each block of them (`spec/support/lexicon.rb`,
 # and `spec/support/record_lexicon.py` to record them again), so a disagreement names the block and
 # the senses it is in rather than only that something differs.
@@ -40,12 +41,9 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
 
       # Every lemma the index names, by the senses a lookup of it answers: the reader is asked the
       # same question, with its morphology on, so a word that is an inflection of another answers
-      # both. How often a word was tagged is not part of the line, and this tier no longer covers
-      # it: one word may be reached through more than one base form, and which count such a word is
-      # given is a rule of the dictionary's rather than a reading of its files. Counts are compared
-      # by `spec/frequency_lookup_spec.rb`, over the words it records and the senses' own totals,
-      # which is a smaller population than the whole lexicon; a count for a word outside it is
-      # compared by nothing.
+      # both. How often a word was tagged is not part of the line: one word may be reached through
+      # more than one base form, and which count such a word is given is a rule of the dictionary's
+      # rather than a reading of its files.
       it "answers every lemma as the reader answers it" do
         words = Words::Wordnet.new(:pure, dataset)
         lines = Lexicon.lemma_lines(words, dataset).to_a
@@ -54,6 +52,24 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
         expect(disagreements).to be_empty,
                                  "#{disagreements.length} block(s) of #{recorded['lemmas']['digests'].length} " \
                                  "disagree with #{recorded['reader']} on #{recorded['edition']}:\n" \
+                                 "#{disagreements.first(20).join("\n")}"
+      ensure
+        words&.close!
+      end
+
+      # How often every sense was tagged, against a reading of the dictionary's own `index.sense`:
+      # the file names each sense with the count it holds, and a sense's count is those of its
+      # senses added up. It is the whole index rather than a word list, and it is the reading that
+      # is compared here: which count a word is given when it is reached through another base form
+      # stays with `spec/frequency_lookup_spec.rb` and the words it records.
+      it "counts every sense as the dictionary's own index counts it" do
+        words = Words::Wordnet.new(:pure, dataset)
+        lines = Lexicon.count_lines(words, dataset).to_a
+        disagreements = Lexicon.differences(recorded.fetch("counts"), lines, label: "count")
+
+        expect(disagreements).to be_empty,
+                                 "#{disagreements.length} block(s) of #{recorded['counts']['digests'].length} " \
+                                 "disagree with #{recorded['edition']}'s own index.sense:\n" \
                                  "#{disagreements.first(20).join("\n")}"
       ensure
         words&.close!

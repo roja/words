@@ -17,14 +17,21 @@ Three things NLTK needs are not in every release: a `lexnames` file (the standar
 any WordNet distribution), a `cntlist.rev` (absent where the edition carries no counts, which an
 empty file says), and a directory nothing but its owner can write.
 
-A digest covers `SYNSET_BLOCK` sense lines, then `LEMMA_BLOCK` lemma lines, and each line is the
-one `spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a field by \\x1f.
+A digest covers `SYNSET_BLOCK` sense lines, `LEMMA_BLOCK` lemma lines, or `COUNT_BLOCK` count lines,
+and each line is the one `spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a
+field by \\x1f.
 
 A lemma line is the answer to the lookup a program makes, which is the reader's own lookup with its
-morphology on: the senses a word is in, and the senses of the word it is an inflection of. How often
-a word was tagged is compared by `spec/frequency_lookup_spec.rb` against its own recording, because
-one word may be reached through more than one base form and the count of the word asked for is a
-rule of its own rather than a reading of the dictionary.
+morphology on: the senses a word is in, and the senses of the word it is an inflection of.
+
+A count line is a reading of the dictionary's own `index.sense`, which names every sense with the
+number of times it was tagged in the semantic concordance: one line for each sense the data files
+name, holding the counts of the senses naming it added up, and nothing where no key counted one,
+which is the gem's nil. It needs no reader, so it is recorded from the file alone. It is the reading
+that is checked here, not the rule by which a word reached through another base form is given a
+count: `find("bagging")` answers its noun sense from its own entry and its verb senses from `bag`,
+and a recorder that applied that rule would only be a second copy of it. A word's count is compared
+by `spec/frequency_lookup_spec.rb`, over the words it records.
 
 The reader adds a noun rule the dictionary's own morphological rules do not have, which answers a
 word of its own making: it reaches `graf` for `graves`, a word the dictionary does not hold. The
@@ -41,6 +48,7 @@ import sys
 
 SYNSET_BLOCK = 500
 LEMMA_BLOCK = 1000
+COUNT_BLOCK = 500
 FILES = ["noun", "verb", "adj", "adv"]
 FIELD = "\t"
 ENTRY = "\x1f"
@@ -118,6 +126,38 @@ def lemma_line(lemma, reader):
     return FIELD.join([lemma, ",".join(ids)])
 
 
+def count_lines(directory):
+    """The line one sense is compared by for its count: its id, and how often its senses were tagged.
+
+    A reading of the dictionary's own `index.sense`, over the senses the data files name, so that a
+    sense whose key the index does not hold answers nothing either side. A satellite adjective is
+    compared under the adjectives' letter, which is the letter the data file and the gem both reach
+    it by.
+    """
+    reading = {}
+    path = os.path.join(directory, "index.sense")
+    if os.path.exists(path):
+        with open(path, "rb") as handle:
+            for line in handle:
+                fields = line.split()
+                if len(fields) < 4:
+                    continue
+                key, offset = fields[0].decode(), fields[1].decode()
+                part = key.split("%")[1][0]
+                # The first digit of a sense key names the part of speech: 5 is a satellite
+                # adjective, which is compared with the adjectives.
+                letter = {"1": "n", "2": "v", "3": "a", "4": "r", "5": "a"}.get(part)
+                if letter is None:
+                    continue
+                identifier = letter + offset
+                reading[identifier] = reading.get(identifier, 0) + int(fields[3])
+
+    identifiers = sorted({pos_letter(identifier[0]) + identifier[1:]
+                          for identifier in sense_ids(directory)})
+    return [FIELD.join([identifier, str(reading[identifier]) if reading.get(identifier) else ""])
+            for identifier in identifiers]
+
+
 def digests(lines, size):
     return [
         hashlib.sha256(("\n".join(block) + "\n").encode()).hexdigest()
@@ -159,6 +199,8 @@ def main():
 
     lemma_lines = [lemma_line(lemma, reader) for lemma in index_lemmas(arguments.dictionary)]
 
+    counts = count_lines(arguments.dictionary)
+
     recorded = {
         "edition": arguments.edition,
         "reader": READER,
@@ -172,6 +214,11 @@ def main():
             "block": LEMMA_BLOCK,
             "digests": digests(lemma_lines, LEMMA_BLOCK),
         },
+        "counts": {
+            "count": len(counts),
+            "block": COUNT_BLOCK,
+            "digests": digests(counts, COUNT_BLOCK),
+        },
     }
 
     if arguments.lines:
@@ -180,13 +227,15 @@ def main():
                 handle.write(line + "\n")
             for line in lemma_lines:
                 handle.write(line + "\n")
+            for line in counts:
+                handle.write(line + "\n")
 
     with open(arguments.out, "w") as handle:
         json.dump(recorded, handle, indent=1, sort_keys=True)
         handle.write("\n")
 
-    print("%s: %d senses, %d lemmas, %s" % (arguments.edition, len(sense_lines), len(lemma_lines),
-                                            arguments.out))
+    print("%s: %d senses, %d lemmas, %d counts, %s" % (arguments.edition, len(sense_lines),
+                                                       len(lemma_lines), len(counts), arguments.out))
     return 0
 
 
