@@ -131,7 +131,7 @@ module Words
     # @param [String] synset_id The id of the synset.
     # @return [Array<Hash>] The senses, each with its key, its number and its count.
     def senses(synset_id)
-      by_synset.fetch([letter_of(synset_id), offset_of(synset_id)], []).sort_by { |sense| sense["number"] }
+      table.senses(letter_of(synset_id), offset_of(synset_id))
     end
 
     # The number of times the senses of a synset were tagged in the semantic concordance.
@@ -172,70 +172,14 @@ module Words
       LETTER_OF.fetch(synset_id.to_s[0, 1]) { synset_id.to_s[0, 1] }
     end
 
-    # The senses of the dictionary, by the pair each is kept under, read the first time one is
-    # asked for. A program that looks words up and reads their glosses never asks for a sense key or
-    # a count, and so never pays for the read of a file of seven megabytes.
+    # The table this index reads, built from the dictionary the first time a sense is asked for and
+    # kept beside the lookup index, so that a program that opens the same dictionary again reads a
+    # copy of it rather than the whole of index.sense. A program that looks words up and reads their
+    # glosses never asks for a sense key or a count, and so never pays for either.
     #
-    # @return [Hash] The senses, by part of speech letter and offset.
-    def by_synset
-      @by_synset ||= begin
-        table = read
-        fill_counts(table)
-        table
-      end
-    end
-
-    def read
-      path = File.join(@directory, "index.sense")
-      return {} unless File.exist?(path)
-
-      File.readlines(path, chomp: true).each_with_object({}) do |line, table|
-        sense = self.class.parse_line(line)
-        next if sense.nil?
-
-        (table[kept_under(sense["key"], line.split[1])] ||= []) << sense
-      end
-    end
-
-    # The synset a sense belongs to, as the pair its senses are kept under: the letter of the part
-    # of speech its key names, and the offset of the line it sits at.
-    def kept_under(key, offset)
-      [LETTER_OF[self.class.pos_of(key)], offset.to_i]
-    end
-
-    # Fills in the counts an edition's own sense index does not carry, from the cntlist beside it.
-    #
-    # Open English WordNet writes every count as zero, and has no concordance of its own; the counts
-    # Princeton holds for its senses travel in a cntlist, in Princeton's own shape, carried across by
-    # sense key. A count the index already holds is never replaced, so this can only add what the
-    # edition lacks, and a sense no cntlist names keeps the count its index gives.
-    def fill_counts(table)
-      path = File.join(@directory, "cntlist")
-      return unless File.exist?(path)
-
-      counts = counts_in(path)
-      return if counts.empty?
-
-      table.each_value { |senses| senses.each { |sense| fill(sense, counts) } }
-    end
-
-    # The counts a cntlist holds, by sense key.
-    def counts_in(path)
-      counts = {}
-      File.foreach(path) do |line|
-        count, key, = line.split
-        counts[key] = count.to_i if key
-      end
-      counts
-    end
-
-    # A sense whose index gives no count takes the one the cntlist carries for it, and a sense the
-    # cntlist does not name keeps the count its index gives.
-    def fill(sense, counts)
-      return unless sense["count"].zero?
-
-      carried = counts[sense["key"]]
-      sense["count"] = carried if carried
+    # @return [SenseTable] The table.
+    def table
+      @table ||= SenseTable.open(@directory)
     end
 
   end

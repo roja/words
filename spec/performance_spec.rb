@@ -6,7 +6,8 @@
 #
 # Before version 1.0 read the sense index on first use, opening a dictionary read all seven
 # megabytes of it and held about 110 MB: 2.1 s for the open on this machine, and 2.0 s for the
-# next one in the same process. It is now about 60 ms and 30 ms, and about 2 MB each.
+# next one in the same process. It is now 0.3 to 0.6 s the first time in a process and tens of ms
+# after that, and two opens add about 3.4 MB.
 RSpec.describe "the cost of a dictionary", :slow do
   let(:dataset) { RSpec.configuration.wordnet_dataset }
 
@@ -17,8 +18,9 @@ RSpec.describe "the cost of a dictionary", :slow do
   # A word the connection has answered already is read out of what it remembers: a hash read,
   # which is microseconds, so a repeat that costs an index read of 2 ms stands out.
   let(:repeat_lookup_ms) { 0.5 }
-  # The read of the whole sense index, which the README states as 1.8 to 2.5 s: a ceiling of four
-  # times that, against the 2.1 s it cost at open before.
+  # The first read of the sense index, which builds a table once for each dictionary and leaves a
+  # copy of it: the README states about a second for the build and under 10 ms in every process
+  # after it. This ceiling is wide, against the 2.1 s a read of the whole index cost at open.
   let(:first_index_read_ms) { 10_000 }
   # A fraction of the 110 MB an open used to hold, and many times what it holds now.
   let(:open_memory_mb) { 40 }
@@ -87,9 +89,9 @@ RSpec.describe "the cost of a dictionary", :slow do
     expect(memory_of_two_opens).to be < open_memory_mb
   end
 
-  # The README states the first lookup of a word as 3 to 6 ms and the read of the sense index as 1.8
-  # to 2.5 s once. Both are ceilings here, wide enough for a busy machine and narrow enough to catch
-  # a read of the index at open, which took 2.1 s.
+  # The README states the first lookup of a word as 0.8 to 2.7 ms and the build of the sense index
+  # as about a second once. Both are ceilings here, wide enough for a busy machine and narrow enough
+  # to catch a read of the index at open, which took 2.1 s.
   it "answers a word it has not met, and reads the sense index once for all of them" do
     words = Words::Wordnet.new(:pure, dataset)
     words.find("mouse")

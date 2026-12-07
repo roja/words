@@ -33,6 +33,18 @@ RSpec.describe Words::SenseIndex do
         .to eq %w[at-bat%1:04:00:: bat%1:04:00::]
     end
 
+    # A synset's lemmas usually share their sense number, so the number cannot order them. The
+    # senses come back in the order the index file holds them, which is what a reader that scans
+    # the file answers, rather than in the order the table's own sort would put them.
+    it "keeps a synset's senses in the order the index file holds them" do
+      shared = index_with(["zebra%1:05:00:: 00001740 1 9\n",
+                           "aardvark%1:05:00:: 00001740 1 0\n",
+                           "mule%1:05:00:: 00001740 1 4\n"])
+
+      expect(shared.senses("n00001740").map { |sense| sense["key"] })
+        .to eq %w[zebra%1:05:00:: aardvark%1:05:00:: mule%1:05:00::]
+    end
+
     it "reads a satellite adjective's key, which names the head it hangs from" do
       expect(index.senses("s00020103").map { |sense| sense["key"] })
         .to eq %w[outback%5:00:00:inaccessible:00 remote%5:00:00:inaccessible:00]
@@ -206,6 +218,99 @@ RSpec.describe Words::SenseIndex do
     it "counts a word once in each part of speech it is used in" do
       expect(words.find("dog").frequency(:noun)).to eq 42
       expect(words.find("dog").frequency(:verb)).to eq 2
+    end
+  end
+
+  # The table a dictionary's senses are read from is built once and kept beside the lookup index, so
+  # a program that opens the same dictionary again reads a copy of the table rather than the whole of
+  # index.sense, which is seven megabytes of lines on Princeton WordNet 3.0.
+  describe "the copy of the table it keeps" do
+    let(:mouse) { [{ "key" => "mouse%1:05:00::", "number" => 1, "count" => 14 }] }
+
+    def dictionary_of_its_own
+      Dir.mktmpdir("words-sense-copy").tap do |dir|
+        FileUtils.cp_r("#{fixture}/.", dir)
+        (@temporary ||= []) << dir
+      end
+    end
+
+    def with_cache_dir(value = nil)
+      original = ENV.fetch("WORDS_CACHE_DIR", nil)
+      dir = value || Dir.mktmpdir("words-sense-copy-cache")
+      (@temporary ||= []) << dir if value.nil?
+      ENV["WORDS_CACHE_DIR"] = dir
+      yield dir
+    ensure
+      ENV["WORDS_CACHE_DIR"] = original
+    end
+
+    # A process that opens the dictionary again holds none of the indexes this one has read.
+    def starting_again
+      described_class.instance_variable_get(:@open).clear
+    end
+
+    it "answers a later reader from the copy it kept rather than reading the index again" do
+      dir = dictionary_of_its_own
+
+      with_cache_dir do |cache|
+        expect(described_class.open(dir).senses("n02330245")).to eq mouse
+        copies = Dir.children(cache)
+        expect(copies.size).to eq 1
+        kept = File.join(cache, copies.first)
+        built_at = File.mtime(kept)
+
+        starting_again
+        expect(described_class.open(dir).senses("n02330245")).to eq mouse
+        expect(File.mtime(kept)).to eq built_at
+      end
+    end
+
+    # A copy is named for the files it was built from, and that name is not a guarantee: a file can be
+    # replaced by one of the same size at the same moment. The copy is therefore checked against the
+    # index that is there before it is used, and one that no longer describes it is built again.
+    it "builds the table again when the copy no longer describes the index it was built from" do
+      dir = dictionary_of_its_own
+
+      with_cache_dir do |cache|
+        expect(described_class.open(dir).senses("n02330245")).to eq mouse
+        copies = Dir.children(cache)
+
+        path = File.join(dir, "index.sense")
+        stat = File.stat(path)
+        File.write(path, "beast%1:05:00:: 02330245 1 3\n".ljust(stat.size))
+        File.utime(stat.atime, stat.mtime, path)
+
+        starting_again
+        expect(described_class.open(dir).senses("n02330245").map { |sense| sense["key"] })
+          .to eq %w[beast%1:05:00::]
+        expect(Dir.children(cache)).to eq copies
+      end
+    end
+
+    # One copy is kept for each dictionary, so a table built again replaces the copy it left rather
+    # than adding a second one: a copy named for the files it was built from would be named afresh
+    # whenever a file changed, and the copy before it would stay in the cache for good.
+    it "keeps one copy for a dictionary whose index has changed, not one for each change" do
+      dir = dictionary_of_its_own
+
+      with_cache_dir do |cache|
+        expect(described_class.open(dir).senses("n02330245")).to eq mouse
+        File.write(File.join(dir, "index.sense"), "beast%1:05:00:: 02330245 1 3\n")
+
+        starting_again
+        expect(described_class.open(dir).senses("n02330245").map { |sense| sense["key"] })
+          .to eq %w[beast%1:05:00::]
+        expect(Dir.children(cache).size).to eq 1
+      end
+    end
+
+    # A program that keeps no cache of its own still reads the table, and reads the whole index for it.
+    it "answers without keeping a copy when WORDS_CACHE_DIR is empty" do
+      dir = dictionary_of_its_own
+
+      with_cache_dir("") do
+        expect(described_class.open(dir).senses("n02330245")).to eq mouse
+      end
     end
   end
 end
