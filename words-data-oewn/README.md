@@ -19,7 +19,10 @@ cd words-data-oewn && gem build words-data-oewn.gemspec
 
 ## Licences
 
-Open English WordNet 2025 is licensed CC BY 4.0; its attribution is in `NOTICE.txt` beside the data.
-The tag counts come from Princeton WordNet 3.0, whose licence travels with them in
-`LICENSE-princeton`. A sense Princeton holds no count for answers zero, as it does on the
-Princeton edition.
+Open English WordNet 2025 is licensed CC BY 4.0; its attribution is in `NOTICE.txt` beside the data,
+which also says how far the counts reach. The tag counts come from Princeton WordNet 3.0, whose
+licence travels with them in `LICENSE-princeton`. The edition's own `index.sense` writes a count of
+zero for every sense, because it ships no `cntlist`; a sense the carried counts do not reach answers
+none, which is what a word's frequency is on the Princeton edition too where it holds no count. How
+many senses carry one is written into `NOTICE.txt` when the gem is built, and `words-data-oewn/build`
+prints it.

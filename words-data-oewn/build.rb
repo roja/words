@@ -29,18 +29,6 @@ module Build
   PRINCETON_URL = "https://wordnetcode.princeton.edu/3.0/WordNet-3.0.tar.gz"
   PRINCETON_SHA256 = "640db279c949a88f61f851dd54ebbb22d003f8b90b85267042ef85a3781d3a52"
 
-  NOTICE = <<~NOTICE
-    Open English WordNet 2025, unpacked for the words gem.
-
-    Open English WordNet 2025, release 2025-edition, from
-    https://github.com/globalwordnet/english-wordnet, licensed under Creative Commons Attribution
-    4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/.
-
-    The sense tag counts in cntlist are carried across from Princeton WordNet 3.0 by sense key.
-    Princeton WordNet 3.0, Copyright 2006 by Princeton University. All rights reserved. Its licence
-    is reproduced verbatim in LICENSE-princeton beside this notice.
-  NOTICE
-
   module_function
 
   def main(arguments)
@@ -56,7 +44,7 @@ module Build
     archive.unpack(edition, out)
     princeton = options[:princeton] || princeton_in(scratch)
     counts = carry(princeton, out)
-    notices(princeton, out)
+    notices(princeton, out, counts)
     report(out, counts)
   end
 
@@ -89,10 +77,35 @@ module Build
   end
 
   # The edition ships no licence file of its own, and Princeton's terms travel with the counts, so
-  # both notices are written here and both travel inside the gem.
-  def notices(princeton, out)
-    File.write(File.join(out, "NOTICE.txt"), NOTICE)
+  # both notices are written here and both travel inside the gem. How far the counts reach is
+  # written into the notice, because a reader of it holds the gem rather than the program that
+  # counts them.
+  def notices(princeton, out, counts)
+    File.write(File.join(out, "NOTICE.txt"), notice(counts))
     FileUtils.cp(licence_in(princeton), File.join(out, "LICENSE-princeton"))
+  end
+
+  # A count a person reads: the figures the notice gives are large, and a separator is what makes
+  # one readable.
+  def with_commas(number)
+    number.to_s.reverse.scan(/\d{1,3}/).join(",").reverse
+  end
+
+  def notice(counts)
+    <<~NOTICE
+      Open English WordNet 2025, unpacked for the words gem.
+
+      Open English WordNet 2025, release 2025-edition, from
+      https://github.com/globalwordnet/english-wordnet, licensed under Creative Commons Attribution
+      4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/.
+
+      The sense tag counts in cntlist are carried across from Princeton WordNet 3.0 by sense key:
+      #{with_commas(counts[:carried])} of the #{with_commas(counts[:senses])} senses carry one. A sense no count is recorded for
+      answers none, never zero, and this edition's own index writes zero for every sense.
+
+      Princeton WordNet 3.0, Copyright 2006 by Princeton University. All rights reserved. Its licence
+      is reproduced verbatim in LICENSE-princeton beside this notice.
+    NOTICE
   end
 
   # Princeton's licence: inside an installed dictionary, and one level above the data files in the
