@@ -55,7 +55,7 @@ about each.
 
 - `words data install` fetches Princeton WordNet 3.0 into the user's own data
   directory and unpacks it there with the licence notice it travels under. A lookup finds it
-  after the usual system locations, so a `gem install words` on a machine with nothing else
+  before the usual system locations, so a `gem install words` on a machine with nothing else
   installed answers out of the box. `WORDS_DATA_DIR` names the directory.
 - `words data path`, `words data list` and `words version` report where dictionaries are kept,
   which ones this version fetches, and the version.
