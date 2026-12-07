@@ -50,4 +50,21 @@ RSpec.describe "an inflected form, answered as the reference reader answers it",
     expect(was.nouns.map(&:lemma).uniq).to eq ["wa"]
     expect(was.verbs.map(&:lemma).uniq).to eq ["be"]
   end
+
+  # The dictionary records no rule by which the inflection of a phrase sits on its first word, so
+  # a collocation is answered where the edition's own files list it and left unanswered where they
+  # do not: the noun exception list names "runners-up runner-up", while "attorneys general" is in
+  # neither an index nor a list of these files.
+  it "answers a collocation the dictionary's files list, and none they do not" do
+    runners_up = words.find("runners-up")
+
+    expect(runners_up.lemma).to eq "runner-up"
+    expect(runners_up.synset_ids).to eq words.find("runner-up").synset_ids
+    expect(words.find("boxfuls").lemma).to eq "boxful"
+
+    expect(words.find("attorneys general")).to be_nil
+    expect(words.find("courts-martial")).to be_nil
+    expect(words.find("ran away")).to be_nil
+    expect(words.find("boxesful")).to be_nil
+  end
 end
