@@ -61,6 +61,13 @@ Style/NumericLiterals:
 Metrics/ClassLength:
   Max: 150
 
+# The comparison against another reader holds the one shape the recorder writes and the reading of
+# it, in four blocks: the senses, the lemmas, the counts and the relations. A block kept in a file
+# of its own would be read apart from the shape it is written in, and the table that translates one
+# reader's pointer types into the other's belongs beside the block that needs it.
+Metrics/ModuleLength:
+  Max: 130
+
 # A relation asks whether it holds between senses rather than between words, which is a question a
 # program that reads relations already asks by this name. Renaming it would break those programs,
 # so the name stays.

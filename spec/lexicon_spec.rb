@@ -4,7 +4,8 @@ require "json"
 
 # The whole lexicon, against an outside reader: every sense of the dictionary and every lemma its
 # index names, compared with what NLTK 3.10.4's `WordNetCorpusReader` answered over the same files,
-# and every sense's count against a reading of the dictionary's own `index.sense`.
+# every sense's relations, and every sense's count against a reading of the dictionary's own
+# `index.sense`.
 # The reader's answers are recorded as a digest of each block of them, one file to a block
 # (`spec/support/lexicon.rb`, and `spec/support/record_lexicon.py` to record them again), so a
 # disagreement names the block and the senses it is in rather than only that something differs.
@@ -54,6 +55,27 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
         recorded = recording.call("lemmas")
         lines = Lexicon.lemma_lines(words, dataset).to_a
         disagreements = Lexicon.differences(recorded, lines, label: "lemma")
+
+        expect(disagreements).to be_empty,
+                                 "#{disagreements.length} block(s) of #{recorded['digests'].length} " \
+                                 "disagree with #{recorded['reader']} on #{recorded['edition']}:\n" \
+                                 "#{disagreements.first(20).join("\n")}"
+      ensure
+        words&.close!
+      end
+
+      # Every sense's relations, each named as the reader names it and answered by the sense it
+      # points at: a pointer read from the wrong column, or one whose target no longer names the
+      # sense the file gave it, is a disagreement here and nowhere else in the tier. A pointer that
+      # holds between words is recorded by the two senses it joins, since the two readers give such
+      # a pointer to a word differently, and a word only one of them can name would read as a
+      # disagreement about the dictionary. A participle of a verb is left out: the reader has no
+      # answer for that pointer, so nothing here could compare it.
+      it "names every sense's relations as the reader names them" do
+        words = Words::Wordnet.new(:pure, dataset)
+        recorded = recording.call("relations")
+        lines = Lexicon.relation_lines(words, dataset).to_a
+        disagreements = Lexicon.differences(recorded, lines, label: "relation")
 
         expect(disagreements).to be_empty,
                                  "#{disagreements.length} block(s) of #{recorded['digests'].length} " \

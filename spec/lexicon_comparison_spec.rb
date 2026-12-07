@@ -15,6 +15,11 @@ RSpec.describe Lexicon do
      "n00000002\ta pest\tpest\tpest%1:05:00::\ta pest ran"]
   end
 
+  let(:relations) do
+    ["n00000001\thypernyms:::n00000002\u001fhyponyms:::n00000003",
+     "n00000002\tantonyms:::n00000004"]
+  end
+
   it "reports no difference between an answer and itself" do
     expect(described_class.differences(recording(lines), lines)).to be_empty
   end
@@ -58,6 +63,70 @@ RSpec.describe Lexicon do
 
     expect(described_class.differences(recording(counts), changed, label: "count").join)
       .to match(/counts 1 of 1 differ: 2 of them, n00001740 to v00001740/)
+  end
+
+  # A sense as the relation line reads one: the relations it holds, each a type and the sense it
+  # points at, and whether it holds between the two senses rather than between a word of each.
+  def sense_holding(pairs)
+    relations = pairs.map { |pair| relation(*pair) }
+    double(relations: relations)
+  end
+
+  # A pointer of the kind the gem builds, for the naming test alone.
+  def relation(type, id, semantic: true)
+    double(relation_type: type, destination: double(synset_id: id), is_semantic?: semantic)
+  end
+
+  # A pointer that still holds but now points at another sense is the fault this block is for: the
+  # comparison has to name it rather than pass, as it would for any answer it was never shown.
+  it "reports a relation that points at another sense, naming the block it is in" do
+    changed = [described_class.relation_line("n00000001", sense_holding([[:hypernym, "n00000009"],
+                                                                         [:hyponym, "n00000003"]])),
+               relations.last]
+
+    expect(described_class.differences(recording(relations), changed, label: "relation").join)
+      .to match(/relations 1 of 1 differ: 2 of them, n00000001 to n00000002/)
+  end
+
+  # A relation that has gone is a block that differs too, and a comparison of the entries it kept
+  # would pass: the line carries the senses that hold the relation, not only the relations held.
+  it "reports a relation that has gone, naming the block it is in" do
+    changed = [described_class.relation_line("n00000001", sense_holding([[:hypernym, "n00000002"]])),
+               relations.last]
+
+    expect(described_class.differences(recording(relations), changed, label: "relation").join)
+      .to match(/relations 1 of 1 differ: 2 of them, n00000001 to n00000002/)
+  end
+
+  # A pointer is named as the reader names it, since both sides are recorded by the reader's name,
+  # and one the reader cannot answer is left out of the line rather than named differently.
+  it "names a pointer as the reader names it, and leaves out the one it cannot answer" do
+    expect(described_class.relation_entry(relation(:hypernym, "n00000002"))).to eq "hypernyms:::n00000002"
+    expect(described_class.relation_entry(relation(:domain_of_synset_topic, "n00000002")))
+      .to eq "topic_domains:::n00000002"
+    expect(described_class.relation_entry(relation(:member_of_this_domain_usage, "n00000002")))
+      .to eq "in_usage_domains:::n00000002"
+    expect(described_class.relation_entry(relation(:participle_of_verb, "v00000002"))).to be_nil
+  end
+
+  # The reader shows a pointer the files write against a word of each sense on the lemma, and only
+  # for the types it has an accessor for there. One of the other types, written that way, is a
+  # pointer no answer can be compared with, so it is left out of the line: Princeton 3.0's two
+  # verb_group pointers from "bear" to "hold" are the ones found.
+  it "leaves out a pointer the reader shows only between two senses, where the files write it against a word" do
+    expect(described_class.relation_entry(relation(:verb_group, "v00000002"))).to eq "verb_groups:::v00000002"
+    expect(described_class.relation_entry(relation(:verb_group, "v00000002", semantic: false))).to be_nil
+    expect(described_class.relation_entry(relation(:hypernym, "n00000002", semantic: false))).to be_nil
+    expect(described_class.relation_entry(relation(:antonym, "n00000002", semantic: false)))
+      .to eq "antonyms:::n00000002"
+  end
+
+  # The index files list every adjective cluster under the adjectives' letter, so the sense a
+  # pointer points at is named by that letter on both sides: the reader names a satellite
+  # adjective with the data line's own letter, which would otherwise read as a disagreement about
+  # every adjective in the dictionary.
+  it "names a sense a pointer points at by the index files' letter" do
+    expect(described_class.relation_entry(relation(:similar_to, "s00000002"))).to eq "similar_tos:::a00000002"
   end
 
   # The definition the two readers are compared by: both leave out the examples a gloss quotes,

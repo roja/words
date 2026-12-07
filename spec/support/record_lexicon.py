@@ -21,12 +21,20 @@ A block is written to a file of its own, `lexicon-<block>-<edition>.json`, and e
 edition, the reader and how many answers the block holds: a block that grew past a file's size is
 then a file of its own rather than a fixture a diff cannot be read in.
 
-A digest covers `SYNSET_BLOCK` sense lines, `LEMMA_BLOCK` lemma lines, or `COUNT_BLOCK` count lines,
-and each line is the one `spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a
-field by \\x1f.
+A digest covers `SYNSET_BLOCK` sense lines, `LEMMA_BLOCK` lemma lines, `COUNT_BLOCK` count lines or
+`RELATION_BLOCK` relation lines, and each line is the one `spec/support/lexicon.rb` builds: fields
+joined by a tab, entries inside a field by \\x1f.
 
 A lemma line is the answer to the lookup a program makes, which is the reader's own lookup with its
 morphology on: the senses a word is in, and the senses of the word it is an inflection of.
+
+A relation line is every pointer a sense holds, named by the reader's own name for that pointer and
+answered by the sense it points at. The reader files a pointer between two words against the lemma
+rather than the synset, so both places are read and one line holds the two of them together, and a
+pointer is recorded by the pair of senses it joins rather than by the words, since the two readers
+attribute such a pointer to a word differently. A participle of a verb is left out: the reader has
+no answer for that pointer. So is a pointer of a type the reader answers only between two senses,
+where the files write it against a word of each: the reader holds it and shows it nowhere.
 
 A count line is a reading of the dictionary's own `index.sense`, which names every sense with the
 number of times it was tagged in the semantic concordance: one line for each sense the data files
@@ -53,10 +61,28 @@ import sys
 SYNSET_BLOCK = 500
 LEMMA_BLOCK = 1000
 COUNT_BLOCK = 500
+RELATION_BLOCK = 500
 FILES = ["noun", "verb", "adj", "adv"]
 FIELD = "\t"
 ENTRY = "\x1f"
 READER = "NLTK 3.10.4 WordNetCorpusReader"
+
+# The accessors the reader answers a synset's relations by, in its own names for them: the name is
+# what the line records, so a pointer is compared under the name the reader gives it.
+SYNSET_RELATIONS = [
+    "hypernyms", "instance_hypernyms", "hyponyms", "instance_hyponyms", "member_holonyms",
+    "substance_holonyms", "part_holonyms", "member_meronyms", "substance_meronyms",
+    "part_meronyms", "topic_domains", "in_topic_domains", "region_domains", "in_region_domains",
+    "usage_domains", "in_usage_domains", "attributes", "entailments", "causes", "also_sees",
+    "verb_groups", "similar_tos",
+]
+# The accessors a pointer between two words is answered by, on the lemma rather than the synset. The
+# reader answers some of these on the synset too, so both places are read and the line holds one
+# entry for each pair of senses.
+LEMMA_RELATIONS = [
+    "antonyms", "derivationally_related_forms", "pertainyms", "also_sees", "topic_domains",
+    "in_topic_domains", "region_domains", "in_region_domains", "usage_domains", "in_usage_domains",
+]
 
 
 def definition_of(text):
@@ -123,6 +149,21 @@ def pos_letter(part):
     return "a" if part == "s" else part
 
 
+def index_id(identifier):
+    """The id a sense is compared under: the letter the dictionary's index files list it with."""
+    return pos_letter(identifier[0]) + identifier[1:]
+
+
+def index_ids(directory):
+    """Every sense a dictionary holds, by the index files' letter, in the order of their ids."""
+    return sorted({index_id(identifier) for identifier in sense_ids(directory)})
+
+
+def sense_id(synset):
+    """The id of the sense a pointer points at, under the index files' letter."""
+    return "%s%08d" % (pos_letter(synset.pos()), synset.offset())
+
+
 def lemma_line(lemma, reader):
     """The line one lemma is compared by: the lemma, and the senses a lookup of it answers."""
     ids = sorted({"%(pos)s%(offset)08d" % {"pos": pos_letter(synset.pos()), "offset": synset.offset()}
@@ -156,10 +197,37 @@ def count_lines(directory):
                 identifier = letter + offset
                 reading[identifier] = reading.get(identifier, 0) + int(fields[3])
 
-    identifiers = sorted({pos_letter(identifier[0]) + identifier[1:]
-                          for identifier in sense_ids(directory)})
+    identifiers = index_ids(directory)
     return [FIELD.join([identifier, str(reading[identifier]) if reading.get(identifier) else ""])
             for identifier in identifiers]
+
+
+def relation_line(identifier, synset):
+    """The line one sense is compared by for its relations: its id, and every pointer it holds.
+
+    Each entry is the reader's own name for the pointer and the sense it points at, sorted, so a
+    pointer read from the wrong column or one that points at a sense the file no longer gives it
+    differs. A pointer the two readers agree to read from different places is one entry either way:
+    the entries are a set, since a pointer can be visible from both the synset and a lemma.
+    """
+    entries = {("%s:::%s" % (name, sense_id(other)))
+               for name in SYNSET_RELATIONS
+               for other in getattr(synset, name)()}
+    for lemma in synset.lemmas():
+        for name in LEMMA_RELATIONS:
+            for other in getattr(lemma, name)():
+                target = other.synset() if hasattr(other, "synset") else other
+                entries.add("%s:::%s" % (name, sense_id(target)))
+    return FIELD.join([identifier, ENTRY.join(sorted(entries))])
+
+
+def relation_lines(directory, located):
+    """The line each sense is compared by for its relations, keyed by the index files' id.
+
+    A sense the reader does not answer is left out, as it is from the sense block.
+    """
+    return [relation_line(identifier, located[identifier])
+            for identifier in index_ids(directory) if identifier in located]
 
 
 def digests(lines, size):
@@ -205,9 +273,15 @@ def main():
 
     counts = count_lines(arguments.dictionary)
 
+    # A sense is keyed by the letter the index files list it with, since that is the letter the
+    # gem's side reaches the same sense by.
+    relations = relation_lines(arguments.dictionary,
+                               {index_id(identifier): synset for identifier, synset in located.items()})
+
     for name, size, lines in [("senses", SYNSET_BLOCK, sense_lines),
                               ("lemmas", LEMMA_BLOCK, lemma_lines),
-                              ("counts", COUNT_BLOCK, counts)]:
+                              ("counts", COUNT_BLOCK, counts),
+                              ("relations", RELATION_BLOCK, relations)]:
         recorded = {
             "edition": arguments.edition,
             "reader": READER,
@@ -228,9 +302,11 @@ def main():
                 handle.write(line + "\n")
             for line in counts:
                 handle.write(line + "\n")
+            for line in relations:
+                handle.write(line + "\n")
 
-    print("%s: %d senses, %d lemmas, %d counts, written to %s" % (arguments.edition, len(sense_lines),
-                                                                 len(lemma_lines), len(counts), arguments.out))
+    print("%s: %d senses, %d lemmas, %d counts, %d senses' relations, written to %s" % (
+        arguments.edition, len(sense_lines), len(lemma_lines), len(counts), len(relations), arguments.out))
     return 0
 
 
