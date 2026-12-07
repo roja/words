@@ -10,9 +10,9 @@ module Words
   # binary search rather than by reading every line of `index.sense`.
   #
   # The table is built from `index.sense`, and the counts an edition leaves at zero are filled from
-  # the `cntlist` beside it while it is built. It is kept beside the lookup index, named by the files
-  # it was built from, and checked against them before it is used: a copy that no longer describes
-  # them is built again rather than answered from.
+  # the `cntlist` beside it while it is built. It is kept beside the lookup index, one copy for each
+  # dictionary, and checked against the files before it is used: a copy that no longer describes them
+  # is built again rather than answered from.
   #
   # A record does not hold a sense key. It holds where its line sits in `index.sense`, so reading a
   # key costs one seek rather than the whole file, and reading a count costs no read at all.
@@ -71,8 +71,8 @@ module Words
         new(directory, records).tap { |table| table.keep(path, samples) }
       end
 
-      # The file a dictionary's table is kept in, or nil when this program keeps no cache. The name
-      # holds a digest of the two files the table is built from.
+      # The file a dictionary's table is kept in, or nil when this program keeps no cache. One copy
+      # is kept for each dictionary, and the name holds a digest of its directory.
       #
       # @param [String] directory The directory holding the dictionary's data files.
       # @return [String, nil] The path, or nil for none.
@@ -80,25 +80,18 @@ module Words
         base = IndexCache.default_dir
         return nil if base.nil?
 
-        File.join(base, "sense-#{fingerprint(directory)}.bin")
+        File.join(base, "sense-#{directory_digest(directory)}.bin")
       end
 
-      # A digest of the files a table is built from, by their names, sizes and modification times:
-      # cheap, where reading them again would cost more than the copy it names. The digest only names
-      # the copy; what makes the copy safe is the check in .read.
+      # A digest of the directory a table belongs to, which names its copy. It is of the path and
+      # nothing else: one dictionary keeps one copy, so a table built again replaces it rather than
+      # leaving the copy of the index it was built from beside it. A digest of the files instead
+      # would name a second copy whenever a file changed, and the first would never be removed.
       #
       # @param [String] directory The directory holding the dictionary's data files.
       # @return [String] The digest, as hexadecimal.
-      def fingerprint(directory)
-        digest = Digest::SHA256.new
-        %w[index.sense cntlist].each do |name|
-          path = File.join(directory, name)
-          next unless File.exist?(path)
-
-          stat = File.stat(path)
-          digest << "#{name}:#{stat.size}:#{stat.mtime.to_i}.#{stat.mtime.nsec}\n"
-        end
-        digest.hexdigest
+      def directory_digest(directory)
+        Digest::SHA256.hexdigest(File.expand_path(directory.to_s))[0, 32]
       end
 
       private

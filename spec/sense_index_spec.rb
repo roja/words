@@ -287,6 +287,23 @@ RSpec.describe Words::SenseIndex do
       end
     end
 
+    # One copy is kept for each dictionary, so a table built again replaces the copy it left rather
+    # than adding a second one: a copy named for the files it was built from would be named afresh
+    # whenever a file changed, and the copy before it would stay in the cache for good.
+    it "keeps one copy for a dictionary whose index has changed, not one for each change" do
+      dir = dictionary_of_its_own
+
+      with_cache_dir do |cache|
+        expect(described_class.open(dir).senses("n02330245")).to eq mouse
+        File.write(File.join(dir, "index.sense"), "beast%1:05:00:: 02330245 1 3\n")
+
+        starting_again
+        expect(described_class.open(dir).senses("n02330245").map { |sense| sense["key"] })
+          .to eq %w[beast%1:05:00::]
+        expect(Dir.children(cache).size).to eq 1
+      end
+    end
+
     # A program that keeps no cache of its own still reads the table, and reads the whole index for it.
     it "answers without keeping a copy when WORDS_CACHE_DIR is empty" do
       dir = dictionary_of_its_own
