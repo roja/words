@@ -1,0 +1,340 @@
+# frozen_string_literal: true
+
+require "digest"
+require "fileutils"
+
+module Words
+
+  # The table a dictionary's senses are read from: one fixed-width record a sense, sorted by the part
+  # of speech and the offset of the synset it belongs to, so that a synset's senses are found by a
+  # binary search rather than by reading every line of `index.sense`.
+  #
+  # The table is built from `index.sense`, and the counts an edition leaves at zero are filled from
+  # the `cntlist` beside it while it is built. It is kept beside the lookup index, named by the files
+  # it was built from, and checked against them before it is used: a copy that no longer describes
+  # them is built again rather than answered from.
+  #
+  # A record does not hold a sense key. It holds where its line sits in `index.sense`, so reading a
+  # key costs one seek rather than the whole file, and reading a count costs no read at all.
+  class SenseTable
+
+    # What a copy begins with. Change it with the layout, so that older copies are built again.
+    MAGIC = "words-sense-1\n"
+    # The width of one record: the letter, the offset, the sense number, the count, and the position
+    # of the sense's line in `index.sense`.
+    WIDTH = 15
+    # The layout of a record, big-endian, so that sorting the packed records sorts them by the pair.
+    RECORD = "a1NnNN"
+    # How many of a copy's own positions are read back from the file before it is used. The check
+    # costs a seek each, where the read it saves costs the whole index.
+    SAMPLES = 16
+
+    class << self
+
+      # The table of the dictionary in the directory given: the copy kept for it when that copy still
+      # describes the files, and one built now otherwise.
+      #
+      # @param [String] directory The directory holding the dictionary's data files.
+      # @return [SenseTable] The table.
+      def open(directory)
+        path = cache_path(directory)
+        (path && read(path, directory)) || build(directory, path)
+      end
+
+      # The table kept for a dictionary, or nil when there is none to use: none kept, none that can
+      # be read, or one whose own positions no longer land on the lines it was built from.
+      #
+      # @param [String, nil] path The file the copy is kept in.
+      # @param [String] directory The directory holding the dictionary's data files.
+      # @return [SenseTable, nil] The table, or nil when the copy cannot be used.
+      def read(path, directory)
+        return nil unless path && File.exist?(path)
+
+        data = File.binread(path)
+        return nil unless data.start_with?(MAGIC)
+
+        samples, at = samples_in(data, MAGIC.bytesize)
+        return nil unless fits?(directory, samples)
+
+        new(directory, data.byteslice(at..) || "")
+      rescue SystemCallError, IOError
+        nil
+      end
+
+      # Builds the table from a dictionary's `index.sense`, keeping a copy of it at the path given.
+      #
+      # @param [String] directory The directory holding the dictionary's data files.
+      # @param [String, nil] path The file to keep a copy in, or nil to keep none.
+      # @return [SenseTable] The table.
+      def build(directory, path = nil)
+        records, samples = Builder.new(directory).records
+        new(directory, records).tap { |table| table.keep(path, samples) }
+      end
+
+      # The file a dictionary's table is kept in, or nil when this program keeps no cache. The name
+      # holds a digest of the two files the table is built from.
+      #
+      # @param [String] directory The directory holding the dictionary's data files.
+      # @return [String, nil] The path, or nil for none.
+      def cache_path(directory)
+        base = IndexCache.default_dir
+        return nil if base.nil?
+
+        File.join(base, "sense-#{fingerprint(directory)}.bin")
+      end
+
+      # A digest of the files a table is built from, by their names, sizes and modification times:
+      # cheap, where reading them again would cost more than the copy it names. The digest only names
+      # the copy; what makes the copy safe is the check in .read.
+      #
+      # @param [String] directory The directory holding the dictionary's data files.
+      # @return [String] The digest, as hexadecimal.
+      def fingerprint(directory)
+        digest = Digest::SHA256.new
+        %w[index.sense cntlist].each do |name|
+          path = File.join(directory, name)
+          next unless File.exist?(path)
+
+          stat = File.stat(path)
+          digest << "#{name}:#{stat.size}:#{stat.mtime.to_i}.#{stat.mtime.nsec}\n"
+        end
+        digest.hexdigest
+      end
+
+      private
+
+      # The samples a copy was written with, and where its records begin.
+      def samples_in(data, at)
+        cursor = Cursor.new(data, at)
+        samples = Array.new(cursor.number) { read_sample(cursor) }
+        [samples, cursor.at]
+      end
+
+      # One sample: the position of a line, and the key that line begins with.
+      def read_sample(cursor)
+        position = cursor.number
+        [position, cursor.bytes(cursor.bytes(1).unpack1("C"))]
+      end
+
+      # Whether every sample a copy holds still lands on a line that begins with its key.
+      def fits?(directory, samples)
+        path = File.join(directory, "index.sense")
+        return false if samples.empty? || !File.exist?(path)
+
+        File.open(path, "rb") do |file|
+          samples.all? { |position, key| lands_on?(file, position, key) }
+        end
+      rescue SystemCallError, IOError
+        false
+      end
+
+      # Whether the line at a position begins with the key a sample recorded.
+      def lands_on?(file, position, key)
+        file.seek(position)
+        line = file.gets
+        !line.nil? && line.start_with?(key)
+      end
+
+    end
+
+    # Reads the fields of a copy one at a time, and knows where it has read to.
+    class Cursor
+
+      # @return [Integer] Where the cursor has read to.
+      attr_reader :at
+
+      # @param [String] data The copy.
+      # @param [Integer] at The byte the cursor begins at.
+      def initialize(data, at)
+        @data = data
+        @at = at
+      end
+
+      # The next big-endian 32-bit number.
+      #
+      # @return [Integer] The number.
+      def number
+        @at += 4
+        @data.byteslice(@at - 4, 4).to_s.unpack1("N").to_i
+      end
+
+      # The next bytes, of the length given.
+      #
+      # @param [Integer] length How many bytes.
+      # @return [String] The bytes.
+      def bytes(length)
+        @at += length
+        @data.byteslice(@at - length, length).to_s
+      end
+
+    end
+
+    # Builds a table from a dictionary's `index.sense`: one record a sense, sorted by part of speech
+    # and offset, with the counts an edition leaves at zero filled from the `cntlist` beside it.
+    class Builder
+
+      # @param [String] directory The directory holding the dictionary's data files.
+      def initialize(directory)
+        @directory = directory
+        @path = File.join(directory, "index.sense")
+      end
+
+      # The records of the dictionary, packed and sorted, and a sample of the lines they came from.
+      #
+      # @return [Array(String, Array<Array>)] The records, and the samples a check of them reads.
+      def records
+        return ["", []] unless File.exist?(@path)
+
+        records = packed_all.sort!
+        [records.join, sample_of(records)]
+      end
+
+      private
+
+      # Every line of the index as a record, in the order the file holds them.
+      def packed_all
+        counts = counts_in
+        position = 0
+        File.foreach(@path, mode: "rb").filter_map do |line|
+          record = packed(line, position, counts)
+          position += line.bytesize
+          record
+        end
+      end
+
+      # One line of the index as a record, or nil for a line that is not a sense.
+      def packed(line, position, counts)
+        key, offset, number, count = line.split(" ")
+        return nil if key.nil? || offset.nil?
+
+        letter = SenseIndex::LETTER_OF[SenseIndex.pos_of(key)]
+        return nil if letter.nil?
+
+        [letter, offset.to_i, number.to_i, counted(key, count.to_i, counts), position].pack(RECORD)
+      end
+
+      # The count of a sense, or the one a cntlist carries for it where the index gives none.
+      def counted(key, count, counts)
+        return count unless count.zero?
+
+        counts.fetch(key, 0)
+      end
+
+      # A sample of the records, spread through the table, each with the key its line begins with, so
+      # that a check of them touches the whole file rather than one corner of it.
+      def sample_of(records)
+        step = records.size / SAMPLES
+        return [] if step.zero?
+
+        File.open(@path, "rb") do |file|
+          Array.new(SAMPLES) do |number|
+            _letter, _offset, _number, _count, position = records[number * step].unpack(RECORD)
+            file.seek(position)
+            [position, file.gets.to_s.split(" ").first.to_s]
+          end
+        end
+      end
+
+      # The counts a cntlist holds, by sense key.
+      def counts_in
+        path = File.join(@directory, "cntlist")
+        return {} unless File.exist?(path)
+
+        counts = {}
+        File.foreach(path) do |line|
+          count, key, = line.split
+          counts[key] = count.to_i if key
+        end
+        counts
+      end
+
+    end
+
+    # @param [String] directory The directory holding the dictionary's data files.
+    # @param [String] data The records, sorted, each of SenseTable::WIDTH bytes.
+    def initialize(directory, data)
+      @directory = directory
+      @data = data
+    end
+
+    # How many senses the table holds.
+    #
+    # @return [Integer] The count.
+    def size
+      @data.bytesize / WIDTH
+    end
+
+    # The senses of a synset, in the order the dictionary numbers them.
+    #
+    # @param [String] letter The part of speech letter the senses are kept under.
+    # @param [Integer] offset The offset of the synset in its data file.
+    # @return [Array<Hash>] The senses, each with its key, its number and its count.
+    def senses(letter, offset)
+      found = records(letter, offset)
+      return [] if found.empty?
+
+      keys = keys_at(found.map { |_number, _count, position| position })
+      found.each_with_index.map do |(number, count, _position), index|
+        { "key" => keys[index], "number" => number, "count" => count }
+      end
+    end
+
+    # Keeps a copy of the table at the path given, with the samples a check of it needs.
+    #
+    # @param [String, nil] path The file to keep the copy in.
+    # @param [Array<Array>] samples The positions and keys a check reads back.
+    # @return [void]
+    def keep(path, samples)
+      return if path.nil?
+
+      FileUtils.mkdir_p(File.dirname(path))
+      temporary = "#{path}.#{Process.pid}"
+      File.binwrite(temporary, "#{MAGIC}#{[samples.size].pack('N')}#{header_of(samples)}#{@data}")
+      File.rename(temporary, path)
+    rescue SystemCallError
+      nil # a dictionary that cannot be cached is read again next time, and nothing more
+    ensure
+      File.unlink(temporary) if temporary && File.exist?(temporary)
+    end
+
+    private
+
+    # The records of one synset: the run that begins at the pair searched for.
+    def records(letter, offset)
+      at = search(letter, offset)
+      found = []
+      while at < size
+        record = @data.byteslice(at * WIDTH, WIDTH)
+        break unless record.byteslice(0, 1) == letter && record.byteslice(1, 4).unpack1("N") == offset
+
+        _letter, _offset, number, count, position = record.unpack(RECORD)
+        found << [number, count, position]
+        at += 1
+      end
+      found
+    end
+
+    # The first record at or after the pair given, by binary search on the sorted records.
+    def search(letter, offset)
+      wanted = "#{letter}#{[offset].pack('N')}"
+      (0...size).bsearch { |at| (@data.byteslice(at * WIDTH, 5) <=> wanted) >= 0 } || size
+    end
+
+    # The keys of the senses at the positions given, read from the index one seek each.
+    def keys_at(positions)
+      File.open(File.join(@directory, "index.sense"), "rb") do |file|
+        positions.map do |position|
+          file.seek(position)
+          file.gets.to_s.split(" ").first.to_s
+        end
+      end
+    end
+
+    # The samples as the bytes of a copy: a position and the key the line there begins with.
+    def header_of(samples)
+      samples.map { |position, key| [position, key.bytesize, key].pack("NCa*") }.join
+    end
+
+  end
+
+end
