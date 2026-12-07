@@ -15,8 +15,12 @@ module Words
   # it holds is written the same way.
   class Synset
 
+    # The name of each part of speech by the letter a data file writes, among them the satellite
+    # adjective, which is an adjective that names the adjective it hangs from.
     SYNSET_TYPE_TO_SYMBOL = { "n" => :noun, "v" => :verb, "a" => :adjective, "r" => :adverb,
                               "s" => :adjective_satallite }.freeze
+    # The number WordNet writes a part of speech with in a sense key: the same letters as the data
+    # files, numbered as the sense keys number them.
     SYNSET_TYPE_TO_NUMBER = { "n" => 1, "v" => 2, "a" => 3, "r" => 4, "s" => 5 }.freeze
 
     # The marker WordNet writes after a satellite adjective's lemma, which says where it stands
@@ -54,30 +58,48 @@ module Words
 
     end
 
+    # The part of speech the synset is written under, which a data file writes as one letter.
+    #
+    # @return [Symbol, nil] The part of speech, such as :noun, or nil for a letter the files have
+    #   no name for.
     def synset_type
 
       SYNSET_TYPE_TO_SYMBOL[@synset_hash["synset_type"]]
 
     end
 
+    # The lemmas of the sense, in the order the data file writes them.
+    #
+    # @return [Array<String>] The lemmas.
     def words
 
       @words ||= map_from_words_with_lexical_ids(:word)
 
     end
 
+    # The id the data file gives each lemma inside this sense, in hexadecimal, which a relation
+    # between two words of their senses names them by.
+    #
+    # @return [Array<String>] The ids.
     def lexical_ids
 
       @lexical_ids ||= map_from_words_with_lexical_ids(:lexical_id)
 
     end
 
+    # How many lemmas the sense holds, which is how many words mean it.
+    #
+    # @return [Integer] The number of lemmas.
     def size
 
       words.size
 
     end
 
+    # Each lemma as the line writes it: the word, the id it holds inside the sense, and the marker
+    # a satellite adjective carries.
+    #
+    # @return [Array<Hash>] One entry for each lemma, holding :word, :lexical_id and :marker.
     def words_with_lexical_ids
 
       @words_with_lexical_ids ||= @synset_hash["words"].split("|").map { |entry| lemma_entry(entry) }
@@ -95,12 +117,20 @@ module Words
 
     end
 
+    # The number of the lexicographer's file the sense belongs to, as the line writes it: what a
+    # reader is told the sense is about, beyond its part of speech.
+    #
+    # @return [String] The number.
     def lexical_filenum
 
       @synset_hash["lexical_filenum"]
 
     end
 
+    # The lexicographer's file the sense belongs to, as a name.
+    #
+    # @return [Symbol, nil] The name, such as :noun_animal, or nil for a number the files have no
+    #   name for.
     def lexical_category
 
       lexical[:lex]
@@ -109,18 +139,28 @@ module Words
     # The spelling this method had until 1.0, kept so a call written against it goes on working.
     alias lexical_catagory lexical_category
 
+    # What that file holds, as the files describe it: "nouns denoting animals", for one.
+    #
+    # @return [String, nil] The description.
     def lexical_description
 
       lexical[:description]
 
     end
 
+    # The lexicographer's file the sense belongs to: its name and what it holds.
+    #
+    # @return [Hash, nil] The file, holding :lex and :description.
     def lexical
 
       LexicalCategory.for(lexical_filenum)
 
     end
 
+    # The id the sense is known by: the letter of its part of speech and the byte offset it sits at
+    # in the data file.
+    #
+    # @return [String] The id, such as "n02139199".
     def synset_id
 
       @synset_hash["synset_id"]
@@ -211,12 +251,22 @@ module Words
 
     attr_reader :homographs
 
+    # What a program reading the sense is shown: what the dictionary answered, before it was read
+    # into this object.
+    #
+    # @return [String] The sense as the data line wrote it.
     def inspect
 
       @synset_hash.inspect
 
     end
 
+    # The relations the sense has to other senses, as the data file writes them: hypernyms,
+    # hyponyms, antonyms and the rest.
+    #
+    # @param [Symbol, String] type One relation type, by its name (:hypernym) or by the symbol the
+    #   data files write it with ("@"), or :all for every one of them.
+    # @return [Array<Relation>] The relations.
     def relations(type = :all)
 
       wanted = wanted_relation_type(type)
@@ -238,6 +288,9 @@ module Words
 
     end
 
+    # The sense as a reader asks for it in a sentence: its words, and what it means.
+    #
+    # @return [String] The line.
     def to_s
 
       @to_s ||= "#{synset_type.to_s.capitalize} including word(s): #{words.map do |word|

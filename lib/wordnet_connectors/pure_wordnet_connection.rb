@@ -110,7 +110,7 @@ module Words
     # names its names over and over.
     #
     # @param [String] term The specific term that is desired from within wordnet.
-    # @result [Hash, nil] The lemma, its lemmas by part of speech, its tag sense counts and its
+    # @return [Hash, nil] The lemma, its lemmas by part of speech, its tag sense counts and its
     #   synset ids, or nil when the dictionary holds no such word.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def homographs(term)
@@ -133,7 +133,7 @@ module Words
     # Locates from a synset_id a specific synset and constructs a synset hash.
     #
     # @param [String] synset_id The synset id to locate.
-    # @result [Hash, nil] The synset's id, lexicographer's file, part of speech, words, relations
+    # @return [Hash, nil] The synset's id, lexicographer's file, part of speech, words, relations
     #   and gloss, or nil when the dictionary holds no such synset.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def synset(synset_id)
@@ -161,7 +161,7 @@ module Words
     # Whether the dictionary this connection reads ships a sense index. A dictionary without one
     # names its senses nowhere, and answers no sense key and no frequency.
     #
-    # @result [true, false] Whether it ships one.
+    # @return [true, false] Whether it ships one.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def ships_sense_index?
 
@@ -178,7 +178,7 @@ module Words
     # it holds, added up.
     #
     # @param [String] synset_id The id of the synset.
-    # @result [Integer] The count, zero when the dictionary ships no sense index.
+    # @return [Integer] The count, zero when the dictionary ships no sense index.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def frequency(synset_id)
 
@@ -196,7 +196,7 @@ module Words
     #
     # @param [String] synset_id The id of the synset.
     # @param [String] lemma The lemma inside it, in any case and with spaces or underscores.
-    # @result [Integer] The count, zero when the dictionary ships no sense index or names no
+    # @return [Integer] The count, zero when the dictionary ships no sense index or names no
     #   such sense.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def lemma_frequency(synset_id, lemma)
@@ -225,7 +225,7 @@ module Words
     # The complaint made when no dictionary was found: what to do about it, and where a search
     # looked.
     #
-    # @result [String] The message.
+    # @return [String] The message.
     def no_dictionary_message
 
       "Failed to locate a WordNet dictionary. `words data install` fetches one into your own data " \
@@ -239,7 +239,7 @@ module Words
     # inflection belongs to each of them: "dogs" is both a plural noun and a third person verb.
     #
     # @param [String] term The term to read.
-    # @result [Hash, nil] The homographs, or nil if the dictionary holds neither the term nor a
+    # @return [Hash, nil] The homographs, or nil if the dictionary holds neither the term nor a
     #   base form of it.
     def homographs_of(term)
 
@@ -263,7 +263,7 @@ module Words
     #
     # @param [String] term The term that was read.
     # @param [Hash] readings The entries found, by the letter of their part of speech.
-    # @result [Hash] The homographs hash.
+    # @return [Hash] The homographs hash.
     def homographs_hash(term, readings)
 
       { "lemma" => primary_lemma(term, readings),
@@ -279,7 +279,7 @@ module Words
     #
     # @param [String] term The term that was read.
     # @param [Hash] readings The entries found, by the letter of their part of speech.
-    # @result [String] The base form.
+    # @return [String] The base form.
     def primary_lemma(term, readings)
 
       answered = [[term, nil]] + @morphology.base_forms_with_pos(term)

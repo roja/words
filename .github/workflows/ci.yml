@@ -37,7 +37,7 @@ jobs:
         run: bundle exec rspec --tag ~slow --tag ~nightly
 
   lint:
-    name: RuboCop
+    name: RuboCop and the API documentation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +46,11 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
       - run: bundle exec rubocop
+      # A public class or method with no comment is a call a user has to read the source to
+      # understand, so the build asks for every one of them to be documented, and for the tags in
+      # those comments to be tags the documentation tool knows.
+      - name: Document the public API
+        run: bundle exec rake docs
 
   build:
     name: Build the gem

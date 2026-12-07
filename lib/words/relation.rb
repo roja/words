@@ -34,12 +34,21 @@ module Words
 
     end
 
+    # Whether the pointer holds between two senses rather than between two words of them: the data
+    # files write the two words of a pointer that holds between words, and zeros where it holds
+    # between the senses themselves.
+    #
+    # @return [true, false] Whether it holds between senses.
     def is_semantic?
 
       @source_dest == "0000"
 
     end
 
+    # The word of the sense this pointer starts from, or nil where it holds between senses rather
+    # than between words.
+    #
+    # @return [String, nil] The word.
     def source_word
 
       return nil if is_semantic?
@@ -47,6 +56,10 @@ module Words
 
     end
 
+    # The word of the sense this pointer points at, or nil where it holds between senses rather
+    # than between words.
+    #
+    # @return [String, nil] The word.
     def destination_word
 
       return nil if is_semantic?
@@ -68,18 +81,29 @@ module Words
 
     end
 
+    # What the pointer says about the sense it starts from: that it is a hypernym of the one it
+    # points at, that it is derived from it, and so on.
+    #
+    # @return [Symbol] The type, such as :hypernym or :derivationally_related_form.
     def relation_type
 
       @symbol
 
     end
 
+    # The sense this pointer points at.
+    #
+    # @return [Synset] The sense.
     def destination
 
       @destination ||= Synset.new(@dest_synset_id, @wordnet_connection, nil)
 
     end
 
+    # The pointer as a sentence, naming its type, both senses it holds between, and the word of
+    # each sense where it holds between words.
+    #
+    # @return [String] The sentence.
     def to_s
 
       @to_s ||= if is_semantic?
@@ -100,6 +124,10 @@ module Words
 
     end
 
+    # What a program reading the pointer is shown: its type, the sense it points at, the part of
+    # speech, and the two words it holds between where it holds between words.
+    #
+    # @return [String] The pointer, as it was read from the data file.
     def inspect
 
       { symbol: @symbol, dest_synset_id: @dest_synset_id, pos: @pos, source_dest: @source_dest }.inspect

@@ -35,6 +35,9 @@ nbproject
 
 ## BUILD OUTPUT
 tmp/
+# What the documentation tool writes when it reads the source.
+/.yardoc
+/doc/
 
 # Mutation testing reports, kept out of the tree.
 .mutant/

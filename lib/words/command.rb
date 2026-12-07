@@ -6,6 +6,8 @@ module Words
   # answers without a WordNet install of the user's own.
   module Command
 
+    # What the command prints when it is asked how to be used, or given something it does not know:
+    # the shapes it takes, and the editions it fetches.
     USAGE = <<~USAGE.freeze
       usage: words data install [EDITION]   fetch a dictionary, with its licence notice
              words data path                print where dictionaries are kept

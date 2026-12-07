@@ -44,6 +44,11 @@ module Words
 
     end
 
+    # How often each lemma was tagged in the semantic concordance, by part of speech, as the index
+    # file records it. A word's frequency is what it was tagged as, and a sense's count is the counts
+    # of its lemmas added up.
+    #
+    # @return [Array<Hash{Symbol => Integer}>] The counts, one for each part of speech it holds.
     def tagsense_counts
 
       @tagsense_counts ||= @raw_homographs["tagsense_counts"].split("|").map do |count|
@@ -77,12 +82,18 @@ module Words
 
     end
 
+    # The parts of speech the word is used in, each once.
+    #
+    # @return [Array<Symbol>] The parts of speech, such as [:noun, :verb].
     def available_pos
 
       @available_pos ||= synset_ids.map { |synset_id| POS_TO_SYMBOL[synset_id[0, 1]] }.uniq
 
     end
 
+    # The word and the parts of speech it is used in, as one line: "bat, noun/verb".
+    #
+    # @return [String] The line.
     def to_s
 
       @to_s ||= [lemma, " #{available_pos.join('/')}"].join(",")
@@ -102,18 +113,31 @@ module Words
 
     end
 
+    # How many senses the word has.
+    #
+    # @param [Symbol, String] pos One part of speech, or :all for every one of them.
+    # @return [Integer] The number of senses.
     def size(pos = :all)
 
       synset_ids(pos).size
 
     end
 
+    # The senses themselves, each read from the dictionary as it is asked for.
+    #
+    # @param [Symbol, String] pos One part of speech, or :all for every one of them.
+    # @return [Array<Synset>] The senses.
     def synsets(pos = :all)
 
       synset_ids(pos).map { |synset_id| Synset.new synset_id, @wordnet_connection, self }
 
     end
 
+    # The ids of the senses, as the data files name them: the letter of the part of speech and the
+    # byte offset the sense sits at.
+    #
+    # @param [Symbol, String] pos One part of speech, or :all for every one of them.
+    # @return [Array<String>] The ids, such as "n02139199".
     def synset_ids(pos = :all)
 
       @synset_ids ||= @raw_homographs["synset_ids"].split("|")
@@ -128,6 +152,10 @@ module Words
 
     end
 
+    # What a program reading the word is shown: what the dictionary answered, before it was read
+    # into this object.
+    #
+    # @return [String] The homographs as the dictionary's index answered them.
     def inspect
 
       @raw_homographs.inspect
