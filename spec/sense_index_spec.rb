@@ -33,6 +33,18 @@ RSpec.describe Words::SenseIndex do
         .to eq %w[at-bat%1:04:00:: bat%1:04:00::]
     end
 
+    # A synset's lemmas usually share their sense number, so the number cannot order them. The
+    # senses come back in the order the index file holds them, which is what a reader that scans
+    # the file answers, rather than in the order the table's own sort would put them.
+    it "keeps a synset's senses in the order the index file holds them" do
+      shared = index_with(["zebra%1:05:00:: 00001740 1 9\n",
+                           "aardvark%1:05:00:: 00001740 1 0\n",
+                           "mule%1:05:00:: 00001740 1 4\n"])
+
+      expect(shared.senses("n00001740").map { |sense| sense["key"] })
+        .to eq %w[zebra%1:05:00:: aardvark%1:05:00:: mule%1:05:00::]
+    end
+
     it "reads a satellite adjective's key, which names the head it hangs from" do
       expect(index.senses("s00020103").map { |sense| sense["key"] })
         .to eq %w[outback%5:00:00:inaccessible:00 remote%5:00:00:inaccessible:00]

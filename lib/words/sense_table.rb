@@ -299,7 +299,13 @@ module Words
 
     private
 
-    # The records of one synset: the run that begins at the pair searched for.
+    # The records of one synset: the run that begins at the pair searched for, in the order the
+    # index file holds them.
+    #
+    # The records are sorted by the sense number and then the count, and a synset's lemmas usually
+    # share their number, so the sorted run is not the file's order. A reader that scans the file
+    # answers in the file's order, and so does this one: sorting by where each record's line sits
+    # costs the few comparisons a synset's own senses need.
     def records(letter, offset)
       at = search(letter, offset)
       found = []
@@ -311,7 +317,7 @@ module Words
         found << [number, count, position]
         at += 1
       end
-      found
+      found.sort_by! { |_number, _count, position| position }
     end
 
     # The first record at or after the pair given, by binary search on the sorted records.
