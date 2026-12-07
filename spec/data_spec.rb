@@ -209,6 +209,30 @@ RSpec.describe Words::Data do
                                                            File.join(@data_dir, "wordnet", "zzz-placed")]
       end
     end
+
+    # The order a directory lists its entries in is not an order, so the search orders them itself:
+    # a machine whose file system answers another way still tries the same dictionary first.
+    it "orders the dictionaries a user placed, whatever order the directory lists them in" do
+      dictionary("aaa-placed")
+      dictionary("zzz-placed")
+      listed = Dir.glob(File.join(@data_dir, "wordnet", "*")).reverse
+      allow(Dir).to receive(:glob).and_return(listed)
+
+      with_data_dir(@data_dir) do
+        expect(described_class.directories.last(2)).to eq [File.join(@data_dir, "wordnet", "aaa-placed"),
+                                                           File.join(@data_dir, "wordnet", "zzz-placed")]
+      end
+    end
+
+    # The search names the data directory and the copy of each release this version keeps there, and
+    # nothing else: a directory a search would try and find no dictionary in is one it has no reason
+    # to open.
+    it "names the data directory and each release it keeps, and nothing else" do
+      with_data_dir(@data_dir) do
+        expect(described_class.directories).to eq [File.join(@data_dir, "wordnet"),
+                                                   File.join(@data_dir, "wordnet", "princeton-3.0")]
+      end
+    end
   end
 
   describe "the edition a data gem carries" do
