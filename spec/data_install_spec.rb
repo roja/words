@@ -222,6 +222,8 @@ RSpec.describe "installing a dictionary" do
     # directory a run leaves behind for no longer than it takes to unpack: it is this account's
     # alone while it is there.
     it "writes the archive readable by this account alone" do
+      skip "no permission bits on Windows" if Gem.win_platform?
+
       answer_with(File.binread(archive))
       path = File.join(@data_dir, "fetched.tar.gz")
 
@@ -590,6 +592,8 @@ RSpec.describe "installing a dictionary" do
   # running here.
   describe "the lock an install holds" do
     it "leaves a lock file that this account writes and everyone reads" do
+      skip "no permission bits on Windows" if Gem.win_platform?
+
       with_data_dir(@data_dir) { Words::Data.install("princeton-3.0", archive) }
 
       expect(File.stat("#{destination}.lock").mode & 0o777).to eq 0o644
