@@ -68,10 +68,10 @@ with rapid movements
 ["he works quickly"]
 ```
 
-- A synset by its id, without looking a word up first, and the relations it holds. This is danielrekshan's `synset` method, folded in from his 2012 fork:
+- A synset by its id, without looking a word up first, and the relations it holds. This is danielrekshan's `synset` method, from his 2012 fork. An id is the edition's own:
 
 ```sh
-ruby -rwords -e 'bat = Words::Wordnet.new.synset("n02139199"); puts bat.sense_keys.inspect; puts bat.relations(:hypernym).first.destination.words.join(", ")'
+ruby -rwords -e 'w = Words::Wordnet.new; b = w.find("bat").nouns.first; puts w.synset(b.synset_id).sense_keys.inspect, b.relations(:hypernym).first.destination.words.join(", ")'
 ```
 
 ```text
