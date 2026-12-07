@@ -602,6 +602,35 @@ RSpec.describe "installing a dictionary" do
     end
   end
 
+  # `words data install` is a choice: from then on the dictionary it installed is read before a data
+  # gem's, so the choice is recorded beside it. Asking for a dictionary that is already there is a
+  # choice too, and is how a machine that installed one with an earlier version, which recorded
+  # none, promotes it.
+  describe "the choice an install records" do
+    it "records the release it installed" do
+      with_data_dir(@data_dir) do
+        Words::Data.install("princeton-3.0", archive)
+
+        expect(Words::Data.choice).to eq "princeton-3.0"
+      end
+
+      expect(File.read(File.join(@data_dir, Words::Data::CHOICE_FILE))).to eq "princeton-3.0\n"
+    end
+
+    it "records it again for a dictionary that is already installed" do
+      FileUtils.mkdir_p(destination)
+      Words::Data::Archive::REQUIRED_FILES.each { |name| FileUtils.touch(File.join(destination, name)) }
+      File.write(File.join(destination, Words::Data::NOTICE_FILE), "Archive SHA-256: #{release.sha256}\n")
+
+      with_data_dir(@data_dir) do
+        allow(Net::HTTP).to receive(:start) { raise "the archive was fetched again" }
+        Words::Data.install("princeton-3.0")
+
+        expect(Words::Data.choice).to eq "princeton-3.0"
+      end
+    end
+  end
+
   # A download is unpacked in a directory of its own, named for the release, so that two installs
   # at once never write the same archive and a directory left by a killed run can be told apart.
   describe "the directory a download is unpacked in" do

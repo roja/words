@@ -103,11 +103,6 @@ module Words
       end
 
       # Every directory a dictionary may have been placed in, for the search a dictionary path of
-      # :search makes: an installed data gem first, then the ones this version installs, then any
-      # other the user put there by hand.
-      #
-      # @return [Array<String>] The directories, in the order they are tried.
-      # Every directory a dictionary may have been placed in, for the search a dictionary path of
       # :search makes: the one a user chose, then a data gem's edition, then the ones this version
       # installs, then any other the user put there by hand.
       #
@@ -156,10 +151,13 @@ module Words
         edition = edition_directory(release)
 
         with_install_lock(edition) do
+          # Asking for a dictionary that is already there is a choice like any other, so it is
+          # recorded before the copy is looked for: a machine that installed this one with an
+          # earlier version, which recorded no choice, promotes it over a data gem by asking again.
+          Search.record_choice(release.directory)
           next Pointer.live(edition) if archive.nil? && Archive.installed?(Pointer.live(edition), release)
 
           with_archive(release, archive) { |path| unpack(release, path, edition) }
-          Search.record_choice(release.directory)
           Pointer.live(edition)
         end
       rescue *FILE_FAILURES => e
