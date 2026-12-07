@@ -33,14 +33,42 @@ module Words
         #
         # @return [Array<Gem::Specification>] The specifications.
         def specifications
-          ::Gem.path
-               .flat_map { |base| Dir[File.join(base, "specifications", "#{NAME}-*.gemspec")] }
-               .filter_map { |file| load_specification(file) }
-               .sort_by(&:version)
-               .reverse
+          gem_paths
+            .flat_map { |base| Dir[File.join(base, "specifications", "#{NAME}-*.gemspec")] }
+            .filter_map { |file| load_specification(file) }
+            .sort_by(&:version)
+            .reverse
+        end
+
+        # The directories this machine keeps gems in.
+        #
+        # Ruby's own set is the one a program reads, and Bundler replaces it with the bundle's when
+        # the bundle has a path: `bundle config path vendor/bundle` makes `Gem.path` the vendor
+        # directory alone, so a gem installed on the machine beside the bundle is invisible and the
+        # same machine would answer with another edition inside a bundle and outside it. The set
+        # Bundler replaced is read back from its own record of the environment, and the installation
+        # the Ruby itself belongs to is always read, since a bundle never holds one.
+        #
+        # @return [Array<String>] The directories.
+        def gem_paths
+          paths = Array(::Gem.path) + Array(::Gem.default_dir) + Array(::Gem.user_dir)
+          paths += replaced_paths if defined?(::Bundler)
+          paths.compact.reject(&:empty?).uniq
         end
 
         private
+
+        # The gem directories Bundler took over: what the environment named before the bundle set
+        # itself up, as Bundler recorded it. A bundle that replaced nothing answers the same set
+        # again, which the caller's `uniq` folds away.
+        def replaced_paths
+          recorded = ::Bundler.original_env
+          [recorded["GEM_HOME"], *Array(recorded["GEM_PATH"]).flat_map do |value|
+            value.to_s.split(File::PATH_SEPARATOR)
+          end]
+        rescue StandardError
+          []
+        end
 
         # One gemspec, or nil when it cannot be read: a gem being installed or removed leaves one
         # behind briefly, and a search is no place to fail.

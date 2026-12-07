@@ -34,7 +34,7 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
       # A block names the reader it was made with and the edition it was made over, so a block
       # recorded from another reader, or over another edition, cannot stand in for this one's.
       it "was recorded from the reader of this edition" do
-        %w[senses lemmas forms counts relations].each do |block|
+        %w[senses lemmas forms counts frequencies relations].each do |block|
           expect(recording.call(block)).to include("edition" => edition, "reader" => Lexicon::READER)
         end
       end
@@ -82,6 +82,26 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
         recorded = recording.call("forms")
         lines = Lexicon.form_lines(words, dataset).to_a
         disagreements = Lexicon.differences(recorded, lines, label: "form")
+
+        expect(disagreements).to be_empty,
+                                 "#{disagreements.length} block(s) of #{recorded['digests'].length} " \
+                                 "disagree with #{recorded['reader']} on #{recorded['edition']}:\n" \
+                                 "#{disagreements.first(20).join("\n")}"
+      ensure
+        words&.close!
+      end
+
+      # Every lemma the index names, by how often the dictionary's own count list says it was tagged:
+      # one line a lemma, the counts of its senses added up, and nothing where no sense was counted.
+      # A word reached through another base form is given the base form's counts in the part of
+      # speech it was reached for, since the count hangs from the sense key and the sense is the
+      # base's: 861 lemmas of Princeton 3.0's index and 628 of Open English WordNet 2025's are also
+      # forms the exception lists name, and those are the lemmas the rule changes.
+      it "counts every lemma as the dictionary's own counts give it" do
+        words = Words::Wordnet.new(:pure, dataset)
+        recorded = recording.call("frequencies")
+        lines = Lexicon.lemma_count_lines(words, dataset).to_a
+        disagreements = Lexicon.differences(recorded, lines, label: "frequency")
 
         expect(disagreements).to be_empty,
                                  "#{disagreements.length} block(s) of #{recorded['digests'].length} " \

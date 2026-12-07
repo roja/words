@@ -554,6 +554,40 @@ RSpec.describe "installing a dictionary" do
   # was under way failed with a permission error and did not promote the copy it had unpacked, and
   # a read that arrived as the name was moved answered nothing at all. Both are refused for as long
   # as a handle is open rather than for good, so both are tried again for a moment.
+  describe "a link planted where a data directory's writer puts its file" do
+    # Two files in a data directory are written by name and then moved into place: the pointer that
+    # names the copy a reader is given, and the choice of the release a user installed on purpose.
+    # The directory can be one another account writes in, since WORDS_DATA_DIR names it, so both are
+    # made exclusively: a link at that name is refused rather than written through, into a file
+    # elsewhere. The cache directory's own writers were fixed for the same reason.
+    def plant(at)
+      victim = File.join(@data_dir, "precious")
+      File.write(victim, "precious\n")
+      FileUtils.mkdir_p(File.dirname(at))
+      File.symlink(victim, at)
+      victim
+    end
+
+    it "does not write through a link planted at the name the pointer is written to" do
+      path = archive
+      victim = plant(File.join(destination, "#{Words::Data::Pointer::FILE}.written"))
+
+      with_data_dir(@data_dir) { Words::Data.install("princeton-3.0", path) }
+
+      expect(File.read(victim)).to eq "precious\n"
+      expect(File.symlink?(File.join(destination, "#{Words::Data::Pointer::FILE}.written"))).to be true
+    end
+
+    it "does not write through a link planted at the name the choice is written to" do
+      path = archive
+      victim = plant(File.join(@data_dir, "#{Words::Data::CHOICE_FILE}.#{Process.pid}"))
+
+      with_data_dir(@data_dir) { Words::Data.install("princeton-3.0", path) }
+
+      expect(File.read(victim)).to eq "precious\n"
+    end
+  end
+
   describe "a pointer another handle holds" do
     let(:changed) { archive(members.merge("WordNet-3.0/dict/data.noun" => "00000000 05 n 00 beast\n")) }
 

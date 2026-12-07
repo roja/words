@@ -135,6 +135,26 @@ RSpec.describe Lexicon do
       .to match(/2 forms were recorded and 1 were answered/)
   end
 
+  # The frequencies block holds a lemma and how often the dictionary's own count list says it was
+  # tagged. A count that changed is the fault the second field is for, and one that has gone is a
+  # line whose count field is empty: both leave the lemma in its place, so a comparison keyed on the
+  # lemmas alone would pass them.
+  it "reports a lemma whose count changed, naming the block it is in" do
+    frequencies = %W[mouse\t14 rat\t3]
+
+    expect(described_class.differences(recording(frequencies), ["mouse\t21", frequencies.last],
+                                       label: "frequency").join)
+      .to match(/frequencies 1 of 1 differ: 2 of them, mouse to rat/)
+  end
+
+  it "reports a lemma whose count has gone, naming the block it is in" do
+    frequencies = %W[mouse\t14 rat\t3]
+
+    expect(described_class.differences(recording(frequencies), [frequencies.first, "rat\t"],
+                                       label: "frequency").join)
+      .to match(/frequencies 1 of 1 differ: 2 of them, mouse to rat/)
+  end
+
   # One form's answer as the gem gives it: the bases each part of speech went to, and the senses.
   def form_answered_as(form, lemmas, ids)
     described_class.form_line(double(find: double(lemmas: lemmas, synset_ids: ids)), form)
