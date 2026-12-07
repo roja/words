@@ -79,14 +79,28 @@ module Words
       # @param [Hash] prefixes The table to cache.
       # @return [void]
       def write(path, prefixes)
-        return nil unless path
+        write_whole(path) { |file| file.write(JSON.generate({ "format" => FORMAT, "prefixes" => prefixes })) }
+      end
+
+      # Writes a file of the path given, from one made for it and moved over the copy it replaces.
+      #
+      # The file it writes to is made exclusively, so a name that is already there, a link planted at
+      # it among others, is refused rather than written through: the cache directory can be one that
+      # another account writes in, since WORDS_CACHE_DIR and XDG_CACHE_HOME both name it.
+      #
+      # @param [String, nil] path The file to write.
+      # @yieldparam [File] file The file to write to.
+      # @return [true, false] Whether a copy was written.
+      def write_whole(path, &block)
+        return false if path.nil?
 
         FileUtils.mkdir_p(File.dirname(path))
         temporary = "#{path}.#{Process.pid}"
-        File.write(temporary, JSON.generate({ "format" => FORMAT, "prefixes" => prefixes }))
+        File.open(temporary, File::WRONLY | File::CREAT | File::EXCL | File::BINARY, 0o600, &block)
         replace(temporary, path)
+        true
       rescue SystemCallError
-        nil # a dictionary that cannot be cached is read again next time, and nothing more
+        false # a dictionary that cannot be cached is read again next time, and nothing more
       ensure
         File.unlink(temporary) if temporary && File.exist?(temporary)
       end
