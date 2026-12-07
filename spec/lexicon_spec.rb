@@ -40,9 +40,12 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
 
       # Every lemma the index names, by the senses a lookup of it answers: the reader is asked the
       # same question, with its morphology on, so a word that is an inflection of another answers
-      # both. How often a word was tagged is compared by `spec/frequency_lookup_spec.rb` against its
-      # own recording, because one word may be reached through more than one base form and which
-      # count that word is given is a rule of the dictionary's, not a reading of its files.
+      # both. How often a word was tagged is not part of the line, and this tier no longer covers
+      # it: one word may be reached through more than one base form, and which count such a word is
+      # given is a rule of the dictionary's rather than a reading of its files. Counts are compared
+      # by `spec/frequency_lookup_spec.rb`, over the words it records and the senses' own totals,
+      # which is a smaller population than the whole lexicon; a count for a word outside it is
+      # compared by nothing.
       it "answers every lemma as the reader answers it" do
         words = Words::Wordnet.new(:pure, dataset)
         lines = Lexicon.lemma_lines(words, dataset).to_a
