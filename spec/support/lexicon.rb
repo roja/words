@@ -8,7 +8,8 @@ require "digest"
 # is in, and the senses in that block as this gem answers them.
 #
 # The recorder that writes a digest file is `spec/support/record_lexicon.py`, and the shape it
-# writes is what this module answers: one line for each sense, then one for each lemma.
+# writes is what this module answers: one line for each sense, then one for each lemma, then one for
+# the count of each sense.
 module Lexicon
   # How many senses one digest covers.
   SYNSET_BLOCK = 500
@@ -86,6 +87,25 @@ module Lexicon
         next if homographs.nil?
 
         lines << [lemma, sense_ids_of(homographs)].join(FIELD)
+      end
+    end
+  end
+
+  # The line each sense is compared by for its count: its id, and how often its senses were tagged.
+  #
+  # A reading of the dictionary's own sense index, over every sense the data files name. A sense no
+  # key ever counted answers nothing, which is the gem's nil rather than a count of zero. Which count
+  # a word is given when it is reached through another base form is a rule of the dictionary's rather
+  # than a reading of its files, and is compared by `spec/frequency_lookup_spec.rb` for the words it
+  # records instead.
+  #
+  # @param [Words::Wordnet] words The dictionary, opened.
+  # @param [String] directory The directory its data files are in.
+  # @return [Enumerator<String>] One line for each sense.
+  def count_lines(words, directory)
+    Enumerator.new do |lines|
+      synset_ids(directory).map { |id| id.sub(/\As/, "a") }.uniq.sort.each do |id|
+        lines << [id, words.synset(id)&.frequency].join(FIELD)
       end
     end
   end

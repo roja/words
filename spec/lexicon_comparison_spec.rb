@@ -50,6 +50,16 @@ RSpec.describe Lexicon do
       .to match(/lemmas 1 of 1 differ: 2 of them, mouse to rat/)
   end
 
+  # A count read from the wrong sense, or a sense no key counted answered as one of zero, is the
+  # fault this block is for: the comparison has to name the block it is in rather than pass.
+  it "reports a changed count, naming the block it is in" do
+    counts = %W[n00001740\t11 v00001740\t25]
+    changed = [counts.first, "v00001740\t"]
+
+    expect(described_class.differences(recording(counts), changed, label: "count").join)
+      .to match(/counts 1 of 1 differ: 2 of them, n00001740 to v00001740/)
+  end
+
   # The definition the two readers are compared by: both leave out the examples a gloss quotes,
   # neither keeps the punctuation that held them, and neither keeps the name the last of them was
   # quoted from. A quote the file left unpaired is where the definition ends, as it is in the gem.
