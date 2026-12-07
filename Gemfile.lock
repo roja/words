@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    words (1.0.0)
+    words (1.0.0.rc1)
 
 GEM
   remote: https://rubygems.org/

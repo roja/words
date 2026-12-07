@@ -125,15 +125,18 @@ RSpec.describe Words::Data do
       with_data_dir("") { expect(described_class.directories).to eq [packed] }
     end
 
-    it "tries a dictionary installed on the system before one it fetched" do
-      dictionary("princeton-3.0")
+    # A dictionary the user asked for is read in place of one the system installed: a fetch or a
+    # data gem is the copy chosen here, and the system's own is the fallback for a machine where
+    # nothing was fetched.
+    it "tries a dictionary it fetched before one installed on the system" do
+      fetched = dictionary("princeton-3.0")
       system_dir = File.join(@data_dir, "system")
       FileUtils.mkdir_p(system_dir)
       FileUtils.touch(File.join(system_dir, "data.noun"))
 
       with_data_dir(@data_dir) do
         stub_const("Words::DEFAULT_WORDNET_LOCATIONS", [system_dir])
-        expect(Words::Wordnet.send(:locate_wordnet, :search).to_s).to eq system_dir
+        expect(Words::Wordnet.send(:locate_wordnet, :search).to_s).to eq fetched
       end
     end
 
@@ -247,6 +250,26 @@ RSpec.describe Words::Data do
       allow(Net::HTTP).to receive(:start) { raise "the archive was fetched again" }
 
       expect(described_class.install("princeton-3.0")).to eq destination
+    end
+  end
+
+  # A dictionary that has lost a file is one the library cannot read: it counts as not installed, so
+  # an install fetches it again rather than leaving a reader to trip over the gap.
+  it "installs a dictionary again when a file it is read from has gone" do
+    release = described_class::RELEASES.fetch("princeton-3.0")
+    destination = File.join(@data_dir, "wordnet", "princeton-3.0")
+    FileUtils.mkdir_p(destination)
+    Words::Data::Archive::REQUIRED_FILES.each { |name| FileUtils.touch(File.join(destination, name)) }
+    File.write(File.join(destination, Words::Data::NOTICE_FILE), "Archive SHA-256: #{release.sha256}\n")
+
+    with_data_dir(@data_dir) do
+      expect(described_class.installed?(release)).to be true
+    end
+
+    FileUtils.rm(File.join(destination, "index.verb"))
+
+    with_data_dir(@data_dir) do
+      expect(described_class.installed?(release)).to be false
     end
   end
 

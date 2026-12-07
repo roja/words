@@ -21,6 +21,16 @@ RSpec.describe "what the gem says about itself" do
     expect(File.read(File.join(root, "LICENSE"))).to start_with "Copyright"
   end
 
+  # A release candidate is built to be installed and looked at, not to be released: it carries a
+  # version that says so, so that building one never takes the number the release itself will have.
+  it "builds a release candidate under the version the candidate carries" do
+    path = File.expand_path("../lib", __dir__)
+    output = IO.popen({ "WORDS_VERSION" => "1.0.0.rc1" }, [RbConfig.ruby, "-I", path, "-e",
+                                                           'require "words"; puts Words::VERSION'], &:read)
+
+    expect(output.strip).to eq "1.0.0.rc1"
+  end
+
   it "names the Ruby version it needs, and the version is the one tested" do
     expect(specification.required_ruby_version.to_s).to eq ">= 3.1"
   end

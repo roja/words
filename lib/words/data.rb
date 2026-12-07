@@ -19,6 +19,10 @@ module Words
   # No WordNet data is shipped in the gem. A dictionary is downloaded when it is asked for, and
   # the licence it travels under is unpacked beside it, taken from the archive itself rather than
   # written out again here.
+  #
+  # The name is the one this module has always had. Inside the Words namespace it shadows Ruby's
+  # own `::Data`, which 0.4.6 was written before: a file here that needs both names the other one
+  # with its two leading colons, as `::Data.define` does.
   module Data
 
     # The file a dictionary's licence is unpacked to.
@@ -42,11 +46,30 @@ module Words
         return nil if ENV["WORDS_DATA_DIR"] == ""
         return ENV["WORDS_DATA_DIR"] if ENV["WORDS_DATA_DIR"]
 
-        base = ENV["XDG_DATA_HOME"]
-        base = File.join(Dir.home, ".local", "share") if base.nil? || base.empty?
-        File.join(base, "words")
+        File.join(base_directory, "words")
       rescue ArgumentError
         nil # no home directory to keep data under, so there is nowhere to install one
+      end
+
+      # The directory this system keeps a program's own data in for the user: %LOCALAPPDATA% on
+      # Windows, where a program's data belongs outside the profile, and XDG_DATA_HOME or
+      # ~/.local/share everywhere else.
+      #
+      # @return [String] The directory.
+      def base_directory
+        return ENV["LOCALAPPDATA"] if windows? && ENV["LOCALAPPDATA"]
+
+        base = ENV["XDG_DATA_HOME"]
+        base = File.join(Dir.home, ".local", "share") if base.nil? || base.empty?
+        base
+      end
+
+      # Whether this system keeps a program's own data outside the user's profile: a Windows path
+      # has a separator of its own, which no other system has.
+      #
+      # @return [true, false] Whether this is Windows.
+      def windows?
+        File::ALT_SEPARATOR == "\\"
       end
 
       # The directory a release is installed in.
@@ -77,6 +100,17 @@ module Words
         root = File.join(root, "wordnet")
         known = RELEASES.map { |_, release| File.join(root, release.directory) }
         ([packed, root] + known + Dir.glob(File.join(root, "*")).sort).compact.uniq
+      end
+
+      # Whether a dictionary is already installed, so that a program can ask before it fetches one.
+      #
+      # @param [String, Release] name The name of a release, as RELEASES holds it, or the release.
+      # @return [true, false] Whether its directory holds every file a dictionary is read from, the
+      #   notice it travels with, and the digest of the archive it came from.
+      # @raise [BadWordnetDataset] If the name is unknown.
+      def installed?(name)
+        release = name.is_a?(Release) ? name : self.release(name)
+        Archive.installed?(directory(release), release)
       end
 
       # Fetches a dictionary and unpacks it, replacing the copy already installed.

@@ -42,6 +42,22 @@ RSpec.describe "the directories the gem uses by default" do
     expect(Words::IndexCache.default_dir).to be_nil
   end
 
+  # Windows keeps a program's own data outside the user's profile, in %LOCALAPPDATA%, and a gem
+  # that wrote to ~/.local/share there would write into a directory nothing else reads.
+  it "keeps a fetched dictionary under the local application data on Windows" do
+    ENV["LOCALAPPDATA"] = "/tmp/localappdata"
+    allow(Words::Data).to receive(:windows?).and_return(true)
+
+    expect(Words::Data.home).to eq "/tmp/localappdata/words"
+  end
+
+  # The Homebrew formula installs WordNet 3.1 now, and under a prefix of its own on Apple Silicon,
+  # so a machine that has it there is a machine with a dictionary rather than one without.
+  it "looks in the directories the Homebrew formula installs in" do
+    expect(Words::DEFAULT_WORDNET_LOCATIONS)
+      .to include("/opt/homebrew/Cellar/wordnet/3.1/", "/usr/local/Cellar/wordnet/3.1/")
+  end
+
   it "keeps both where the user names a directory" do
     ENV["WORDS_DATA_DIR"] = "/tmp/words-data"
     ENV["WORDS_CACHE_DIR"] = "/tmp/words-cache"
