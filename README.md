@@ -4,7 +4,7 @@
 
 `words` is a Ruby library for WordNet, the English lexical database: give it a word and it answers with that word's senses, their definitions and examples, and the relations between senses, such as synonyms, hypernyms and antonyms. It reads the dictionary files WordNet itself ships, in plain Ruby, with no compiled extension and no runtime dependency.
 
-`words` was first written in 2010, over fifteen years ago. This release brings that library up to date. It reads the WordNet editions in use today and never answers `nil` for a word a dictionary holds. It fetches its own dictionary, so nothing has to be installed first, and answers an inflected word with its base form. A program written against the gem in 2010 finds its calls still working, or told once where one has changed.
+`words` was first written in 2010, over fifteen years ago. This release brings that library up to date. It reads the WordNet editions in use today and never answers `nil` for a word a dictionary holds. It fetches its own dictionary, so nothing has to be installed first, and answers an inflected word with its base form. A program written in 2010 finds its calls still working, or told once where one has changed.
 
 ## Status
 
@@ -22,7 +22,7 @@ Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet
 
 ## Compatibility
 
-A program written against version 0.4.x goes on running: a call that answers differently says so once, on standard error. The changelog's [Upgrading from 0.4](CHANGELOG.md#upgrading-from-04) names every break and what to do, and a spec runs the calls that version documented.
+A program written against version 0.4.x goes on running: a call that answers differently says so once, on standard error. The changelog's [Upgrading from 0.4](CHANGELOG.md#upgrading-from-04) names every break and what to do, and a spec runs every call it documented.
 
 ## Quick start
 
@@ -93,7 +93,7 @@ be
 goose
 ```
 
-- How often a word was tagged in the semantic concordance, the frequency that was asked for in 2011. It counts the word's own senses, not the other words that share its synsets.
+- How often a word was tagged in the semantic concordance, the frequency asked for in 2011: the word's own senses, not the words that share its synsets, and `nil` where no count is recorded, as does Open English WordNet's archive.
 
 ```sh
 ruby -rwords -e 'puts Words::Wordnet.new.find("mouse").frequency'
@@ -110,7 +110,7 @@ data = Words::Wordnet.new(:pure, "/usr/share/wordnet")  # or /usr/local/WordNet-
 data.wordnet_connection.edition                          # => :princeton_30
 ```
 
-More examples are in [examples.rb](examples.rb), and the API is documented in the source.
+More examples are in [examples.rb](examples.rb); the API is documented in the source.
 
 ## Data, licences and attribution
 
