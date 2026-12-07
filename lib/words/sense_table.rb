@@ -259,16 +259,20 @@ module Words
 
     # The senses of a synset, in the order the dictionary numbers them.
     #
+    # A sense the concordance never tagged is written as a count of zero in `index.sense` and in the
+    # `cntlist` beside it, and no count of zero is ever written for a sense it did tag, so a zero
+    # there is the record that no count exists rather than a count of none. It is answered as nil.
+    #
     # @param [String] letter The part of speech letter the senses are kept under.
     # @param [Integer] offset The offset of the synset in its data file.
-    # @return [Array<Hash>] The senses, each with its key, its number and its count.
+    # @return [Array<Hash>] The senses, each with its key, its number and its count, or nil.
     def senses(letter, offset)
       found = records(letter, offset)
       return [] if found.empty?
 
       keys = keys_at(found.map { |_number, _count, position| position })
       found.each_with_index.map do |(number, count, _position), index|
-        { "key" => keys[index], "number" => number, "count" => count }
+        { "key" => keys[index], "number" => number, "count" => count.zero? ? nil : count }
       end
     end
 

@@ -172,7 +172,8 @@ module Words
     # it holds, added up.
     #
     # @param [String] synset_id The id of the synset.
-    # @return [Integer] The count, zero when the dictionary ships no sense index.
+    # @return [Integer, nil] The count, or nil when no sense of it was ever tagged, which is also
+    #   what a dictionary that ships no sense index answers.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def frequency(synset_id)
 
@@ -190,8 +191,8 @@ module Words
     #
     # @param [String] synset_id The id of the synset.
     # @param [String] lemma The lemma inside it, in any case and with spaces or underscores.
-    # @return [Integer] The count, zero when the dictionary ships no sense index or names no
-    #   such sense.
+    # @return [Integer, nil] The count, or nil when the dictionary ships no sense index, names no
+    #   such sense, or never tagged it.
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def lemma_frequency(synset_id, lemma)
 

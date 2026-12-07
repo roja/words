@@ -37,6 +37,11 @@ about each.
   answered the synset that happened to lie at that offset. An id names a byte offset in one
   edition's data file, so a stored id that no longer resolves is a fault rather than a word: it
   raises `Words::BadWordnetDataset` and names the edition it read.
+- A frequency is nil where 0.4.6 answered zero: a sense the concordance never tagged, a word none
+  of whose senses it tagged, and every sense of a dictionary that carries no counts, which includes
+  Open English WordNet read from its release archive. A program that treated zero as "not counted"
+  asks `frequency.nil?` instead, and one that added frequencies up skips the nil it used to add as
+  nothing.
 - Opening a dictionary whose notice is not Princeton WordNet 3.0, Princeton WordNet 3.1 or Open
   English WordNet raises `Words::BadWordnetDataset` rather than reading it as though it were one
   of them. Name a dictionary of one of those editions.
@@ -88,9 +93,17 @@ about each.
 - Word frequencies, the feature asked for in 2011: `Synset#frequency` is how often the senses of a
   synset were tagged in the semantic concordance, added up over the lemmas it holds, and
   `Homographs#frequency` is how often the word looked up was tagged, or the base form it was found
-  under, and not the other words that share its synsets: `find("mouse").frequency` is 14. An
-  edition whose own files carry no counts answers zero, and the data gem carries Princeton's
-  across by sense key, so the count reads the same on either edition.
+  under, and not the other words that share its synsets: `find("mouse").frequency` is 14.
+- A sense no count is recorded for answers nil, and so does a word or a synset none of whose senses
+  was tagged. Zero is not a count the concordance ever made, so it is not an answer: Open English
+  WordNet ships no `cntlist` and writes a zero for every sense, and a dictionary read from its
+  release archive therefore answers no count anywhere rather than zero everywhere.
+- How far the counts reach, and how the editions differ. The gem carries Princeton's counts across
+  by sense key, which reaches 34,767 of the data gem's 185,129 senses (18.8%); Princeton's own files
+  carry counts for 35,478 of its 206,941. A count travels only to a sense the edition kept, so a
+  word's frequency is not always the same on the two: `be` is 16,667 on Princeton WordNet 3.0 and
+  15,969 on Open English WordNet 2025, and `above` is 54 and 41, where `mouse` is 14 and `dog` 44 on
+  both.
 
 ### Changed
 

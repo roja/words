@@ -11,7 +11,8 @@ module Words
   # the count a word's frequency is made of.
   #
   # A dictionary that ships no such file answers nothing here: the sense of a synset is then
-  # unknown rather than absent, and a frequency is zero.
+  # unknown rather than absent, and a frequency is nil, which is what a sense the concordance never
+  # tagged answers as well. A count of zero is no count: the files write one where they record none.
   class SenseIndex
 
     # The first digit of a sense key names the part of speech, which the file writes as a number.
@@ -103,17 +104,6 @@ module Words
         text.gsub(/-+/, "-")
       end
 
-      # One line of a sense index as its key, its synset, its number and its count.
-      #
-      # @param [String] line One line of `index.sense`.
-      # @return [Hash, nil] The sense, or nil for a line that is not one.
-      def parse_line(line)
-        key, offset, number, count = line.split
-        return nil if key.nil? || offset.nil?
-
-        { "key" => key, "number" => number.to_i, "count" => count.to_i }
-      end
-
     end
 
     # @param [String, Pathname] directory The directory holding the dictionary's data files.
@@ -137,9 +127,10 @@ module Words
     # The number of times the senses of a synset were tagged in the semantic concordance.
     #
     # @param [String] synset_id The id of the synset.
-    # @return [Integer] The count, zero when the dictionary ships no sense index.
+    # @return [Integer, nil] The count, or nil when no sense of it was ever tagged, which is also
+    #   what a dictionary that ships no count of its own answers.
     def count_of(synset_id)
-      senses(synset_id).sum { |sense| sense["count"] }
+      counted(senses(synset_id))
     end
 
     # The number of times one lemma of a synset was tagged, which is the count a word's frequency
@@ -148,12 +139,12 @@ module Words
     #
     # @param [String] synset_id The id of the synset.
     # @param [String] lemma The lemma inside it, in any case and with spaces or underscores.
-    # @return [Integer] The count, zero when the synset holds no such sense.
+    # @return [Integer, nil] The count, or nil when the synset holds no such sense or none of its
+    #   senses was ever tagged.
     def count_of_lemma(synset_id, lemma)
       wanted = self.class.normalise_lemma(lemma)
-      senses(synset_id)
-        .select { |sense| self.class.normalise_lemma(self.class.lemma_of(sense["key"])) == wanted }
-        .sum { |sense| sense["count"] }
+      counted(senses(synset_id)
+        .select { |sense| self.class.normalise_lemma(self.class.lemma_of(sense["key"])) == wanted })
     end
 
     # @return [true, false] Whether the dictionary ships a sense index.
@@ -162,6 +153,12 @@ module Words
     end
 
     private
+
+    # The counts of the senses given, added up, or nil when none of them carries one.
+    def counted(senses)
+      counts = senses.filter_map { |sense| sense["count"] }
+      counts.sum unless counts.empty?
+    end
 
     def offset_of(synset_id)
       synset_id.to_s[1..].to_i

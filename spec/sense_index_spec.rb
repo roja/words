@@ -73,7 +73,7 @@ RSpec.describe Words::SenseIndex do
       expect(shared.count_of("n00001740")).to eq 11
       expect(shared.count_of("v00001740")).to eq 22
       expect(shared.count_of("a00001740")).to eq 70
-      expect(shared.count_of("r00001740")).to eq 0
+      expect(shared.count_of("r00001740")).to be_nil
     end
   end
 
@@ -102,14 +102,46 @@ RSpec.describe Words::SenseIndex do
       expect(index.count_of("n00458456")).to eq 2
     end
 
-    it "is zero for a synset never tagged" do
-      expect(index.count_of("n02806379")).to eq 0
+    # The concordance never tagged the fifth sense of "bat", and the index writes no count for it.
+    # A count of nothing is not a count of none: it is the difference between a word the corpus
+    # never saw and one it saw no times, and only the first is what the files say.
+    it "answers no count for a synset never tagged" do
+      expect(index.count_of("n02806379")).to be_nil
     end
 
     it "adds the counts of one lemma of a synset, and no other" do
       expect(index.count_of_lemma("n00458456", "bat")).to eq 1
       expect(index.count_of_lemma("n00458456", "at-bat")).to eq 1
-      expect(index.count_of_lemma("n00458456", "dog")).to be_zero
+      expect(index.count_of_lemma("n00458456", "dog")).to be_nil
+    end
+  end
+
+  # The claim the release makes: a count the dictionary records nowhere is answered as no count,
+  # never as zero. Princeton's own index writes a zero for a sense the concordance did not tag, so
+  # every zero in the fixture is one the reader must not turn into a count of none.
+  describe "a count the files do not record" do
+    def synsets_in_fixture
+      File.foreach(File.join(fixture, "index.sense")).map do |line|
+        key, offset, = line.split(" ")
+        "#{Words::SenseIndex::LETTER_OF.fetch(Words::SenseIndex.pos_of(key))}#{offset}"
+      end.uniq
+    end
+
+    it "answers no count, and never zero, for a sense the corpus did not tag" do
+      counts = synsets_in_fixture.map { |synset_id| index.count_of(synset_id) }
+
+      expect(counts).not_to include(0)
+      expect(counts.compact).to all(be_positive)
+      expect(counts.compact.length).to be < counts.length
+    end
+
+    # "bat" and "chiropteran" name one synset, and the concordance tagged only "bat": the synset
+    # answers the count it has, the untagged lemma answers none, and no sense of either answers zero.
+    it "answers no count for one lemma of a synset whose other lemma has one" do
+      expect(index.senses("n02139199").map { |sense| sense["count"] }).to eq [2, nil]
+      expect(index.count_of("n02139199")).to eq 2
+      expect(index.count_of_lemma("n02139199", "chiropteran")).to be_nil
+      expect(index.count_of_lemma("n02139199", "bat")).to eq 2
     end
   end
 
@@ -153,7 +185,7 @@ RSpec.describe Words::SenseIndex do
 
       expect(bare.present?).to be false
       expect(bare.senses("n02330245")).to eq []
-      expect(bare.count_of("n02330245")).to eq 0
+      expect(bare.count_of("n02330245")).to be_nil
     end
   end
 
@@ -187,7 +219,7 @@ RSpec.describe Words::SenseIndex do
       index = described_class.open(dictionary(["bat%1:05:00:: 02139199 1 0\n"],
                                               ["14 mouse%1:05:00:: 1\n"]))
 
-      expect(index.count_of("n02139199")).to eq 0
+      expect(index.count_of("n02139199")).to be_nil
     end
 
     it "reads nothing from a cntlist that is not there" do

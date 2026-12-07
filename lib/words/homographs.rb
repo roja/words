@@ -102,14 +102,18 @@ module Words
 
     # How often the word was tagged in the semantic concordance, which is the count a word's
     # frequency in the corpus is made of. It is the count of the word asked for, or of the base
-    # form it was found under, and not of the other words that share its synsets. A dictionary
-    # that ships no sense index answers zero.
+    # form it was found under, and not of the other words that share its synsets.
     #
     # @param [Symbol, String] pos One part of speech, or :all for every one of them.
-    # @return [Integer] The count.
+    # @return [Integer, nil] The count, or nil when the concordance never tagged the word in any
+    #   part of speech asked for, which is also what a dictionary that ships no sense index
+    #   answers. A count of zero is no count, so it is never answered as one.
     def frequency(pos = :all)
 
-      synset_ids(pos).sum { |synset_id| @wordnet_connection.lemma_frequency(synset_id, lemma(synset_id[0])) }
+      counts = synset_ids(pos).filter_map do |synset_id|
+        @wordnet_connection.lemma_frequency(synset_id, lemma(synset_id[0]))
+      end
+      counts.sum unless counts.empty?
 
     end
 
