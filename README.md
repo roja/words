@@ -17,12 +17,12 @@ Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet
 - **works anywhere**: installed from the built gem and quick started in CI on Linux, macOS and Windows, with nothing else installed.
 <!-- claims:end -->
 
-- works today: the calls the existing users of the gem make, Princeton WordNet 3.0 and 3.1, Open English WordNet, morphology, sense keys and word frequencies.
+- works today: the calls existing users make, Princeton WordNet 3.0 and 3.1, Open English WordNet, morphology, sense keys and word frequencies.
 - not yet: similarity scores, and wordnets in languages other than English. The design leaves room for both.
 
 ## Compatibility
 
-A program written against version 0.4.x goes on running: a call that answers differently now says so once, in a line on standard error. The changelog's [Upgrading from 0.4](CHANGELOG.md#upgrading-from-04) names every break and what to do about it, and a spec runs the calls that version documented.
+A program written against version 0.4.x goes on running: a call that answers differently says so once, on standard error. The changelog's [Upgrading from 0.4](CHANGELOG.md#upgrading-from-04) names every break and what to do, and a spec runs the calls that version documented.
 
 ## Quick start
 
@@ -45,7 +45,7 @@ bat, chiropteran
 
 ## Usage
 
-- The senses of a word, by part of speech. `Words::Wordnet#find` answers a `Words::Homographs`, which knows which parts of speech the word is used in and how many senses it has in each.
+- The senses of a word, by part of speech. `Words::Wordnet#find` answers a `Words::Homographs`: which parts of speech the word is used in, and how many senses it has in each.
 
 ```sh
 ruby -rwords -e 'run = Words::Wordnet.new.find("run"); puts run.available_pos.inspect; puts run.verb_count'
@@ -68,7 +68,7 @@ with rapid movements
 ["he works quickly"]
 ```
 
-- A synset by its id, without looking a word up first, and the relations it holds. This is danielrekshan's `synset` method, from his 2012 fork. An id is the edition's own:
+- A synset by its id, without a lookup first, and the relations it holds. This is danielrekshan's `synset` method, from his 2012 fork. An id is the edition's own:
 
 ```sh
 ruby -rwords -e 'w = Words::Wordnet.new; b = w.find("bat").nouns.first; puts w.synset(b.synset_id).sense_keys.inspect, b.relations(:hypernym).first.destination.words.join(", ")'
@@ -114,14 +114,15 @@ More examples are in [examples.rb](examples.rb), and the API is documented in th
 
 ## Data, licences and attribution
 
-The gem ships no WordNet data. `words data install` fetches Princeton WordNet 3.0 into your data directory and unpacks it there with the licence notice it travels under, in `LICENSE` and `NOTICE.txt` beside the data. The dictionary was made at Princeton University's Cognitive Science Laboratory and is distributed under the WordNet licence, Copyright 2006 by Princeton University, which is reproduced verbatim in that file.
+The gem ships no WordNet data. `words data install` fetches Princeton WordNet 3.0 into your data directory and unpacks it with the licence notice it travels under, in `LICENSE` and `NOTICE.txt` beside the data. It was made at Princeton University's Cognitive Science Laboratory and is distributed under the WordNet licence, Copyright 2006 by Princeton University, reproduced verbatim in that file.
 
-Open English WordNet is read too, when you point the gem at a copy of it. That edition derives from Princeton WordNet under the WordNet licence, and the Open English WordNet team further develops it under the Creative Commons Attribution 4.0 International licence. Credit both. The gem reads those files and redistributes none of them.
+Open English WordNet is read too. That edition derives from Princeton WordNet under the WordNet licence, and its team develops it further under the Creative Commons Attribution 4.0 International licence. Credit both. The gem reads those files and redistributes none.
 
-There is a second gem, `words-data-oewn`, carrying Open English WordNet 2025 already unpacked, so a machine that installs it needs no download and no zip reader. `words` looks for an installed data gem before its own fetched dictionary, and reads whichever edition it finds. Both come before a dictionary the system installed. Its sense tag counts are Princeton's, carried across by sense key, and a sense Princeton holds no count for answers zero.
+A second gem, `words-data-oewn`, carries Open English WordNet 2025 already unpacked, so a machine that installs it needs no download. A lookup reads, in this order: the edition you pinned; the dictionary your last `words data install` chose; a data gem's edition; then one the system installed. `words edition` prints the edition and directory a lookup will read, and a pinned edition that is not installed is an error, not a fallback: a synset id names a byte offset in one edition's file and answers with another synset, or none, in another's. Its tag counts are Princeton's, carried across by sense key.
 
-- `WORDS_DATA_DIR` names the directory dictionaries are fetched into, which is `~/.local/share/words` by default, or `%LOCALAPPDATA%\words` on Windows. An empty value says the gem keeps no dictionary of its own.
-- `WORDS_CACHE_DIR` names the directory a dictionary's lookup index is cached in, which is `~/.cache/words` by default. An empty value keeps no copy, and the index is read afresh each time.
+- `WORDS_DATA_DIR` names the directory dictionaries are fetched into, `~/.local/share/words` by default or `%LOCALAPPDATA%\words` on Windows. An empty value keeps no dictionary of the gem's own.
+- `WORDS_CACHE_DIR` names the directory a dictionary's lookup index is cached in, `~/.cache/words` by default. An empty value keeps no copy, and the index is read afresh each time.
+- `WORDS_EDITION` pins the edition read: `princeton-3.0`, `princeton-3.1` or `oewn-2025`. `Words::Wordnet.new(edition: ...)` pins one object.
 
 ## Working on it
 
@@ -131,13 +132,13 @@ bundle exec rspec --tag ~slow
 bundle exec rubocop
 ```
 
-The fast tier needs no dictionary: a small fixture is committed, at the offsets its synsets name. The slow tier reads a real dictionary, and runs against whichever one you name:
+The fast tier needs no dictionary: a small fixture is committed, at the offsets its synsets name. The slow tier reads a real dictionary you name:
 
 ```sh
 WORDS_WORDNET=/path/to/WordNet-3.0/dict bundle exec rspec --tag slow
 ```
 
-Two dictionaries are read in one run when the second is named as well, which is how the two editions are compared: `WORDS_OEWN=/path/to/oewn2025`. A change to what the gem answers is measured on both.
+Name the second as well and both editions are read in one run, which is how they are compared: `WORDS_OEWN=/path/to/oewn2025`. A change to what the gem answers is measured on both.
 
 ## Licence
 

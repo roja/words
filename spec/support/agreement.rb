@@ -17,7 +17,7 @@ module Agreement
   SKIPPED_TYPES = %w[participle_of_verb].freeze
 
   # The name this version gives each edition, as the golden files name them.
-  EDITION_NAMES = { "princeton-3.0" => :princeton_30, "oewn-2025" => :oewn }.freeze
+  EDITION_NAMES = { "princeton-3.0" => :princeton_30, "oewn-2025" => :oewn_2025 }.freeze
 
   module_function
 

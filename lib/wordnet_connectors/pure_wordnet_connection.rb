@@ -47,7 +47,7 @@ module Words
 
     # Returns the edition of the dictionary this connection read, as the index reports it.
     #
-    # @return [Symbol, nil] The edition of the open dictionary, e.g. :princeton_30 or :oewn.
+    # @return [Symbol, nil] The edition of the open dictionary, e.g. :princeton_30 or :oewn_2025.
     attr_reader :edition
 
     # Constructs a new pure ruby connector for use with the words wordnet class.

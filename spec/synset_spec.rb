@@ -28,25 +28,28 @@ RSpec.describe Words::Synset do
       expect(words.synset("a00020103").words).to eq words.synset("s00020103").words
     end
 
-    it "returns nil for an id the dictionary does not hold" do
-      expect(words.synset("n99999999")).to be_nil
+    # An id names a byte offset in one edition's data file. An id this edition holds no synset at is
+    # refused with the edition named rather than answered with nil, because a program that stores ids
+    # reads a nil as an answer and carries on with the wrong one.
+    it "says plainly which edition holds no synset at an id" do
+      expect { words.synset("n99999999") }
+        .to raise_error(Words::BadWordnetDataset, /no synset begins at n99999999 in Princeton WordNet 3\.0/)
     end
 
     # An id whose offset lands in the notice at the head of a data file names no synset: the line
     # read there is the licence, and answering it would answer with the notice's words.
-    it "returns nil for an id that lands in the notice at the head of a data file" do
-      expect(words.synset("n00000001")).to be_nil
-      expect(words.synset("a00000001")).to be_nil
-      expect(words.synset("v00000001")).to be_nil
-      expect(words.synset("r00000001")).to be_nil
+    it "refuses an id that lands in the notice at the head of a data file" do
+      %w[n00000001 a00000001 v00000001 r00000001].each do |id|
+        expect { words.synset(id) }.to raise_error(Words::BadWordnetDataset, /no synset begins at #{id}/)
+      end
     end
 
     # An id whose letter is the satellites' names a satellite, and a head adjective is written under
     # the adjectives' letter: an "s" id at the offset of a head names no sense the dictionary holds,
     # rather than naming the adjective the satellite hangs from.
-    it "returns nil for a satellite id whose offset holds an adjective that hangs from nothing" do
+    it "refuses a satellite id whose offset holds an adjective that hangs from nothing" do
       expect(words.synset("a00013887").synset_type).to be :adjective
-      expect(words.synset("s00013887")).to be_nil
+      expect { words.synset("s00013887") }.to raise_error(Words::BadWordnetDataset, /no synset begins at s00013887/)
     end
 
     it "reads a satellite under either letter, since its index writes it as an adjective" do
@@ -54,10 +57,10 @@ RSpec.describe Words::Synset do
       expect(words.synset("a00020103").synset_type).to be :adjective_satallite
     end
 
-    it "returns nil for an id that is not a synset id at all" do
-      expect(words.synset("not a synset")).to be_nil
-      expect(words.synset("")).to be_nil
-      expect(words.synset(nil)).to be_nil
+    it "refuses an id that is not a synset id at all" do
+      ["not a synset", "", nil].each do |id|
+        expect { words.synset(id) }.to raise_error(Words::BadWordnetDataset, /no synset begins at/)
+      end
     end
 
     it "refuses a lookup while closed" do
