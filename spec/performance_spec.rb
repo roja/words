@@ -6,8 +6,9 @@
 #
 # Before version 1.0 read the sense index on first use, opening a dictionary read all seven
 # megabytes of it and held about 110 MB: 2.1 s for the open on this machine, and 2.0 s for the
-# next one in the same process. It is now 0.3 to 0.6 s the first time in a process and tens of ms
-# after that, and two opens add about 3.4 MB.
+# next one in the same process. It is now 0.19 to 0.24 s the first time in a process and tens of ms
+# after that, and two opens add about 3.4 MB, which is the figure the README and the changelog
+# state.
 RSpec.describe "the cost of a dictionary", :slow do
   let(:dataset) { RSpec.configuration.wordnet_dataset }
 
