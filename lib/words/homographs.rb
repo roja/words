@@ -146,13 +146,27 @@ module Words
 
       @synset_ids ||= @raw_homographs["synset_ids"].split("|")
 
-      if SYMBOL_TO_POS.include?(pos.to_sym)
-        @synset_ids.select { |synset_id| synset_id[0, 1] == SYMBOL_TO_POS[pos.to_sym] }
-      elsif POS_TO_SYMBOL.include?(pos.to_s)
-        @synset_ids.select { |synset_id| synset_id[0, 1] == pos.to_s }
-      else
-        @synset_ids
-      end
+      self.class.with_pos(@synset_ids, pos)
+
+    end
+
+    # The ids of one part of speech among those given, in the order given. A symbol such as :noun
+    # and the letter the data files write, such as "n", both name a part of speech, and anything
+    # else, :all included, answers every id. This is the one place the rule is written, so that a
+    # list of ids that did not come from an index, such as the senses a sense evokes, is chosen from
+    # by the same rule as the ones that did.
+    #
+    # @param [Array<String>] ids The ids to choose from.
+    # @param [Symbol, String] pos The part of speech wanted, or :all.
+    # @return [Array<String>] The ids of that part of speech, in the order given.
+    def self.with_pos(ids, pos)
+
+      return ids unless pos.is_a?(Symbol) || pos.is_a?(String)
+      return ids if pos.to_sym == :all
+
+      letter = SYMBOL_TO_POS[pos.to_sym] || pos.to_s
+
+      ids.select { |synset_id| synset_id&.start_with?(letter) }
 
     end
 

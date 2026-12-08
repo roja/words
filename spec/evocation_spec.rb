@@ -12,6 +12,8 @@ RSpec.describe "sense evocations" do
 
   # The member the install must not write: a further set of judgements this version does not read.
   let(:unread) { "mt_all.raw" }
+  # What that member holds, which is nothing this version reads.
+  let(:unread_member) { "a further set this version does not read\n" }
 
   around do |example|
     Dir.mktmpdir("words-evocation-spec") do |directory|
@@ -45,6 +47,43 @@ RSpec.describe "sense evocations" do
     "Princeton Evocation Data 0.4\n\nA test release: the shape of the real one, with its usage statement.\n\n" \
       "Anyone can feel free to use these data; we only ask that you 1) don't pass it off as your own and\n" \
       "2) that if you publish something that uses these data please reference: Jordan Boyd-Graber.\n"
+  end
+
+  # The same release, rating one sense twenty-two times, so that the entry 0.4.6's example reached
+  # by its index exists. A noun, four verbs and five adverbs among the destinations are what the
+  # part-of-speech filter below is asked about.
+  def long_synsets
+    destinations = %w[animal%1:03:00:: bat%1:04:00:: bat%1:05:00:: bat%1:06:00:: bat%1:06:02::
+                      bat%1:06:03:: dog%1:05:00:: dog%1:06:00:: dog%1:06:01:: dog%1:13:01::
+                      dog%1:18:01:: dog%1:18:02:: mouse%1:05:00:: mouse%1:06:00:: mouse%1:26:00::
+                      dog%2:38:00:: mouse%2:35:00:: mouse%2:38:00:: quickly%4:02:02::
+                      quickly%4:02:00:: dog%1:18:00:: mouse%1:18:00::]
+
+    destinations.map { |destination| "bat%1:05:00:: #{destination}\n" }.join
+  end
+
+  # One entry is scored twice as high as the rest, so an entry answered out of order is visible. It
+  # is the twenty-first, which is the one 0.4.6's example reaches.
+  def long_scores
+    (([" 1.0 1.0\n"] * 20) + [" 2.0 2.0\n", " 1.0 1.0\n"]).join
+  end
+
+  def long_archive
+    @long_archive ||= ZipWriter.write(File.join(@data_dir, "evocation-long.zip"), {
+                                        "evocation/release-0.4/controlled.synsets" => long_synsets,
+                                        "evocation/release-0.4/controlled.standard" => long_scores,
+                                        "evocation/release-0.4/README.TXT" => readme,
+                                        "evocation/release-0.4/#{unread}" => unread_member
+                                      })
+  end
+
+  # Installs the longer release in the place the four-line one goes, with its own digest.
+  def install_long
+    long = long_archive
+    release = fixture_release(sha256: Digest::SHA256.file(long).hexdigest)
+    allow(Words::Data).to receive(:release).and_call_original
+    allow(Words::Data).to receive(:release).with("evocation").and_return(release)
+    Words::Data.install("evocation", long)
   end
 
   after { Words::Data::Evocation.instance_variable_set(:@for_directory, nil) }
@@ -92,6 +131,22 @@ RSpec.describe "sense evocations" do
   end
 
   describe "the fetch" do
+    # A refusal names the file it read, so the name has to be the type the release is: this release is
+    # a zip, and a message about a tar.gz would name a file nobody ever had.
+    it "names the archive it fetches for the type it is, so a refusal names the file it read" do
+      release = fixture_release
+      allow(Words::Data).to receive(:release).and_call_original
+      allow(Words::Data).to receive(:release).with("evocation").and_return(release)
+      allow(Words::Data::Fetch).to receive(:to) { |_, path| File.binwrite(path, File.binread(archive)) }
+      checked = []
+      allow(Words::Data).to receive(:verify) { |path, digest| checked << [path, digest] }
+
+      Words::Data.install("evocation")
+
+      expect(File.basename(checked.first.first)).to eq "evocation.zip"
+      expect(checked.first.last).to eq release.sha256
+    end
+
     it "installs the release under its own directory, beside the dictionaries rather than among them" do
       directory = install
 
@@ -141,10 +196,13 @@ RSpec.describe "sense evocations" do
       expect(evocations).to be_a(Words::Evocations)
       expect(evocations.size).to eq 2
       expect(evocations.destination_keys).to eq ["mouse%1:05:00::", "bat%1:04:00::"]
-      # Three scores, -0.5 0.5 1.5: a mean of 0.5 and a median of 0.5. Two scores, 0.0 0.0.
+      # Three scores, -0.5 0.5 1.5: a mean of 0.5 and a median of 0.5. Two scores, 0.0 0.0. The
+      # entry also answers the sense it points at, which is 0.4.6's `:destination`.
       expect(evocations.means).to eq [0.5, 0.0]
       expect(evocations.medians).to eq [0.5, 0.0]
-      expect(evocations.first).to eq(destination_key: "mouse%1:05:00::", mean: 0.5, median: 0.5)
+      expect(evocations.first).to include(destination_key: "mouse%1:05:00::", mean: 0.5, median: 0.5)
+      expect(evocations.first[:destination]).to be_a(Words::Synset)
+      expect(evocations.first[:destination].synset_id).to eq "n02330245"
     ensure
       words&.close!
     end
@@ -194,6 +252,43 @@ RSpec.describe "sense evocations" do
       install
 
       expect(Words::Data::Evocation.installed?).to be true
+    end
+  end
+
+  # The call 0.4.6's examples.rb made, as it wrote it: `evocations[20][:destination].words`. The
+  # fixture dictionary holds no "broadcast", so the example runs over a sense of "bat" that the
+  # release rates twenty-two times, in the shape the real release rates a thousand senses in.
+  describe "the 0.4.6 example" do
+    it "answers evocations[20][:destination].words, as 0.4.6's examples.rb wrote it" do
+      install_long
+      words = Words::Wordnet.new(:pure, PaddedDictionary.for_fixture)
+      evocations = bat_sense(words).evocations
+
+      expect(evocations.size).to eq 22
+      expect(evocations[20][:destination]).to be_a(Words::Synset)
+      expect(evocations[20][:destination].words).to eq ["dog"]
+      # The keys 1.0 added are answered beside the one 0.4.6 reached for, on the same entry.
+      expect(evocations[20]).to include(destination_key: "dog%1:18:00::", mean: 2.0, median: 2.0)
+    ensure
+      words&.close!
+    end
+
+    # The three methods 0.4.6 answered beside the entries, and the sentence its #to_s gave.
+    it "answers destinations, destination_ids and the sentence 0.4.6 answered" do
+      install_long
+      words = Words::Wordnet.new(:pure, PaddedDictionary.for_fixture)
+      source = bat_sense(words)
+      evocations = source.evocations
+
+      expect(evocations.destinations.length).to eq 22
+      expect(evocations.destinations).to all(be_a(Words::Synset))
+      expect(evocations.destination_ids.first).to eq "n00015388"
+      expect(evocations.destination_ids(:verb)).to eq %w[v02001858 v01212115 v01911888]
+      expect(evocations.destinations(:verb).map(&:synset_id)).to eq %w[v02001858 v01212115 v01911888]
+      expect(evocations.destination_ids("r").length).to eq 2
+      expect(evocations.to_s).to eq "22 evocations from the #{source}"
+    ensure
+      words&.close!
     end
   end
 

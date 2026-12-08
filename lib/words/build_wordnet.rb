@@ -34,9 +34,15 @@ module Words
     # The dictionary the command fetches when it is not pointed at one.
     EDITION = "princeton-3.0"
 
-    # What a flag that named a dataset now says: it is not an error, and there is nothing to do.
-    NOTHING_TO_BUILD = "the Tokyo Cabinet dataset and the evocations dataset are no longer built, " \
-                       "and nothing in a program depends on them"
+    # What a flag that named the Tokyo dataset now says: nothing of it is built, and nothing in a
+    # program depends on it.
+    NOTHING_TO_BUILD = "the Tokyo Cabinet dataset is no longer built, and nothing in a program depends " \
+                       "on it"
+
+    # What a flag that named the evocations now says: they are read from Princeton's release, which is
+    # fetched rather than built, so a script that asked for a dataset to be built is told what to run.
+    EVOCATIONS_FETCHED = "evocations are read from Princeton's evocation release rather than built, and " \
+                         "`words data install evocation` fetches it"
 
     class << self
 
@@ -62,7 +68,7 @@ module Words
       # The options the arguments name, or nil when they cannot be parsed, having said why and shown
       # the shapes the command takes.
       def parsed(arguments, err:)
-        options = { quiet: false, built: false, help: false, paths: [] }
+        options = { quiet: false, built: [], help: false, paths: [] }
         parser(options).parse(arguments)
         options
       rescue OptionParser::ParseError => e
@@ -74,12 +80,20 @@ module Words
       # What the call asks for: the dictionary it names, or a fetch of the one this command fetched
       # when it built datasets.
       def act(options, out:)
-        out.puts("words: #{NOTHING_TO_BUILD}") if options[:built] && !options[:quiet]
+        say_what_a_dataset_flag_means(options[:built], out) unless options[:quiet]
 
         path = options[:paths].first
         return install(EDITION, out: out) if path.nil?
 
         read(path, out: out)
+      end
+
+      # What each dataset flag a script may still pass now means, in the order the two went: the
+      # Tokyo dataset is gone, and the evocations are fetched from the release Princeton still
+      # serves rather than built here.
+      def say_what_a_dataset_flag_means(built, out)
+        out.puts("words: #{NOTHING_TO_BUILD}") if built.include?(:tokyo)
+        out.puts("words: #{EVOCATIONS_FETCHED}") if built.include?(:evocations)
       end
 
       # The options the 2010 command took. The path is gathered rather than answered here, and the
@@ -88,11 +102,19 @@ module Words
         OptionParser.new do |given|
           given.on("-w", "--wordnet PATH") { |value| options[:paths] << value }
           given.on("-q", "--quiet") { options[:quiet] = true }
-          given.on("-t", "--build-tokyo") { options[:built] = true }
-          given.on("-x", "--build-tokyo-with-evocations") { options[:built] = true }
-          given.on("-e", "--build-pure-evocations") { options[:built] = true }
+          given.on("-t", "--build-tokyo") { naming(options, :tokyo) }
+          given.on("-x", "--build-tokyo-with-evocations") { naming(options, :tokyo, :evocations) }
+          given.on("-e", "--build-pure-evocations") { naming(options, :evocations) }
           given.on("-h", "--help") { options[:help] = true }
         end
+      end
+
+      # Records that a flag named a dataset, so that each flag is answered with what became of the
+      # dataset it named rather than both being answered with one sentence.
+      def naming(options, *datasets)
+
+        datasets.each { |dataset| options[:built] << dataset }
+
       end
 
       def help(out)

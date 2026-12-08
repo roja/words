@@ -12,9 +12,11 @@ about each.
 - `Words::Synset#evocations` answers a `Words::Evocations` again, from Princeton's evocation release,
   which is fetched rather than shipped: `words data install evocation`. Without that download it
   answers `nil` and says so once, which is what 0.4.6 answered on every machine without a dataset.
-  A sense the release did not rate answers `nil` too, and says nothing. A sense's company is also
-  read from the dictionary itself, with `#relations`, `#derivationally_related_forms` and
-  `#antonyms`, which needs nothing fetched.
+  A sense the release did not rate answers `nil` too, and says nothing. An entry answers what 0.4.6
+  answered, `:destination` being the sense it points at, beside the sense key this version adds, and
+  `#destinations`, `#destination_ids` and `#to_s` answer as they did: `evocations[20][:destination].
+  words` is unchanged. A sense's company is also read from the dictionary itself, with `#relations`,
+  `#derivationally_related_forms` and `#antonyms`, which needs nothing fetched.
 - `Words::Wordnet.new(:tokyo)` is answered by the pure backend, silently. The Tokyo Cabinet
   backend and the `rufus-tokyo` dependency it was driven by are gone, and `:tokyo` is an accepted
   name for the backend that answers in its place, so a call written in 2010 goes on working

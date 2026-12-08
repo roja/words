@@ -894,7 +894,9 @@ RSpec.describe "installing a dictionary" do
       expect(created.length).to eq 1
       expect(File.basename(created.first)).to start_with "words-princeton-3.0-"
       expect(checked.map(&:last)).to eq [release.sha256]
-      expect(checked.map(&:first)).to eq [File.join(created.first, "archive.tar.gz")]
+      # The archive keeps the name the release serves it by, so a refusal names a file of the type it
+      # is: a dictionary is a tar.gz and the evocation release is a zip.
+      expect(checked.map(&:first)).to eq [File.join(created.first, "WordNet-3.0.tar.gz")]
     end
   end
 
