@@ -33,9 +33,10 @@ Gem::Specification.new do |spec|
   # What the gem ships: the library, the commands, the documents and the logo. It is read from the
   # tree rather than from git, so the gem builds from a copy that has no repository behind it: the
   # test suite, the CI configuration and the data gem, which is published on its own, are left out.
+  # The pages under `docs/` travel because the README links them, the licence detail among them.
   spec.files = Dir.chdir(__dir__) do
-    Dir["{lib,bin}/**/*.rb", "bin/words", "bin/build_wordnet", "docs/assets/*.svg", "*.md", "LICENSE",
-        "CHANGELOG.md", "examples.rb"]
+    Dir["{lib,bin}/**/*.rb", "bin/words", "bin/build_wordnet", "docs/assets/*.svg", "docs/*.md", "*.md",
+        "LICENSE", "CHANGELOG.md", "examples.rb"]
   end
 
   spec.extra_rdoc_files = %w[CHANGELOG.md LICENSE README.md]

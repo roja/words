@@ -79,4 +79,19 @@ RSpec.describe "what the gem says about itself" do
     expect(specification.files).to include "lib/words.rb"
     expect(specification.files.grep(%r{\Aspec/})).to be_empty
   end
+
+  # The README is read in three places: on the repository, on the gem's own page, and inside the
+  # unpacked gem. A relative link is dead in the last two unless the file it names travels with the
+  # gem, and it is the document that carries the licences of the data that sends a reader looking
+  # there. A link to another site is somebody else's page and is left alone, as is an anchor.
+  it "ships every page its README links to by a relative path" do
+    readme = File.read(File.join(root, "README.md"))
+    linked = readme.scan(/\]\(([^)\s]+)\)/).flatten
+                   .reject { |target| target.match?(/\A(?:[a-z]+:|#)/) }
+                   .map { |target| target.sub(/#.*\z/, "") }
+                   .reject(&:empty?)
+
+    expect(linked).not_to be_empty
+    expect(specification.files).to include(*linked)
+  end
 end
