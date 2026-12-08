@@ -20,7 +20,16 @@ module Words
         index.noun index.verb index.adj index.adv
       ].freeze
 
-      # @param [Release] release The dictionary this archive holds.
+      # The files a release needs before it can be read: a dictionary's data and index files, or the
+      # release's own list, which is what a dataset that is not a dictionary names.
+      #
+      # @param [Release] release The release.
+      # @return [Array<String>] The file names, relative to the copy.
+      def self.required_files(release)
+        release.required_files || REQUIRED_FILES
+      end
+
+      # @param [Release] release The release this archive holds.
       def initialize(release)
         @release = release
       end
@@ -32,7 +41,7 @@ module Words
       # @return [true, false] Whether the copy there is the one this version would fetch.
       def self.installed?(destination, release)
         notice = File.join(destination, NOTICE_FILE)
-        required = REQUIRED_FILES.map { |name| File.join(destination, name) }
+        required = required_files(release).map { |name| File.join(destination, name) }
         required.all? { |path| File.exist?(path) } && File.exist?(notice) &&
           File.read(notice).include?(release.sha256)
       end
@@ -94,8 +103,24 @@ module Words
 
         each_member(path) { |name, body| write_member(name, body, prefix, staging, written) }
 
-        raise BadWordnetDataset, no_files_message(path) unless written.include?("data.noun")
-        raise BadWordnetDataset, no_licence_message(path) unless written.include?(LICENCE_FILE)
+        check_written(path, written)
+      end
+
+      # Whether what was written is enough for the release to be read. A dictionary is read through
+      # its index files, which carry the offsets of every entry, so a copy without data.noun is not
+      # one a reader can open; an archive of one sample file is how a fetch is exercised, and the
+      # index it lacks is what an install of a whole dictionary has. A dataset names the files it is
+      # read from, and every one of them is needed.
+      def check_written(path, written)
+        if @release.dictionary?
+          raise BadWordnetDataset, no_files_message(path) unless written.include?("data.noun")
+
+          raise BadWordnetDataset, no_licence_message(path) unless written.include?(LICENCE_FILE)
+          return
+        end
+
+        missing = self.class.required_files(@release) - written
+        raise BadWordnetDataset, missing_files_message(path, missing) unless missing.empty?
       end
 
       # Writes one member of the archive where it belongs, noting the name it was written at, or
@@ -106,12 +131,22 @@ module Words
         target = target_of(name, prefix, staging)
         return if target.nil?
 
+        written_name = target.delete_prefix("#{File.expand_path(staging)}#{File::SEPARATOR}")
+        # A dictionary's archive carries a whole distribution, which a reader wants all of; a
+        # dataset's carries papers and further sets beside the files this version reads, and those
+        # are not written, so an install is the size of what it is read for.
+        return if !@release.dictionary? && !self.class.required_files(@release).include?(written_name)
+
         FileUtils.mkdir_p(File.dirname(target))
         File.binwrite(target, body)
-        written << target.delete_prefix("#{File.expand_path(staging)}#{File::SEPARATOR}")
+        written << written_name
       end
 
-      def each_member(path)
+      # Every member of the archive, whichever way it is packed: a dictionary comes as tar.gz and the
+      # evocation release as zip, and an install reads both through this one path.
+      def each_member(path, &block)
+        return Zip.new(path).each_member(&block) if Zip.packed_as_zip?(path)
+
         Zlib::GzipReader.open(path) do |gzip|
           Gem::Package::TarReader.new(gzip) do |tar|
             tar.each { |entry| yield entry.full_name, entry.read if entry.file? }
@@ -144,6 +179,13 @@ module Words
       def no_files_message(path)
         "#{path} holds no data files under #{@release.archive_directory}: a dictionary is the files " \
           "of its parts of speech, and this archive does not carry data.noun among them."
+      end
+
+      # What is said of a dataset that is short of a file it is read from: which one, and that the
+      # release names them.
+      def missing_files_message(path, missing)
+        "#{path} carries none of #{missing.join(', ')} under #{@release.archive_directory}, so " \
+          "#{@release.name} cannot be read from it. Nothing was installed."
       end
 
       def no_licence_message(path)

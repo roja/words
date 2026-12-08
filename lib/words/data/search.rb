@@ -105,7 +105,7 @@ module Words
         # Every directory under the data directory that holds a dictionary: the releases this version
         # installs, and any other a user put there by hand, each as the copy a reader is given in it.
         def placed(root)
-          known = RELEASES.map { |_, release| File.join(root, release.directory) }
+          known = RELEASES.values.select(&:dictionary?).map { |release| File.join(root, release.directory) }
           (known + Dir.glob(File.join(root, "*")).sort).map { |path| Pointer.live(path) }
         end
 
