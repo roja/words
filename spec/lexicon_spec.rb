@@ -12,6 +12,9 @@ require "json"
 #
 # It is the nightly tier: a hundred thousand senses and a hundred and fifty thousand lemmas take
 # minutes, and a dictionary changes only when the edition does.
+#
+# The recorder that writes those answers is tested in the gate, over a fixture dictionary, by
+# `spec/recorder_spec.rb`: a fault in it would otherwise be reported here as the gem's.
 RSpec.describe "the whole lexicon, against an outside reader", :nightly do
   {
     "princeton-3.0" => %w[wordnet_dataset WORDS_WORDNET],
