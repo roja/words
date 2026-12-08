@@ -282,8 +282,13 @@ def lemma_count_line(lemma, reader, counts):
     is taken first: without it the line answers the counts of one spelling where the lookup answers
     the senses of the form it comes from, and the two disagree for every word the exception lists
     name, which is 861 lemmas of Princeton WordNet 3.0's index.
+
+    A sense is added once however many times the lookup answers it. A word the index files twice in
+    one part of speech, as `canvass` is filed as a noun twice, is answered once for each filing, and
+    adding the sense again for the second filing counts it twice: `canvass` answers 2 in the
+    dictionary's index and 4 by that sum.
     """
-    total = 0
+    senses = set()
     for pos in ("n", "v", "a", "r"):
         base = reader.morphy(lemma, pos)
         if base is None:
@@ -291,7 +296,8 @@ def lemma_count_line(lemma, reader, counts):
         for found in reader.lemmas(base, pos):
             synset = found.synset()
             letter = PART_LETTERS.get(synset.pos(), synset.pos())
-            total += counts.get((letter, synset.offset(), found.name().lower()), 0)
+            senses.add((letter, synset.offset(), found.name().lower()))
+    total = sum(counts.get(sense, 0) for sense in senses)
     return FIELD.join([lemma, str(total) if total else ""])
 
 
