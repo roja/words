@@ -12,6 +12,17 @@ RSpec.describe "the calls version 0.4.6 documented" do
 
   after { @wordnet&.close! }
 
+  # The two evocation examples are about a machine with no evocation release installed, which is
+  # what 0.4.6 answered on every machine. They name no data directory rather than reading whatever
+  # the machine running the suite happens to have fetched.
+  around do |example|
+    original = ENV.fetch("WORDS_DATA_DIR", nil)
+    ENV["WORDS_DATA_DIR"] = "" if example.metadata[:no_data_dir]
+    example.run
+  ensure
+    ENV["WORDS_DATA_DIR"] = original
+  end
+
   it "opens, closes and reopens a connection, and names its type" do
     @wordnet = wordnet(:pure, fixture)
 
@@ -101,9 +112,9 @@ RSpec.describe "the calls version 0.4.6 documented" do
     expect(word_to_word.destination).to be_a Words::Synset
   end
 
-  # Evocations read a dataset WordNet stopped publishing, and a dictionary built without one
-  # answered nil, which was every dictionary a program would meet.
-  it "answers a sense's evocations with nil, as it did, and says what to use instead" do
+  # Evocations read a dataset WordNet stopped publishing and this version fetches rather than ships,
+  # so a machine without the download answers nil, which is what every dictionary answered in 0.4.6.
+  it "answers a sense's evocations with nil, as it did, and says what to use instead", :no_data_dir do
     @wordnet = wordnet(:pure, fixture)
     sense = @wordnet.find("bat").nouns.first
 
@@ -113,7 +124,7 @@ RSpec.describe "the calls version 0.4.6 documented" do
     expect(warnings.join).to match(/evocations/)
   end
 
-  it "gives each warning once, however often the call is made" do
+  it "gives each warning once, however often the call is made", :no_data_dir do
     @wordnet = wordnet(:pure, fixture)
     sense = @wordnet.find("bat").nouns.first
 

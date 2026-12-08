@@ -15,7 +15,10 @@ module Words
              words edition                  print the edition and the directory a lookup reads
              words version                  print the version
 
-      The dictionaries: #{Data::RELEASES.keys.join(', ')}.
+      The dictionaries: #{Data::RELEASES.values.select(&:dictionary?).map(&:directory).join(', ')}.
+      The other datasets: #{Data::RELEASES.values.reject(&:dictionary?).map(&:directory).join(', ')}.
+      `words data install evocation` fetches the human judgements a sense's #evocations are read
+      from; no dictionary is replaced or chosen by it.
       WORDS_DATA_DIR names the directory dictionaries are kept in.
       WORDS_EDITION pins the edition to read: #{Edition::ALIASES.keys.join(', ')}.
     USAGE
@@ -74,8 +77,8 @@ module Words
         0
       end
 
-      # One dictionary this version fetches, with the edition its notice names and whether it is
-      # installed here.
+      # One release this version fetches, with the name it answers to and whether it is installed
+      # here.
       def list_line(release)
         state = Data.installed?(release) ? "installed" : "not installed"
         "#{release.directory}\t#{release.name}\t#{state}"

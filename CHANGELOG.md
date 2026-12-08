@@ -9,11 +9,12 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 A program written against 0.4.x goes on running. These are the calls that changed, and what to do
 about each.
 
-- `Words::Synset#evocations` answers `nil`, as it did whenever no evocations had been built, and
-  says so once. This version builds no evocation dataset, so the call is answered rather than
-  taken away. A sense's company is read from the dictionary itself: `#relations`,
-  `#derivationally_related_forms` and `#antonyms`. The `Words::Evocations` class is gone; nothing in
-  this version returns one.
+- `Words::Synset#evocations` answers a `Words::Evocations` again, from Princeton's evocation release,
+  which is fetched rather than shipped: `words data install evocation`. Without that download it
+  answers `nil` and says so once, which is what 0.4.6 answered on every machine without a dataset.
+  A sense the release did not rate answers `nil` too, and says nothing. A sense's company is also
+  read from the dictionary itself, with `#relations`, `#derivationally_related_forms` and
+  `#antonyms`, which needs nothing fetched.
 - `Words::Wordnet.new(:tokyo)` is answered by the pure backend, silently. The Tokyo Cabinet
   backend and the `rufus-tokyo` dependency it was driven by are gone, and `:tokyo` is an accepted
   name for the backend that answers in its place, so a call written in 2010 goes on working
@@ -55,6 +56,12 @@ about each.
 
 ### Added
 
+- `words data install evocation` fetches Princeton's evocation release, the human judgements about
+  how close two senses are, and `Words::Synset#evocations` answers a `Words::Evocations` from it:
+  `means`, `medians`, `size`, and the sense key of each entry, in the release's own order. The
+  release carries a usage statement rather than a licence, so it is fetched at install time and no
+  part of it ships in a gem; its `README.TXT` travels verbatim beside the files as the terms it is
+  read under, and `docs/data.md` carries the citation it asks for.
 - `words data install` fetches Princeton WordNet 3.0 into the user's own data
   directory and unpacks it there with the licence notice it travels under. A lookup finds it
   before the usual system locations, so a `gem install words` on a machine with nothing else
@@ -197,6 +204,7 @@ about each.
 ### Removed
 
 - The Tokyo Cabinet backend and the `rufus-tokyo` dependency.
-- Evocations, whose dataset the WordNet Evocation Project no longer publishes.
-  `Words::Wordnet#evocations?` remains and answers `false`.
+- The evocation dataset from the gem: the WordNet Evocation Project no longer publishes it, so this
+  version fetches the plain-text release Princeton still serves when `words data install evocation`
+  is run, and ships none of it. `Words::Wordnet#evocations?` answers whether it is installed.
 - The `build_wordnet` command, which wrote into the installed gem.
