@@ -32,7 +32,8 @@ module Words
 
     # Returns the type of the current wordnet connection.
     #
-    # @return [Symbol] The current wordnet connection type. Currently supported :pure & :tokyo.
+    # @return [Symbol] The current wordnet connection type, which is always :pure here: a program
+    #   that opened the dictionary as :tokyo reads through this connection.
     attr_reader :connection_type
 
     # The directory a built dataset is looked for in, which the pure connector does not use.

@@ -9,6 +9,7 @@ require File.join(File.dirname(__FILE__), "words", "deprecation.rb")
 require File.join(File.dirname(__FILE__), "words", "edition.rb")
 require File.join(File.dirname(__FILE__), "words", "data.rb")
 require File.join(File.dirname(__FILE__), "words", "command.rb")
+require File.join(File.dirname(__FILE__), "words", "build_wordnet.rb")
 require File.join(File.dirname(__FILE__), "words", "homographs.rb")
 require File.join(File.dirname(__FILE__), "words", "morphology.rb")
 require File.join(File.dirname(__FILE__), "words", "sense_table.rb")
@@ -26,6 +27,13 @@ module Words
                                         "*_wordnet_connection.rb")].each_with_object({}) do |file, connectors|
     connectors[File.basename(file).split("_").first.to_sym] = file
   end.freeze
+
+  # The names a caller may open a connector with although this version ships no such reader, and the
+  # reader that answers each. `:tokyo` named the Tokyo Cabinet backend, which went with the version
+  # 1.0 release along with the dependency that drove it. The pure backend answers the same senses, so
+  # the name is an alias rather than an error, and it is answered without a warning: a program that
+  # reads its dictionary through it has nothing to change.
+  CONNECTOR_ALIASES = { tokyo: :pure }.freeze
 
   # Where a dictionary is looked for on a machine that has one installed, in the order tried. A
   # dictionary somewhere else is named when it is opened, or kept in the data directory with
@@ -62,7 +70,7 @@ module Words
     # Opens a dictionary.
     #
     # @param [Symbol] connector_type The reader to read it with: :pure, which is the one reader
-    #   this version ships, or :tokyo, which is answered by :pure and says so once.
+    #   this version ships, or :tokyo, an accepted name for it.
     # @param [String, Array<String>, Symbol] wordnet_path The directory the dictionary's data files
     #   are in, or :search to look for one where dictionaries are normally installed and in the
     #   user's data directory.
@@ -315,15 +323,17 @@ module Words
     end
 
     # The connector class a name asks for. The Tokyo Cabinet backend went with the version 1.0
-    # release, so a program that asks for it is answered by the pure backend and told once: it was a
-    # choice of how to read the dictionary, not of what to ask of it.
+    # release, and `:tokyo` is kept as an accepted name for the backend that answers in its place: it
+    # was a choice of how to read the dictionary, not of what to ask of it, and the pure backend
+    # answers the same senses, so a program written in 2010 goes on working without being told
+    # anything it would have to act on.
     #
     # @param [Symbol] connector_type The connector a program asked for.
     # @return [Class] The connector class.
     # @raise [BadWordnetConnector] If the connector is not one this version has.
     def connector(connector_type)
 
-      connector_type = answered_connector(connector_type)
+      connector_type = CONNECTOR_ALIASES.fetch(connector_type, connector_type)
 
       unless SUPPORTED_CONNECTIORS.include? connector_type
         raise BadWordnetConnector,
@@ -337,33 +347,11 @@ module Words
 
     end
 
-    # The connector that answers the one asked for: the pure backend answers for the Tokyo Cabinet
-    # backend, which went with the version 1.0 release, and says so once.
-    def answered_connector(connector_type)
-
-      return connector_type unless connector_type == :tokyo
-
-      Deprecation.warn_once(tokyo_connector_message)
-      :pure
-
-    end
-
     # The name of the class a connector's file holds: PureWordnetConnection for
     # pure_wordnet_connection.rb.
     def constant_of(path)
 
       File.basename(path, ".rb").gsub(/(^|_)(.)/) { ::Regexp.last_match(2).upcase }
-
-    end
-
-    # What is said the first time a program asks for the Tokyo Cabinet backend: that it has gone,
-    # with the dependency that drove it, and what answers in its place.
-    #
-    # @return [String] The message.
-    def tokyo_connector_message
-
-      "the Tokyo Cabinet backend and its rufus-tokyo dependency were removed in 1.0.0, and the " \
-        "pure backend answers in its place; nothing else in your program needs to change"
 
     end
 

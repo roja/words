@@ -12,12 +12,12 @@ RSpec.describe Words::Wordnet do
       expect { described_class.new(:pure, "/lib") }.to raise_error(Words::BadWordnetDataset)
     end
 
-    it "answers a request for the Tokyo Cabinet backend with the pure one, and says so" do
+    it "answers a request for the Tokyo Cabinet backend with the pure one, silently" do
       words = nil
       warnings = capture_warnings { words = described_class.new(:tokyo, fixture) }
 
       expect(words.connection_type).to eq :pure
-      expect(warnings.join).to match(/rufus-tokyo/)
+      expect(warnings).to be_empty
     ensure
       words&.close!
     end

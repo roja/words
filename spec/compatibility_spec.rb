@@ -25,15 +25,28 @@ RSpec.describe "the calls version 0.4.6 documented" do
     expect(@wordnet.connected?).to be true
   end
 
-  # The Tokyo Cabinet backend, and the rufus-tokyo dependency that drove it, are gone. A program
-  # that asks for it is answered by the pure backend rather than refused.
-  it "answers a request for the Tokyo backend from the pure one, and says so once" do
+  # The Tokyo Cabinet backend, and the rufus-tokyo dependency that drove it, are gone, and `:tokyo` is
+  # an accepted name for the backend that answers in its place. It answers the same things, so there
+  # is nothing for a warning to tell a program to do: a call written in 2010 goes quiet and works.
+  it "answers a request for the Tokyo backend from the pure one, silently" do
     warnings = capture_warnings { @wordnet = wordnet(:tokyo, fixture) }
 
     expect(@wordnet.connection_type).to eq :pure
     expect(@wordnet.connected?).to be true
-    expect(warnings.join).to match(/tokyo/)
-    expect(warnings.join).to match(/rufus-tokyo/)
+    expect(warnings).to be_empty
+  end
+
+  # The name is an alias, not a second backend: the two names answer the same object, so a program
+  # that stored `:tokyo` and one that asked for `:pure` read the same senses.
+  it "answers :tokyo with what :pure answers" do
+    tokyo = wordnet(:tokyo, fixture)
+    pure = wordnet(:pure, fixture)
+
+    expect(tokyo.find("bat").to_s).to eq pure.find("bat").to_s
+    expect(tokyo.find("mouse").nouns.last.gloss).to eq pure.find("mouse").nouns.last.gloss
+  ensure
+    tokyo&.close!
+    pure&.close!
   end
 
   # The third argument of the old constructor named a built dataset, which this version does not
@@ -106,10 +119,10 @@ RSpec.describe "the calls version 0.4.6 documented" do
 
     warnings = capture_warnings do
       3.times { sense.evocations }
-      3.times { wordnet(:tokyo, fixture).close! }
+      3.times { wordnet(:pure, fixture, "/nowhere/data.tct").close! }
     end
 
     expect(warnings.count { |line| line.include?("evocations") }).to eq 1
-    expect(warnings.count { |line| line.include?("tokyo") }).to eq 1
+    expect(warnings.count { |line| line.include?("no longer read") }).to eq 1
   end
 end
