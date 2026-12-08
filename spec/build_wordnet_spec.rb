@@ -85,12 +85,14 @@ RSpec.describe Words::BuildWordnet do
   end
 
   # The command is in the gem as an executable: a program that calls it has no checkout to run it
-  # from, so the file, its shebang and its executable bit are what make it reachable at all.
+  # from, so the file, its shebang and its place in the gem's executables are what make it reachable
+  # at all. The mode is asked only where a machine obeys one: Windows has no permission bit for it to
+  # carry, and git records 100755 for the clone that has.
   it "ships as an executable in a file of its own" do
     path = File.expand_path("../bin/build_wordnet", __dir__)
 
     expect(File).to exist(path)
     expect(File.read(path).lines.first).to start_with("#!")
-    expect(File.executable?(path)).to be true
+    expect(File.executable?(path)).to be true unless Gem.win_platform?
   end
 end
