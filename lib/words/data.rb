@@ -232,11 +232,24 @@ module Words
         end
 
         Dir.mktmpdir("words-#{release.directory}-") do |directory|
-          path = File.join(directory, "archive.tar.gz")
+          path = File.join(directory, name_of(release))
           Fetch.to(release, path)
           verify(path, release.sha256)
           yield path
         end
+      end
+
+      # The name a fetched archive is written under: the one the release serves it by, so a refusal
+      # names a file of the type it is. A dictionary comes as a tar.gz and the evocation release as a
+      # zip, and a message about "archive.tar.gz" for a zip names a file that never existed.
+      #
+      # @param [Release] release The release being fetched.
+      # @return [String] The name, with its own suffix.
+      def name_of(release)
+
+        served = release.url.to_s[%r{[^/]+\z}].to_s
+        served.match?(/\.(?:tar\.gz|tgz|zip)\z/) ? served : "archive"
+
       end
 
       # What to do when the machine will not take the files, rather than only that it did not.

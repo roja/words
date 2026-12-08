@@ -101,8 +101,11 @@ RSpec.describe "the calls the known users make" do
       end
     end
 
+    # The sample guards its use of evocations with this, so what it has to answer is a yes or a no
+    # rather than nil or an error; which of the two depends on whether this machine has fetched the
+    # release, which is not what the example is about.
     it "answers its evocation guard, so the sample's if-block is still safe to run" do
-      expect(data.evocations?).to be false
+      expect(data.evocations?).to be(true).or be(false)
     end
   end
 

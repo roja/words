@@ -81,8 +81,14 @@ RSpec.describe Words::Wordnet do
       expect(words.find("lksdhflasdf;lkjdsfkljsdlkfjsadlkf")).to be_nil
     end
 
-    it "answers its evocation guard with false, since evocations are gone" do
+    # The guard is a real question now: it answers whether Princeton's evocation release has been
+    # fetched, so the example says what the machine has rather than reading what this one has.
+    it "answers its evocation guard with whether the release is installed" do
+      allow(Words::Data::Evocation).to receive(:installed?).and_return(false)
       expect(words.evocations?).to be false
+
+      allow(Words::Data::Evocation).to receive(:installed?).and_return(true)
+      expect(words.evocations?).to be true
     end
 
     it "holds no evocation support on the connector either" do

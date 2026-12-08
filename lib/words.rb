@@ -238,11 +238,12 @@ module Words
 
     end
 
-    # Whether evocations are available. They were a WordNet 2.x extra drawn from a dataset the
-    # project no longer publishes, so this answers false; it stays because callers guard their
-    # use of evocations with it.
+    # Whether evocations are available: whether Princeton's evocation release has been fetched with
+    # `words data install evocation`. It answers this rather than a constant because a program
+    # written in 2010 guards its use of evocations with it, and one that has not fetched the release
+    # is told what to run the first time it asks a sense for them.
     #
-    # @return [false] Whether evocations are currently available, which here is never.
+    # @return [true, false] Whether a sense can answer its evocations on this machine.
     def evocations?
 
       Data::Evocation.installed?

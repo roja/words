@@ -13,9 +13,9 @@ hypernyms and antonyms. It reads the dictionary's own files in plain Ruby, with 
 and no runtime dependency, and it fetches a dictionary of its own, so a `gem install words` answers on a
 machine with nothing else installed.
 
-It was first written in 2010, over fifteen years ago, and this release brings it up to date. It reads
-the editions in use today, answers an inflected word with the base form it comes from, and keeps the
-calls existing programs make.
+It was first written in 2009 and first published in 2010, over fifteen years ago, and this release
+brings it up to date. It reads the editions in use today, answers an inflected word with the base form
+it comes from, and keeps the calls existing programs make.
 
 ## Status
 

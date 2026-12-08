@@ -289,12 +289,14 @@ module Words
 
     # The senses this one evokes, and how strongly, from Princeton's evocation release, which is
     # fetched rather than shipped: `words data install evocation`. Without it this answers nil and
-    # says once what to fetch; a sense the release did not rate answers nil and says nothing.
+    # says once what to fetch; a sense the release did not rate answers nil and says nothing. Each
+    # entry answers the sense it points at as a `Synset`, which is what makes
+    # `sense.evocations[20][:destination].words` work as it did in 0.4.6.
     #
     # @return [Evocations, nil]
     def evocations
 
-      Evocations.of(self)
+      Evocations.of(self, @wordnet_connection)
 
     end
 
