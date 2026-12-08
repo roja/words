@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# The command version 0.4.6 shipped to build a dataset from a dictionary: it fetches a dictionary
+# now, and says in one line what it did. See `Words::BuildWordnet`.
+lib = File.expand_path("../lib", __dir__)
+$LOAD_PATH.unshift(lib) if File.directory?(lib) && !$LOAD_PATH.include?(lib)
+
+require "words"
+
+exit Words::BuildWordnet.run(ARGV)

@@ -10,17 +10,20 @@ A program written against 0.4.x goes on running. These are the calls that change
 about each.
 
 - `Words::Synset#evocations` answers `nil`, as it did whenever no evocations had been built, and
-  says so once. WordNet stopped publishing the evocation dataset and nothing here builds one, so
-  the call is answered rather than taken away. A sense's company is read from the dictionary
-  itself: `#relations`, `#derivationally_related_forms` and `#antonyms`. The `Words::Evocations`
-  class is gone; nothing in this version returns one.
-- `Words::Wordnet.new(:tokyo)` is answered by the pure backend, and says so once. The Tokyo
-  Cabinet backend and the `rufus-tokyo` dependency it was driven by are gone, so the connector
-  name is answered rather than refused, and nothing else in a program needs to change. A connector
-  this version has never had is still refused with `Words::BadWordnetConnector`.
-- `bin/build_wordnet` is gone. It was for building the datasets the Tokyo backend and evocations
-  were read from. A dictionary is fetched with `words data install`, and a copy already on the
-  machine is named as the second argument: `Words::Wordnet.new(:pure, "/usr/share/wordnet")`.
+  says so once. This version builds no evocation dataset, so the call is answered rather than
+  taken away. A sense's company is read from the dictionary itself: `#relations`,
+  `#derivationally_related_forms` and `#antonyms`. The `Words::Evocations` class is gone; nothing in
+  this version returns one.
+- `Words::Wordnet.new(:tokyo)` is answered by the pure backend, silently. The Tokyo Cabinet
+  backend and the `rufus-tokyo` dependency it was driven by are gone, and `:tokyo` is an accepted
+  name for the backend that answers in its place, so a call written in 2010 goes on working
+  without a word it would have to act on. A connector this version has never had is still refused
+  with `Words::BadWordnetConnector`.
+- `bin/build_wordnet` fetches a dictionary, where it built a dataset. The name is kept because a
+  script or an install note may still call it: it takes `--wordnet PATH` as before, installs an
+  archive named there and reads a dictionary directory named there, accepts `--quiet` and the
+  dataset flags, and prints one line saying what it did. `words data install` does the same work
+  from the command.
 - The gem needs Ruby 3.1 or later. Version 0.4.6 named no version of its own.
 - A lookup of an inflected word answers the senses of the word it comes from, where 0.4.6
   answered `nil`: `find("mice")` is `mouse`, in every part of speech the form can be read in.

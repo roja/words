@@ -28,14 +28,14 @@ Gem::Specification.new do |spec|
   # `words data install` fetches a dictionary, so that the gem answers without a WordNet install
   # of the user's own.
   spec.bindir = "bin"
-  spec.executables = ["words"]
+  spec.executables = %w[words build_wordnet]
 
-  # What the gem ships: the library, the command, the documents and the logo. It is read from the
+  # What the gem ships: the library, the commands, the documents and the logo. It is read from the
   # tree rather than from git, so the gem builds from a copy that has no repository behind it: the
   # test suite, the CI configuration and the data gem, which is published on its own, are left out.
   spec.files = Dir.chdir(__dir__) do
-    Dir["{lib,bin}/**/*.rb", "bin/words", "docs/assets/*.svg", "*.md", "LICENSE", "CHANGELOG.md",
-        "examples.rb"]
+    Dir["{lib,bin}/**/*.rb", "bin/words", "bin/build_wordnet", "docs/assets/*.svg", "*.md", "LICENSE",
+        "CHANGELOG.md", "examples.rb"]
   end
 
   spec.extra_rdoc_files = %w[CHANGELOG.md LICENSE README.md]
