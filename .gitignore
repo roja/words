@@ -41,3 +41,6 @@ tmp/
 
 # Mutation testing reports, kept out of the tree.
 .mutant/
+
+# What Python writes beside the recorder when it is run.
+__pycache__/
