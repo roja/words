@@ -8,7 +8,7 @@
 # `cntlist`; the data gem for the same edition leaves the index at zero and carries the counts in a
 # `cntlist` beside it, which the gem fills a zero from (`Words::SenseTable::Builder#counted`). The
 # two copies answer differently, so comparing the data gem's copy with a recording of the release
-# names every sense a disagreement when the difference is the copy (#46 on the reference side).
+# names every sense a disagreement when the difference is the copy rather than the gem.
 module EditionCopy
 
   module_function
