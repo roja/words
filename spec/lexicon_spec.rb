@@ -11,7 +11,8 @@ require "json"
 # disagreement names the block and the senses it is in rather than only that something differs.
 #
 # It is the nightly tier: a hundred thousand senses and a hundred and fifty thousand lemmas take
-# minutes, and a dictionary changes only when the edition does.
+# twelve minutes eighteen seconds over both editions on CI's runner, and a dictionary changes only
+# when the edition does.
 #
 # The recorder that writes those answers is tested in the gate, over a fixture dictionary, by
 # `spec/recorder_spec.rb`: a fault in it would otherwise be reported here as the gem's.

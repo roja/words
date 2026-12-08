@@ -205,10 +205,22 @@ jobs:
   # The whole lexicon, every sense and every lemma, against what an outside reader recorded for the
   # same edition. A hundred thousand senses take minutes, so this runs on the schedule the workflow
   # names rather than on a change.
+  #
+  # What it costs, measured on CI rather than guessed: twelve minutes eighteen seconds for the tier
+  # over both editions on ubuntu-latest with Ruby 3.4, fourteen examples and no failures (run
+  # 48107996968, twelve minutes twenty-seven seconds for the job from checkout to done). Before the
+  # frequency block's reading was corrected, the same job took eleven minutes eighteen seconds to
+  # reach the failure (run 48067825844), so most of the cost is the senses and the lemmas.
+  #
+  # The clock is set at twice that figure, so a run that hangs fails on this job's own clock rather
+  # than on the runners' six-hour limit: thirty minutes against the twenty-four minutes thirty-six
+  # seconds twice twelve minutes eighteen comes to. A third edition read here needs it raised, with
+  # the measurement that says by how much.
   nightly:
     name: Whole lexicon, both editions
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       BUNDLE_WITHOUT: lint mutation
     steps:
