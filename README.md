@@ -54,6 +54,14 @@ bat, noun/verb
 bat, chiropteran
 ```
 
+Senses' evocations, the human judgements about how close two senses are, are a fetch of their own,
+because Princeton's release carries a usage statement rather than a licence and none of it ships in
+the gem. Without it `Synset#evocations` answers `nil`; a lookup never needs it.
+
+```sh
+words data install evocation
+```
+
 ## Usage
 
 - The senses of a word, by part of speech. `Words::Wordnet#find` answers a `Words::Homographs` naming

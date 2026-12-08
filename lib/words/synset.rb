@@ -287,17 +287,14 @@ module Words
 
     end
 
-    # The evocations of a sense, which this version does not build. WordNet's own evocation dataset
-    # was a WordNet 2.x extra that the project stopped publishing, so a dictionary here never
-    # carried one, and this answered nil whenever it was called. It answers nil still, so a
-    # program that guards its use of them goes on running, and says once what to read instead.
+    # The senses this one evokes, and how strongly, from Princeton's evocation release, which is
+    # fetched rather than shipped: `words data install evocation`. Without it this answers nil and
+    # says once what to fetch; a sense the release did not rate answers nil and says nothing.
     #
-    # @return [nil] Nothing, as before.
+    # @return [Evocations, nil]
     def evocations
 
-      Deprecation.warn_once(no_evocations_message)
-
-      nil
+      Evocations.of(self)
 
     end
 
@@ -315,15 +312,6 @@ module Words
     alias word lemma
 
     private
-
-    # What is said the first time a program asks a sense for its evocations: that they are not
-    # built here, and what a dictionary does publish about a sense's company.
-    def no_evocations_message
-
-      "sense evocations are no longer built, and #evocations answers nil; a dictionary's own " \
-        "relations are read with #relations, #derivationally_related_forms and #antonyms"
-
-    end
 
     # One lemma's sense key, in the shape the data line holds it: the lemma as the file spells it,
     # the part of speech's number, the lexicographer's file, and the lemma's own id, which the file

@@ -47,6 +47,22 @@ The `words-data-oewn` gem carries the 2025 edition already unpacked, so a machin
 needs no download and no zip reader: `gem install words-data-oewn` beside `gem install words` is the
 whole of that installation. The gem reads those files and redistributes none.
 
+## The evocation data
+
+`words data install evocation` fetches Princeton's evocation release, 100,000 judgements by human
+raters about how close one sense is to another, and `Words::Synset#evocations` answers them.
+Nothing of it ships in the gem, and nothing is installed unless that command is run: a lookup never
+needs it.
+
+It is fetched rather than redistributed because the release carries a usage statement and no licence.
+The statement, from its own `README.TXT`, asks that you "don't pass it off as your own" and that if
+you publish something that uses these data you cite: Jordan Boyd-Graber, Christiane Fellbaum, Daniel
+Osherson and Robert Schapire, "Adding Dense, Weighted Connections to WordNet". That file travels
+verbatim beside the data, and `NOTICE.txt` records the archive it came from and its SHA-256.
+
+The archive is verified against the SHA-256 this version records before anything is unpacked, and an
+archive that is not the one expected is refused rather than guessed at.
+
 ## Environment
 
 - `WORDS_DATA_DIR` names the directory dictionaries are fetched into, `~/.local/share/words` by

@@ -10,6 +10,7 @@ require File.join(File.dirname(__FILE__), "words", "edition.rb")
 require File.join(File.dirname(__FILE__), "words", "data.rb")
 require File.join(File.dirname(__FILE__), "words", "command.rb")
 require File.join(File.dirname(__FILE__), "words", "build_wordnet.rb")
+require File.join(File.dirname(__FILE__), "words", "evocations.rb")
 require File.join(File.dirname(__FILE__), "words", "homographs.rb")
 require File.join(File.dirname(__FILE__), "words", "morphology.rb")
 require File.join(File.dirname(__FILE__), "words", "sense_table.rb")
@@ -244,7 +245,7 @@ module Words
     # @return [false] Whether evocations are currently available, which here is never.
     def evocations?
 
-      false
+      Data::Evocation.installed?
 
     end
 

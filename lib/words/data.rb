@@ -8,9 +8,11 @@ require "uri"
 
 require_relative "data/pointer"
 require_relative "data/releases"
+require_relative "data/zip"
 require_relative "data/archive"
 require_relative "data/data_gem"
 require_relative "data/search"
+require_relative "data/evocation"
 require_relative "data/fetch"
 
 module Words
@@ -85,11 +87,14 @@ module Words
       def edition_directory(release)
         root = home
         if root.nil?
-          raise BadWordnetDataset, "there is no directory to install a dictionary in: WORDS_DATA_DIR " \
+          raise BadWordnetDataset, "there is no directory to install a release in: WORDS_DATA_DIR " \
                                    "is empty and there is no home directory. Name one with WORDS_DATA_DIR."
         end
 
-        File.join(root, "wordnet", release.directory)
+        # A dictionary is kept with the other dictionaries, where a search walks; a dataset that is
+        # not a dictionary is kept beside that directory rather than in it, so no search can mistake
+        # its files for a dictionary's.
+        release.dictionary? ? File.join(root, "wordnet", release.directory) : File.join(root, release.directory)
       end
 
       # The directory a release is read from: the copy of it the pointer names, so that a re-install
@@ -154,7 +159,7 @@ module Words
           # Asking for a dictionary that is already there is a choice like any other, so it is
           # recorded before the copy is looked for: a machine that installed this one with an
           # earlier version, which recorded no choice, promotes it over a data gem by asking again.
-          Search.record_choice(release.directory)
+          Search.record_choice(release.directory) if release.dictionary?
           next Pointer.live(edition) if archive.nil? && Archive.installed?(Pointer.live(edition), release)
 
           with_archive(release, archive) { |path| unpack(release, path, edition) }
