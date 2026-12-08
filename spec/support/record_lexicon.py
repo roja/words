@@ -37,12 +37,14 @@ under rather than every base a list gives, since the senses of both are one answ
 the reader presents a lemma, with spaces for the underscores an index writes. The senses are a set in
 the order of their ids, as the lemma line's are.
 
-A frequency line is a lemma and how often the dictionary's own count list, `cntlist.rev`, says it
-was tagged: the counts of the senses a lookup of the lemma answers, added up, and nothing where no
-sense was counted. A word reached through another base form is given the base form's counts in the
-part of speech it was reached for, since a count hangs from a sense key and the sense answered is the
-base's; 861 lemmas of Princeton WordNet 3.0's index and 628 of Open English WordNet 2025's are also
-forms the exception lists name, and those are the lemmas the rule changes.
+A frequency line is a lemma and how often the dictionary's own index, `index.sense`, says it was
+tagged: the counts of the senses a lookup of the lemma answers, added up, and nothing where no sense
+was counted. A word reached through another base form is given the base form's counts in the part of
+speech it was reached for, since a count hangs from a sense key and the sense answered is the base's;
+861 lemmas of Princeton WordNet 3.0's index and 628 of Open English WordNet 2025's are also forms the
+exception lists name, and those are the lemmas the rule changes. The counts are read from the index
+rather than from the reader's own `Lemma.count()`, which reads `cntlist.rev` and answers nothing for a
+satellite whose count the index records: the index is the source the counts block reads too.
 
 A relation line is every pointer a sense holds, named by the reader's own name for that pointer and
 answered by the sense it points at. The reader files a pointer between two words against the lemma
@@ -227,13 +229,52 @@ def form_line(form, reader):
     return FIELD.join([form, ENTRY.join(sorted(bases)), ",".join(sorted(ids))])
 
 
-def lemma_count_line(lemma, reader):
+# The letter a sense key's first digit stands for: 5 is a satellite adjective, which is counted with
+# the adjectives, as the counts block counts it and as the gem reaches it.
+KEY_LETTERS = {"1": "n", "2": "v", "3": "a", "4": "r", "5": "a"}
+# The letter a synset's part of speech is kept under here, satellites with the adjectives.
+PART_LETTERS = {"n": "n", "v": "v", "a": "a", "s": "a", "r": "r"}
+
+
+def lemma_counts(directory):
+    """How often each lemma of each sense was tagged, read from the dictionary's own `index.sense`.
+
+    One entry for every sense key the index holds, by the part of speech, the offset and the lemma the
+    key names, so that a count can be taken for one word of a synset rather than for the synset. The
+    key is lowercased: the index writes every key in lower case and the data files write a proper noun
+    as the dictionary spells it, `South_Dakota`, and the gem's own lookup treats the two as one word.
+
+    The index is the source rather than the reader's `Lemma.count()`, which reads `cntlist.rev` and
+    misses counts the index records: `above%5:00:00:preceding:00` holds 13 there, and `cntlist.rev`
+    spells that key with the data file's own `(a)` marker in the lexicographer field, which the
+    reader's key never carries. It is the same reading the counts block compares, so the two blocks
+    cannot disagree about what a sense is counted as.
+    """
+    counts = {}
+    path = os.path.join(directory, "index.sense")
+    if not os.path.exists(path):
+        return counts
+
+    with open(path, "rb") as handle:
+        for line in handle:
+            fields = line.split()
+            if len(fields) < 4:
+                continue
+            lemma, _, rest = fields[0].decode().partition("%")
+            letter = KEY_LETTERS.get(rest[0]) if rest else None
+            if letter is None:
+                continue
+            entry = (letter, int(fields[1]), lemma.lower())
+            counts[entry] = counts.get(entry, 0) + int(fields[3])
+
+    return counts
+
+
+def lemma_count_line(lemma, reader, counts):
     """The line one lemma is compared by for its frequency: the lemma, and how often it was tagged.
 
-    The count of a sense is the one the dictionary's own count list, `cntlist.rev`, gives its sense
-    key, which is the reader's own reading of that file, and a lemma's count is the counts of the
-    senses a lookup of it answers added up. A lemma no sense of which was counted answers nothing,
-    which the gem answers as nil rather than as a count of zero.
+    A lemma's count is the counts of the senses a lookup of it answers added up, and a lemma no sense
+    of which was counted answers nothing, which the gem answers as nil rather than as a count of zero.
 
     The lookup is the reader's own with its morphology on, as the lemma line's is, so a word reached
     through another base form is given the base's counts in the part of speech it was reached for.
@@ -247,7 +288,10 @@ def lemma_count_line(lemma, reader):
         base = reader.morphy(lemma, pos)
         if base is None:
             continue
-        total += sum(found.count() for found in reader.lemmas(base, pos))
+        for found in reader.lemmas(base, pos):
+            synset = found.synset()
+            letter = PART_LETTERS.get(synset.pos(), synset.pos())
+            total += counts.get((letter, synset.offset(), found.name().lower()), 0)
     return FIELD.join([lemma, str(total) if total else ""])
 
 
@@ -355,7 +399,8 @@ def main():
 
     counts = count_lines(arguments.dictionary)
 
-    frequencies = [lemma_count_line(lemma, reader) for lemma in index_lemmas(arguments.dictionary)]
+    tagged = lemma_counts(arguments.dictionary)
+    frequencies = [lemma_count_line(lemma, reader, tagged) for lemma in index_lemmas(arguments.dictionary)]
 
     # A sense is keyed by the letter the index files list it with, since that is the letter the
     # gem's side reaches the same sense by.
