@@ -5,7 +5,11 @@
   </picture>
 </p>
 
-[![CI](https://github.com/roja/words/actions/workflows/ci.yml/badge.svg)](https://github.com/roja/words/actions/workflows/ci.yml) ![MIT licence](https://img.shields.io/badge/licence-MIT-blue) ![gem version](https://img.shields.io/gem/v/words)
+<p align="center">
+  <a href="https://github.com/roja/words/actions/workflows/ci.yml"><img src="https://github.com/roja/words/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="Licence: MIT"></a>
+  <a href="https://rubygems.org/gems/words"><img src="https://img.shields.io/gem/v/words" alt="gem version"></a>
+</p>
 
 `words` is a Ruby library for WordNet, the English lexical database. Give it a word and it answers with
 that word's senses, their definitions and examples, and the relations between senses, such as synonyms,
