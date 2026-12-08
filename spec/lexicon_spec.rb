@@ -31,6 +31,21 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
         skip "no #{edition} dictionary: set #{variable} to a directory of data files" unless dataset
       end
 
+      # A recording of the counts is of one copy of the edition, and the two count blocks compare a
+      # dictionary with it. A copy whose counts are not in its index is a different copy, and
+      # comparing it here would report the copy as a hundred thousand wrong answers, so it is
+      # refused and named. The senses, lemmas, forms and relations blocks read no count and answer
+      # over either copy, so only the two that do are held to this.
+      def refuse_a_copy_holding_its_counts_elsewhere
+        key, count = EditionCopy.counts_outside_the_index(dataset)
+        return if key.nil?
+
+        raise "#{variable} names a copy whose counts are outside its index: #{key} is counted #{count} " \
+              "in the cntlist beside it and 0 in index.sense. This tier compares a dictionary with " \
+              "the edition's release files, which hold their own counts; the data gem's copy holds " \
+              "them in cntlist, and its counts are compared by spec/frequency_lookup_spec.rb."
+      end
+
       # A block names the reader it was made with and the edition it was made over, so a block
       # recorded from another reader, or over another edition, cannot stand in for this one's.
       it "was recorded from the reader of this edition" do
@@ -98,6 +113,7 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
       # base's: 861 lemmas of Princeton 3.0's index and 628 of Open English WordNet 2025's are also
       # forms the exception lists name, and those are the lemmas the rule changes.
       it "counts every lemma as the dictionary's own counts give it" do
+        refuse_a_copy_holding_its_counts_elsewhere
         words = Words::Wordnet.new(:pure, dataset)
         recorded = recording.call("frequencies")
         lines = Lexicon.lemma_count_lines(words, dataset).to_a
@@ -138,6 +154,7 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
       # is compared here: which count a word is given when it is reached through another base form
       # stays with `spec/frequency_lookup_spec.rb` and the words it records.
       it "counts every sense as the dictionary's own index counts it" do
+        refuse_a_copy_holding_its_counts_elsewhere
         words = Words::Wordnet.new(:pure, dataset)
         recorded = recording.call("counts")
         lines = Lexicon.count_lines(words, dataset).to_a
