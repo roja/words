@@ -7,9 +7,9 @@ require "open3"
 #
 # `spec/support/record_lexicon.py` records what an outside reader answers for a whole dictionary, and
 # the nightly tier reads a disagreeing block as the gem's fault, so a fault in the recorder is
-# reported against the product (#45 found three drifts in one block that way). Its readers import
-# NLTK only inside `main`, so they run here over a fixture of four senses' worth of files, with
-# `spec/support/read_recorder.py` standing in for the reader.
+# reported against the product, which is what three drifts in one block's reading did before a trace
+# found them. Its readers import NLTK only inside `main`, so they run here over a fixture of six
+# senses' worth of files, with `spec/support/read_recorder.py` standing in for the reader.
 module RecorderFixture
 
   module_function
@@ -69,7 +69,7 @@ module RecorderFixture
     JSON.parse(output)
   rescue Errno::ENOENT
     raise "#{PYTHON} is not on this machine, and the recorder's readers are run by it: this example " \
-          "fails rather than skips, since a test that skips is what #45 was about"
+          "fails rather than skips, because a skip is a run that says nothing about the recorder"
   end
 
 end
