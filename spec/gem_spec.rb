@@ -57,9 +57,13 @@ RSpec.describe "what the gem says about itself" do
     expect(specification.files.grep(/\.(noun|verb|adj|adv|sense|exc)\z/)).to be_empty
   end
 
-  it "ships no command that builds a dictionary into the gem" do
-    expect(specification.executables).to eq ["words"]
-    expect(specification.files.grep(/build_wordnet/)).to be_empty
+  # The command version 0.4.6 shipped built its dataset inside the installed gem, which needed root
+  # and put data where a reinstall of the gem would overwrite it. The name is kept, because a script
+  # or an install note may still call it, and what it does now is what `words data install` does: it
+  # writes into the user's data directory and never into the gem.
+  it "ships the dictionary command, which writes into the user's data directory" do
+    expect(specification.executables).to eq %w[words build_wordnet]
+    expect(specification.files).to include "bin/build_wordnet"
   end
 
   # A push is refused unless the gem asks for mfa, and the two links are what a reader of its page
