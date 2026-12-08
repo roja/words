@@ -234,9 +234,20 @@ def lemma_count_line(lemma, reader):
     key, which is the reader's own reading of that file, and a lemma's count is the counts of the
     senses a lookup of it answers added up. A lemma no sense of which was counted answers nothing,
     which the gem answers as nil rather than as a count of zero.
+
+    The lookup is the reader's own with its morphology on, as the lemma line's is, so a word reached
+    through another base form is given the base's counts in the part of speech it was reached for.
+    `reader.lemmas(word)` answers only the entries the index files name under that word, so the base
+    is taken first: without it the line answers the counts of one spelling where the lookup answers
+    the senses of the form it comes from, and the two disagree for every word the exception lists
+    name, which is 861 lemmas of Princeton WordNet 3.0's index.
     """
-    counts = [found.count() for found in reader.lemmas(lemma)]
-    total = sum(counts)
+    total = 0
+    for pos in ("n", "v", "a", "r"):
+        base = reader.morphy(lemma, pos)
+        if base is None:
+            continue
+        total += sum(found.count() for found in reader.lemmas(base, pos))
     return FIELD.join([lemma, str(total) if total else ""])
 
 
