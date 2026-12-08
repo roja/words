@@ -534,6 +534,22 @@ RSpec.describe Words::Data do
     end
   end
 
+  # The digest above is compared with an archive this suite built, and the address the release
+  # records is stubbed everywhere else, so an address that stops serving, or one that serves a
+  # rebuilt archive, would be found by a reader's first `words data install` rather than here. The
+  # digest it is compared with is the release's own, so the example cannot drift from the product.
+  # It is the nightly tier because it downloads the whole archive.
+  describe "the archive the release's address serves", :nightly do
+    it "has the digest the release records" do
+      release = described_class::RELEASES.fetch("princeton-3.0")
+      path = File.join(@data_dir, "WordNet-3.0.tar.gz")
+
+      Words::Data::Fetch.to(release, path)
+
+      expect(Digest::SHA256.file(path).hexdigest).to eq release.sha256
+    end
+  end
+
   # A dictionary is 12 MB, so a second ask for one that is already installed answers without
   # fetching it again.
   it "does not fetch a dictionary that is already installed" do
