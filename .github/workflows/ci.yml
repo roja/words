@@ -29,10 +29,31 @@ jobs:
     continue-on-error: ${{ matrix.ruby == 'head' }}
     steps:
       - uses: actions/checkout@v4
+      # The released versions run the Bundler their lockfile names. Ruby head cannot: Ruby 4.1 moved
+      # `Pathname::SEPARATOR_PAT` out of core, and every Bundler before 4.0.20 still asks for it in
+      # `Bundler::Source::Path#generate_bin`, so the pinned 2.6.9 dies in `bundle install` on all
+      # three systems (rubygems#9529 carries the fix; ruby/ruby#16909 is the constant itself). The
+      # head leg takes the newest Bundler and drops the lockfile's `BUNDLED WITH` so that no other
+      # Bundler is installed and restarted into; the released legs keep the pinned one.
       - uses: ruby/setup-ruby@v1
+        if: matrix.ruby != 'head'
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
+      - uses: ruby/setup-ruby@v1
+        if: matrix.ruby == 'head'
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler: latest
+          bundler-cache: false
+      - name: Install beside a Ruby still being written
+        if: matrix.ruby == 'head'
+        shell: bash
+        run: |
+          ruby -e 'text = File.read("Gemfile.lock")
+                   text.sub!(/^BUNDLED WITH\n   \S+\n/, "") or abort("Gemfile.lock names no Bundler to drop")
+                   File.write("Gemfile.lock", text)'
+          bundle install --jobs 4
       - name: Run the fast tier
         run: bundle exec rspec --tag ~slow --tag ~nightly
 
