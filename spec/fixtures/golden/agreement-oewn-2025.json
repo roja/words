@@ -1,7 +1,7 @@
 {
  "edition": "oewn-2025",
  "not_compared": ["participle_of_verb", "the frequency of a sense"],
- "reader": "nltk 3.10.4 WordNetCorpusReader, no morphology",
+ "reader": "nltk 3.10.4 WordNetCorpusReader, morphology on",
  "terms": {
   "%": {"absent": true, "senses": []},
   "'s_gravenhage": {"absent": true, "senses": []},
