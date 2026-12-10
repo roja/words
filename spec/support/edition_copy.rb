@@ -32,6 +32,23 @@ module EditionCopy
     nil
   end
 
+  # Where a copy keeps the counts a recording of it read: in its index, in a `cntlist` beside an index
+  # that leaves them at zero, or nowhere, which is a copy whose every count is zero.
+  #
+  # The three answer a different count for 34,767 senses of Open English WordNet 2025, so a recording
+  # of one of them says nothing about another.
+  #
+  # @param [String] directory The directory holding the dictionary's data files.
+  # @return [Symbol] :index, :cntlist, or :none.
+  def counts_source(directory)
+    return :cntlist unless counts_outside_the_index(directory).nil?
+
+    index = File.join(directory, "index.sense")
+    return :none unless File.exist?(index)
+
+    File.foreach(index, mode: "rb").any? { |line| line.split(" ")[3].to_i.positive? } ? :index : :none
+  end
+
   # The counts a `cntlist` holds, by the sense key each belongs to. The file writes the count first.
   #
   # @param [String] path The path of the `cntlist`.

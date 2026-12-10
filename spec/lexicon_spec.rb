@@ -22,17 +22,23 @@ require "json"
 # The recorder that writes those answers is tested in the gate, over a fixture dictionary, by
 # `spec/recorder_spec.rb`: a fault in it would otherwise be reported here as the gem's.
 RSpec.describe "the whole lexicon, against an outside reader", :nightly do
+  # Each copy the tier compares: the edition, the setting that names its directory, that directory's
+  # variable, which copy of the edition it is, and where that copy keeps its counts.
   [
-    ["princeton-3.0", "wordnet_dataset", "WORDS_WORDNET", "release"],
-    ["oewn-2025", "oewn_dataset", "WORDS_OEWN", "release"],
-    ["oewn-2025", "datagem_dataset", "WORDS_DATAGEM", "data-gem"]
-  ].each do |edition, setting, variable, which_copy|
-    describe(which_copy == "release" ? "on #{edition}" : "on the data gem's copy of #{edition}") do
+    ["princeton-3.0", "wordnet_dataset", "WORDS_WORDNET", "release", :index],
+    ["oewn-2025", "oewn_dataset", "WORDS_OEWN", "release", :none],
+    ["oewn-2025", "datagem_dataset", "WORDS_DATAGEM", "data-gem", :cntlist]
+  ].each do |which_edition, setting, which_variable, which_copy, which_counts|
+    describe(which_copy == "release" ? "on #{which_edition}" : "on the data gem's copy of #{which_edition}") do
       let(:dataset) { RSpec.configuration.public_send(setting) }
+      # The names the loop holds, as methods: a `def` in a group is not a closure and cannot read them,
+      # and the refusal below has to name the copy it found and the one the recording is of.
+      let(:edition) { which_edition }
+      let(:variable) { which_variable }
       # Which copy of the edition this group compares: the release's own files, or the copy a data gem
-      # installs. It is a `let` rather than the loop's own name because a `def` in a group is not a
-      # closure and could not read that name.
+      # installs, and where that copy keeps its counts.
       let(:copy) { which_copy }
+      let(:counts_source) { which_counts }
       # The answers recorded for one block, as the recorder wrote them: the edition, the copy of that
       # edition, the reader, how many answers the block holds, how many of them one digest covers,
       # and the digests. The release's files answer to the edition's own name.
@@ -48,32 +54,31 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
       end
 
       # The two count blocks compare a dictionary with a recording of one copy of the edition, so the
-      # dictionary has to be that copy. The release of Open English WordNet 2025 writes a count of
-      # zero against every sense of its index and carries none; the data gem's copy of it carries
-      # 34,767 of them in a `cntlist` beside the index. Comparing either with the other's recording
-      # would report the copy as a hundred thousand wrong answers, so a dictionary that is not the
-      # copy recorded is refused and named. The senses, lemmas, forms and relations blocks read no
-      # count and answer the same over either copy, so only the two that do are held to this.
-      def refuse_a_copy_the_recording_was_not_made_over
-        key, count = EditionCopy.counts_outside_the_index(dataset)
-        return if (key.nil? ? "release" : "data-gem") == copy
+      # dictionary has to be the copy recorded. Princeton WordNet 3.0's release keeps its counts in
+      # its index; Open English WordNet 2025's release writes a zero against every sense and carries
+      # none; the data gem's copy of that edition carries 34,767 of them in a `cntlist` beside an
+      # index that still writes every one as zero. Comparing one with another's recording would report
+      # the copy as a hundred thousand wrong answers, so a dictionary that is not the copy recorded is
+      # refused and named. The senses, lemmas, forms and relations blocks read no count and answer the
+      # same over every copy, so only the two that do are held to this.
+      def refuse_a_dictionary_that_is_another_copy
+        found = EditionCopy.counts_source(dataset)
+        return if found == counts_source
 
-        raise copy_not_recorded(key, count)
+        raise "#{variable} names a dictionary that keeps its counts #{where_counts_are(found)}, and " \
+              "this recording is of #{copy_name(copy)} of #{edition}, which keeps them " \
+              "#{where_counts_are(counts_source)}. Point #{variable} at that copy, or read the " \
+              "recording of the copy this one is."
       end
 
-      # What to say about a dictionary that is not the copy recorded: which copy it is, and which copy
-      # this recording is of.
-      def copy_not_recorded(key, count)
-        if key.nil?
-          "#{variable} names a copy that holds its own counts, and this recording is of the data " \
-            "gem's copy of #{edition}, which keeps every count outside its index. Point #{variable} " \
-            "at that copy, or read the release's recording instead."
-        else
-          "#{variable} names a copy whose counts are outside its index: #{key} is counted #{count} " \
-            "in the cntlist beside it and 0 in index.sense. This recording is of the #{edition} " \
-            "release, whose counts are its index's; the data gem's copy has a recording of its own, " \
-            "and spec/frequency_lookup_spec.rb compares the counts of its words."
-        end
+      # How a copy's counts sit, in the sentence a refusal gives.
+      def where_counts_are(source)
+        { index: "in its own index.sense", cntlist: "in a cntlist beside its index",
+          none: "nowhere: every count its index writes is zero" }.fetch(source)
+      end
+
+      def copy_name(which)
+        which == "release" ? "the release" : "the data gem's copy"
       end
 
       # A block names the reader it was made with, the edition it was made over and the copy of that
@@ -146,7 +151,7 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
       # base's: 861 lemmas of Princeton 3.0's index and 628 of Open English WordNet 2025's are also
       # forms the exception lists name, and those are the lemmas the rule changes.
       it "counts every lemma as the dictionary's own counts give it" do
-        refuse_a_copy_the_recording_was_not_made_over
+        refuse_a_dictionary_that_is_another_copy
         words = Words::Wordnet.new(:pure, dataset)
         recorded = recording.call("frequencies")
         lines = Lexicon.lemma_count_lines(words, dataset).to_a
@@ -187,7 +192,7 @@ RSpec.describe "the whole lexicon, against an outside reader", :nightly do
       # is compared here: which count a word is given when it is reached through another base form
       # stays with `spec/frequency_lookup_spec.rb` and the words it records.
       it "counts every sense as the dictionary's own index counts it" do
-        refuse_a_copy_the_recording_was_not_made_over
+        refuse_a_dictionary_that_is_another_copy
         words = Words::Wordnet.new(:pure, dataset)
         recorded = recording.call("counts")
         lines = Lexicon.count_lines(words, dataset).to_a

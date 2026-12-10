@@ -12,11 +12,13 @@ RSpec.describe EditionCopy do
     end
   end
 
-  # A dictionary of one sense, with the count its index writes and any a cntlist carries beside it.
+  # A dictionary of one sense, with the count its index writes and any a cntlist carries beside it. Each
+  # call writes a directory of its own, so a list one example leaves cannot stand in for the next shape's.
   def dictionary(index_count:, carried: nil)
-    File.write(File.join(@directory, "index.sense"), "mouse%1:05:00:: 00000001 1 #{index_count}\n")
-    File.write(File.join(@directory, "cntlist"), "#{carried} mouse%1:05:00:: 1 0\n") if carried
-    @directory
+    directory = Dir.mktmpdir("copy", @directory)
+    File.write(File.join(directory, "index.sense"), "mouse%1:05:00:: 00000001 1 #{index_count}\n")
+    File.write(File.join(directory, "cntlist"), "#{carried} mouse%1:05:00:: 1 0\n") if carried
+    directory
   end
 
   # A release's own files: the index holds the count, and a cntlist that repeats it changes nothing.
@@ -33,5 +35,22 @@ RSpec.describe EditionCopy do
   it "names a sense the cntlist counts and the index leaves at zero" do
     expect(described_class.counts_outside_the_index(dictionary(index_count: 0, carried: 7)))
       .to eq ["mouse%1:05:00::", 7]
+  end
+
+  # The three shapes a copy's counts take, which the tier compares one recording at a time: a release
+  # that counts in its index, a copy that counts in the list beside an index of zeros, and a copy that
+  # counts nowhere at all, which is the release Open English WordNet 2025 ships.
+  it "says where a copy keeps its counts" do
+    expect(described_class.counts_source(dictionary(index_count: 14, carried: 14))).to eq :index
+    expect(described_class.counts_source(dictionary(index_count: 0, carried: 7))).to eq :cntlist
+    expect(described_class.counts_source(dictionary(index_count: 0))).to eq :none
+  end
+
+  # A copy whose counts were filled into its index and whose list was left beside it is a third copy,
+  # and it reads as a release: the check that names a sense is the one the tier refuses on, so a copy
+  # identified by where a zero sits has to read this one the way the tier will. It is why the tier
+  # asks this shape's question rather than one about the list's presence.
+  it "reads a copy that counts in its index and still carries a list as the index's" do
+    expect(described_class.counts_source(dictionary(index_count: 14, carried: 7))).to eq :index
   end
 end

@@ -272,6 +272,15 @@ KEY_LETTERS = {"1": "n", "2": "v", "3": "a", "4": "r", "5": "a"}
 PART_LETTERS = {"n": "n", "v": "v", "a": "a", "s": "a", "r": "r"}
 
 
+def count_of(fields):
+    """The count a sense's line in `index.sense` writes, and zero for a line that writes none.
+
+    The gem reads the column the same way: a line shorter than the count is a sense nothing tagged,
+    which is a zero and then the copy's `cntlist`.
+    """
+    return int(fields[3]) if len(fields) > 3 else 0
+
+
 def carried_counts(directory):
     """The counts a copy carries in a `cntlist` beside its index, by sense key.
 
@@ -327,14 +336,14 @@ def lemma_counts(directory):
     with open(path, "rb") as handle:
         for line in handle:
             fields = line.split()
-            if len(fields) < 4:
+            if len(fields) < 2:
                 continue
             lemma, _, rest = fields[0].decode().partition("%")
             letter = KEY_LETTERS.get(rest[0]) if rest else None
             if letter is None:
                 continue
             entry = (letter, int(fields[1]), compared_lemma(lemma))
-            counts[entry] = counts.get(entry, 0) + tagged(fields[0].decode(), fields[3], carried)
+            counts[entry] = counts.get(entry, 0) + tagged(fields[0].decode(), count_of(fields), carried)
 
     return counts
 
@@ -386,7 +395,7 @@ def count_lines(directory):
         with open(path, "rb") as handle:
             for line in handle:
                 fields = line.split()
-                if len(fields) < 4:
+                if len(fields) < 2:
                     continue
                 key, offset = fields[0].decode(), fields[1].decode()
                 part = key.split("%")[1][0]
@@ -396,7 +405,7 @@ def count_lines(directory):
                 if letter is None:
                     continue
                 identifier = letter + offset
-                reading[identifier] = reading.get(identifier, 0) + tagged(key, fields[3], carried)
+                reading[identifier] = reading.get(identifier, 0) + tagged(key, count_of(fields), carried)
 
     identifiers = index_ids(directory)
     return [FIELD.join([identifier, str(reading[identifier]) if reading.get(identifier) else ""])
