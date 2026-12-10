@@ -88,7 +88,10 @@ module Words
       #
       # The file it writes to is made exclusively, so a name that is already there, a link planted at
       # it among others, is refused rather than written through: the cache directory can be one that
-      # another account writes in, since WORDS_CACHE_DIR and XDG_CACHE_HOME both name it.
+      # another account writes in, since WORDS_CACHE_DIR and XDG_CACHE_HOME both name it. Its name is
+      # the call's own, so two writers in one process, two threads asking one dictionary for a sense,
+      # cannot reach each other's file: a name the process shares had the second writer delete the
+      # first's copy, and neither kept one.
       #
       # @param [String, nil] path The file to write.
       # @yieldparam [File] file The file to write to.
@@ -97,14 +100,34 @@ module Words
         return false if path.nil?
 
         FileUtils.mkdir_p(File.dirname(path))
-        temporary = "#{path}.#{Process.pid}"
+        temporary = temporary_path(path)
         File.open(temporary, File::WRONLY | File::CREAT | File::EXCL | File::BINARY, 0o600, &block)
         replace(temporary, path)
         true
       rescue SystemCallError
         false # a dictionary that cannot be cached is read again next time, and nothing more
       ensure
-        File.unlink(temporary) if temporary && File.exist?(temporary)
+        remove(temporary)
+      end
+
+      # The name a copy is written under before it is moved into place: the file's own, then the process
+      # and the thread writing it, so that no two writers of one process share a name.
+      #
+      # @param [String] path The file the copy will be kept in.
+      # @return [String] The name to write under.
+      def temporary_path(path)
+        "#{path}.#{Process.pid}.#{Thread.current.object_id}"
+      end
+
+      # Removes the temporary file one call made. A file already gone is the answer it wants: the cache
+      # is read again next time rather than a lookup failing on the way out.
+      #
+      # @param [String, nil] path The file to remove.
+      # @return [nil] Nothing.
+      def remove(path)
+        File.unlink(path) if path
+      rescue SystemCallError
+        nil
       end
 
       # Whether a table still describes the files it would be used for.

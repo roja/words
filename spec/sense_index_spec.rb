@@ -376,5 +376,30 @@ RSpec.describe Words::SenseIndex do
         expect(described_class.open(dir).senses("n02330245")).to eq mouse
       end
     end
+
+    # A cache is a convenience, and the table's own header says so: a copy that cannot be written costs
+    # the next program a rebuild, and nothing more. Two writers in one process used to share the name
+    # they wrote under, so the second deleted the first's file and neither kept a copy at all.
+    it "keeps a copy when two writers of one process are writing it at once" do
+      with_cache_dir do |cache|
+        path = File.join(cache, "copy.bin")
+        started = Queue.new
+        release = Queue.new
+        held = Thread.new do
+          Words::IndexCache.write_whole(path) do |file|
+            started << true
+            release.pop
+            file.write("first")
+          end
+        end
+        started.pop
+        second = Words::IndexCache.write_whole(path) { |file| file.write("second") }
+        release << true
+        first = held.value
+
+        expect([first, second]).to eq [true, true]
+        expect(File.read(path)).to eq "first"
+      end
+    end
   end
 end

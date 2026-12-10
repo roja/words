@@ -4,6 +4,10 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 
 ## Unreleased
 
+- Two threads of one program can ask one dictionary for a sense at the same time. The copy each keeps
+  outside the gem was written under a name the whole process shared, so the second writer deleted the
+  first's file: a program that asked from several threads could be answered with `Errno::ENOENT` and
+  keep no copy at all. Each writer now has its own name, and a copy already gone is not an error.
 - The sense table kept beside a lookup index is checked against the `cntlist` its counts came from as
   well as the `index.sense` it was built from. A dictionary rebuilt in place with new counts in that
   file, its index untouched, was answered from the table built before it: the data gem's copy of Open
