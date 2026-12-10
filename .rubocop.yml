@@ -36,6 +36,12 @@ Packaging/RequireRelativeHardcodingLib:
   Exclude:
     - 'examples.rb'
 
+# The words-wordnet compatibility gem answers `require "words-wordnet"`, which resolves to a file of
+# that name and no other, so the file is named for the gem rather than in snake_case.
+Naming/FileName:
+  Exclude:
+    - 'compat/words-wordnet/lib/words-wordnet.rb'
+
 # A specification describes behaviour in nested blocks, which is RSpec's own shape rather than a
 # method of ours that wants breaking up.
 Metrics/BlockLength:
