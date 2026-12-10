@@ -108,6 +108,17 @@ jobs:
             puts "reading #{Words::Edition::NAMES.fetch(words.wordnet_connection.edition)} at #{directory}"
             abort("no senses for dog") if words.find("dog").nil?
           '
+      # The name `words` was published under in 2012. The gem carries no code and only installs the
+      # library, so the fault it can have is installing and answering nothing: it is built here and
+      # asked for by its old name, beside the library the steps above installed.
+      - name: Build and answer to the old name
+        run: |
+          (cd compat/words-wordnet && gem build words-wordnet.gemspec)
+          gem install ./compat/words-wordnet/words-wordnet-*.gem
+          ruby -rwords-wordnet -e '
+            abort("the old name does not answer the library") unless Words::Wordnet.name == "Words::Wordnet"
+            puts "words-wordnet answers #{Words::Wordnet.name}"
+          '
 
   # The quick start as the README prints it, from the built gem, on a machine with no WordNet
   # installed: the dictionary it needs is the one the gem fetches for itself.
