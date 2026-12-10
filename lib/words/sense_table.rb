@@ -2,6 +2,7 @@
 
 require "digest"
 require "fileutils"
+require "zlib"
 
 module Words
 
@@ -86,11 +87,19 @@ module Words
       # a few microseconds apart are one instant to the clock, which on Windows ticks every 15 ms.
       # Nothing else checks the counts in that file, where the index has its samples.
       #
+      # It is a CRC-32 of the content rather than a cryptographic digest, because this is read at the
+      # first sense of every process: 911,244 bytes cost about a millisecond to read and checksum by
+      # `Zlib.crc32`, where SHA-256 of them costs five to nine. What 32 bits promise is narrower, and
+      # worth saying: two different lists share a checksum with a chance of one in 4.3 billion a
+      # comparison, and a copy built before a rebuild it collides with answers every count from
+      # before it. The samples still check every position, so what a collision can pass off is a
+      # count, never a sense.
+      #
       # @param [String] directory The directory holding the dictionary's data files.
       # @return [String] The digest, as hexadecimal.
       def fingerprint(directory)
         list = File.join(directory, "cntlist")
-        content = File.exist?(list) ? Digest::SHA256.file(list).hexdigest : "none"
+        content = File.exist?(list) ? format("%08x", checksum_of(list)) : "none"
         "#{IndexCache.fingerprint(directory, FILES)}:#{content}"
       end
 
@@ -118,6 +127,21 @@ module Words
       end
 
       private
+
+      # The CRC-32 of a file's content, read in blocks so that a long list is never held whole: the
+      # peak of the process that builds a table is a figure the claim states.
+      #
+      # @param [String] path The file to read.
+      # @return [Integer] The checksum.
+      def checksum_of(path)
+        checksum = 0
+        File.open(path, "rb") do |file|
+          while (block = file.read(65_536))
+            checksum = Zlib.crc32(block, checksum)
+          end
+        end
+        checksum
+      end
 
       # The samples a copy was written with, and where its records begin, or nil where the copy no
       # longer describes the files it was built from: the digest of those files is not the one it
