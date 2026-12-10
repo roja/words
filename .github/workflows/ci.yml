@@ -259,5 +259,20 @@ jobs:
           mkdir -p "$RUNNER_TEMP/oewn"
           unzip -q oewn.zip -d "$RUNNER_TEMP/oewn"
           echo "WORDS_OEWN=$(dirname "$(find "$RUNNER_TEMP/oewn" -name data.noun | head -n 1)")" >> "$GITHUB_ENV"
+      # The data gem's copy of the edition, fetched as rubygems.org serves it rather than built here:
+      # the recording the tier compares is of the copy a user installs, and a gem built in this run
+      # would be a recording of a copy nobody has. Its digest is the one it was published with, so a
+      # different file fails here rather than being compared with a recording made over another copy.
+      - name: Install the data gem a user installs
+        shell: bash
+        run: |
+          gem fetch words-data-oewn --version 2025.1.0
+          ruby -rdigest -e '
+            expected = "6eb522d22fa97afaa7cdd3e74f63ed7525ffd29f84317c34acd0763a32743d2f"
+            found = Digest::SHA256.file("words-data-oewn-2025.1.0.gem").hexdigest
+            abort("this is not the data gem the recordings were made over: #{found}") unless found == expected
+          '
+          gem install --local --no-document ./words-data-oewn-2025.1.0.gem
+          echo "WORDS_DATAGEM=$(bundle exec ruby -Ilib -rwords -e 'puts Words::Data::DataGem.directory')" >> "$GITHUB_ENV"
       - name: Run the nightly tier against both editions
         run: bundle exec rspec --tag nightly
