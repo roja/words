@@ -24,12 +24,15 @@ RSpec.describe "what the data gem says about itself" do
     expect(specification.metadata["changelog_uri"]).to eq "https://github.com/roja/words/blob/master/CHANGELOG.md"
   end
 
-  # CC BY 4.0 is the edition's licence, and the notice and Princeton's licence travel beside the
-  # data: a gem that shipped the edition without them would be a licence fault. The listing is taken
-  # in the gem's own directory, so it is checked from a copy elsewhere: resolved against the caller,
-  # it would name the readme alone.
-  it "is licensed as the edition is, and ships the data with both notices" do
-    expect(specification.license).to eq "CC-BY-4.0"
+  # The gem carries two licences, because it carries two bodies of work. CC BY 4.0 is the edition's
+  # own, and the tag-sense counts it adds are carried across from Princeton WordNet 3.0 by sense key,
+  # which puts them under the WordNet licence; that one has no SPDX identifier, so it is named the
+  # way its own terms name it. Both are on the page a scanner reads, the edition's first, and the
+  # notice and Princeton's licence travel beside the data: a gem that shipped the edition without
+  # them would be a licence fault. The listing is taken in the gem's own directory, so it is checked
+  # from a copy elsewhere: resolved against the caller, it would name the readme alone.
+  it "declares the edition's licence and Princeton's, and ships the data with both notices" do
+    expect(specification.licenses).to eq ["CC-BY-4.0", "WordNet"]
 
     Dir.mktmpdir("words-data-oewn-spec") do |dir|
       built = File.join(dir, "words-data-oewn")

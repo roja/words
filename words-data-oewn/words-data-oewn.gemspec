@@ -22,7 +22,10 @@ Gem::Specification.new do |spec|
                      "counts Princeton WordNet 3.0 holds for its senses carried across by sense key. " \
                      "Installing it beside the words gem means no download and no zip reader."
   spec.homepage = "https://github.com/roja/words"
-  spec.license = "CC-BY-4.0"
+  # Two licences, because the gem carries two bodies of work: the edition under CC BY 4.0, and the
+  # tag-sense counts, carried across from Princeton WordNet 3.0 by sense key, under the WordNet
+  # licence its own terms name and SPDX has no identifier for. Both notices travel with the data.
+  spec.licenses = ["CC-BY-4.0", "WordNet"]
   spec.required_ruby_version = ">= 3.1"
 
   # A push of this gem has to be signed with a second factor, and these are the pages a reader of
