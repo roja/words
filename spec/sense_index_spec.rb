@@ -297,6 +297,38 @@ RSpec.describe Words::SenseIndex do
       end
     end
 
+    # The counts are not always in `index.sense`: the data gem for Open English WordNet 2025 leaves
+    # every count at zero there and carries them in the `cntlist` beside it, which the table fills a
+    # zero from while it is built. A rebuild that carries new counts across rewrites that file and
+    # leaves the index as it was, so a copy checked against the index alone answers the counts it
+    # was built with.
+    it "builds the table again when the cntlist carrying its counts is rewritten" do
+      dir = Dir.mktmpdir("words-sense-cntlist")
+      (@temporary ||= []) << dir
+      # Sixteen senses: a smaller copy is sampled at no position at all, and so never kept.
+      senses = Array.new(16) { |n| "sense#{n}%1:06:00:: #{format('%08d', 23_302_45 + n)} 1 0\n" }
+      File.write(File.join(dir, "index.sense"), senses.join)
+      list = File.join(dir, "cntlist")
+      carried = ->(first) { (0...16).map { |n| "#{n.zero? ? first : n} sense#{n}%1:06:00:: 1\n" }.join }
+      File.write(list, carried.call(14))
+
+      with_cache_dir do
+        expect(described_class.open(dir).count_of("n02330245")).to eq 14
+
+        # The same lines with another count in the first, given back the time they were written at:
+        # the file keeps its size and its time, and the index beside it is untouched, so nothing but
+        # the content of the cntlist says the copy is out of date. A check of the two files' sizes and
+        # times misses this, and a rebuild can be so quick that the platform's clock cannot tell it
+        # from the build before.
+        was = File.stat(list)
+        File.write(list, carried.call(27))
+        File.utime(was.atime, was.mtime, list)
+
+        starting_again
+        expect(described_class.open(dir).count_of("n02330245")).to eq 27
+      end
+    end
+
     # A copy is named for the files it was built from, and that name is not a guarantee: a file can be
     # replaced by one of the same size at the same moment. The copy is therefore checked against the
     # index that is there before it is used, and one that no longer describes it is built again.

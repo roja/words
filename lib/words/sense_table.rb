@@ -19,7 +19,11 @@ module Words
   class SenseTable
 
     # What a copy begins with. Change it with the layout, so that older copies are built again.
-    MAGIC = "words-sense-1\n"
+    MAGIC = "words-sense-2\n"
+    # The index a copy is built from, which the digest names by its size and time. The `cntlist` its
+    # counts are filled from is not here: that one is named by its content, since a rebuild can leave
+    # its size and its time where they were (#fingerprint).
+    FILES = %w[index.sense].freeze
     # The width of one record: the letter, the offset, the sense number, the count, and the position
     # of the sense's line in `index.sense`.
     WIDTH = 15
@@ -42,7 +46,7 @@ module Words
       end
 
       # The table kept for a dictionary, or nil when there is none to use: none kept, none that can
-      # be read, or one whose own positions no longer land on the lines it was built from.
+      # be read, or one built from files that have moved since.
       #
       # @param [String, nil] path The file the copy is kept in.
       # @param [String] directory The directory holding the dictionary's data files.
@@ -53,10 +57,11 @@ module Words
         data = File.binread(path)
         return nil unless data.start_with?(MAGIC)
 
-        samples, at = samples_in(data, MAGIC.bytesize)
-        return nil unless fits?(directory, samples)
+        cursor = Cursor.new(data, MAGIC.bytesize)
+        samples, at = checked_samples(cursor, directory)
+        return nil unless samples
 
-        new(directory, data.byteslice(at..) || "")
+        new(directory, data.byteslice(at..).to_s)
       rescue SystemCallError, IOError
         nil
       end
@@ -69,6 +74,24 @@ module Words
       def build(directory, path = nil)
         records, samples = Builder.new(directory).records
         new(directory, records).tap { |table| table.keep(path, samples) }
+      end
+
+      # A digest of the files a copy's counts are read from: the index it is built from, by its name,
+      # size and time, and the `cntlist` beside it, by its content.
+      #
+      # The sample check reads positions back out of `index.sense` alone, and a copy rebuilt with new
+      # counts rewrites the `cntlist` and leaves the index as it was, so nothing in the index moves:
+      # the digest is what says a copy was built before that rebuild. The list is read whole rather
+      # than named by its size and time, because a rebuild can leave both where they were: two writes
+      # a few microseconds apart are one instant to the clock, which on Windows ticks every 15 ms.
+      # Nothing else checks the counts in that file, where the index has its samples.
+      #
+      # @param [String] directory The directory holding the dictionary's data files.
+      # @return [String] The digest, as hexadecimal.
+      def fingerprint(directory)
+        list = File.join(directory, "cntlist")
+        content = File.exist?(list) ? Digest::SHA256.file(list).hexdigest : "none"
+        "#{IndexCache.fingerprint(directory, FILES)}:#{content}"
       end
 
       # The file a dictionary's table is kept in, or nil when this program keeps no cache. One copy
@@ -96,11 +119,14 @@ module Words
 
       private
 
-      # The samples a copy was written with, and where its records begin.
-      def samples_in(data, at)
-        cursor = Cursor.new(data, at)
+      # The samples a copy was written with, and where its records begin, or nil where the copy no
+      # longer describes the files it was built from: the digest of those files is not the one it
+      # was written with, or a position it samples no longer lands on the line it read.
+      def checked_samples(cursor, directory)
+        return nil unless cursor.bytes(cursor.number) == fingerprint(directory)
+
         samples = Array.new(cursor.number) { read_sample(cursor) }
-        [samples, cursor.at]
+        fits?(directory, samples) ? [samples, cursor.at] : nil
       end
 
       # One sample: the position of a line, and the key that line begins with.
@@ -286,7 +312,7 @@ module Words
     # @return [true, false] Whether a copy was kept.
     def keep(path, samples)
       IndexCache.write_whole(path) do |file|
-        file.write("#{MAGIC}#{[samples.size].pack('N')}#{header_of(samples)}#{@data}")
+        file.write("#{MAGIC}#{header_of(samples)}#{@data}")
       end
     end
 
@@ -329,9 +355,12 @@ module Words
       end
     end
 
-    # The samples as the bytes of a copy: a position and the key the line there begins with.
+    # The samples as the bytes of a copy: the digest of the files its counts were read from, how many
+    # samples follow, and then a position and the key the line there begins with, for each.
     def header_of(samples)
-      samples.map { |position, key| [position, key.bytesize, key].pack("NCa*") }.join
+      digest = self.class.fingerprint(@directory)
+      [digest.bytesize].pack("N") << digest << [samples.size].pack("N") <<
+        samples.map { |position, key| [position, key.bytesize, key].pack("NCa*") }.join
     end
 
   end

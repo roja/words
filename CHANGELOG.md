@@ -4,6 +4,12 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 
 ## Unreleased
 
+- The sense table kept beside a lookup index is checked against the `cntlist` its counts came from as
+  well as the `index.sense` it was built from. A dictionary rebuilt in place with new counts in that
+  file, its index untouched, was answered from the table built before it: the data gem's copy of Open
+  English WordNet 2025 keeps every count in a `cntlist` beside an index that leaves them at zero, and
+  a rebuild of it regenerates only that file. Such a dictionary is now read again, and one that ships
+  no `cntlist` answers as it did.
 - `Words::Homographs#frequency` counts each of a word's senses once. An edition's index files list a
   synset once for each sense of the word inside it, and a count taken once per listing doubled the
   senses of those words: Open English WordNet 2025 has 47 such entries, and `utopian` was tagged 17

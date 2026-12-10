@@ -37,17 +37,19 @@ module Words
       end
 
       # A digest of the files an index is read from, by their names, sizes and modification
-      # times: cheap, where reading them again would cost more than the copy it names.
+      # times: cheap, where reading them again would cost more than the copy it names. A caller
+      # that reads a table from a different set of files names that set instead.
       #
       # The digest only names the copy. What makes the copy safe to use is the check in
       # #read: every position in it must still land on an entry that begins with the same
       # characters, so a copy named for files it does not fit is never used, whatever its name.
       #
       # @param [String] directory The directory holding a dictionary's data files.
+      # @param [Array<String>] files The names of the files the digest covers.
       # @return [String] The digest, as hexadecimal.
-      def fingerprint(directory)
+      def fingerprint(directory, files = FILES)
         digest = Digest::SHA256.new
-        FILES.each do |name|
+        files.each do |name|
           path = File.join(directory, name)
           next unless File.exist?(path)
 
