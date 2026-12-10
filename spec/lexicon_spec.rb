@@ -11,8 +11,8 @@ require "json"
 # disagreement names the block and the senses it is in rather than only that something differs.
 #
 # It is the nightly tier: a hundred thousand senses and a hundred and fifty thousand lemmas take
-# twelve minutes eighteen seconds over both editions on CI's runner, and a dictionary changes only
-# when the edition does.
+# seventeen minutes twenty-eight seconds over the three copies on CI's runner, of which the copy a
+# user installs is five minutes ten seconds, and a dictionary changes only when the edition does.
 #
 # The data gem's copy of Open English WordNet 2025 is compared too, against a recording of that copy:
 # a user reads the copy the gem installs rather than the release's own files, and the two answer a

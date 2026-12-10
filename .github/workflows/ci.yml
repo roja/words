@@ -217,21 +217,25 @@ jobs:
   # same edition. A hundred thousand senses take minutes, so this runs on the schedule the workflow
   # names rather than on a change.
   #
+  # It reads three copies: Princeton WordNet 3.0's release, Open English WordNet 2025's, and the data
+  # gem's copy of the second, which is the copy a user installs and keeps its counts outside its index.
+  #
   # What it costs, measured on CI rather than guessed: twelve minutes eighteen seconds for the tier
-  # over both editions on ubuntu-latest with Ruby 3.4, fourteen examples and no failures (run
-  # 48107996968, twelve minutes twenty-seven seconds for the job from checkout to done). Before the
-  # frequency block's reading was corrected, the same job took eleven minutes eighteen seconds to
-  # reach the failure (run 48067825844), so most of the cost is the senses and the lemmas.
+  # over the two releases on ubuntu-latest with Ruby 3.4, fourteen examples and no failures (run
+  # 48107996968, twelve minutes twenty-seven seconds for the job from checkout to done), and
+  # seventeen minutes twenty-eight seconds over the three copies, twenty-two examples and no failures
+  # (run 48657661422, seventeen minutes fifty seconds for the job). The copy a user installs adds
+  # five minutes ten seconds, which is the second edition's senses and lemmas read once more.
   #
   # The clock is set at twice that figure, so a run that hangs fails on this job's own clock rather
-  # than on the runners' six-hour limit: thirty minutes against the twenty-four minutes thirty-six
-  # seconds twice twelve minutes eighteen comes to. A third edition read here needs it raised, with
-  # the measurement that says by how much.
+  # than on the runners' six-hour limit: thirty-five minutes against the thirty-four minutes
+  # fifty-six seconds twice seventeen minutes twenty-eight comes to. Another copy read here needs it
+  # raised, with the measurement that says by how much.
   nightly:
-    name: Whole lexicon, both editions
+    name: Whole lexicon, both editions and the data gem's copy
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     env:
       BUNDLE_WITHOUT: lint mutation
     steps:
@@ -276,5 +280,5 @@ jobs:
           # from rubygems.org, since that is what an install of this gem does.
           gem install --no-document ./words-data-oewn-2025.1.0.gem
           echo "WORDS_DATAGEM=$(bundle exec ruby -Ilib -rwords -e 'puts Words::Data::DataGem.directory')" >> "$GITHUB_ENV"
-      - name: Run the nightly tier against both editions
+      - name: Run the nightly tier against every copy
         run: bundle exec rspec --tag nightly
