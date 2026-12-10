@@ -149,6 +149,11 @@ WORDS_WORDNET=/path/to/WordNet-3.0/dict bundle exec rspec --tag slow
 Name the second as well, `WORDS_OEWN=/path/to/oewn2025`, and naming both editions compares them in one
 run, which is how any change to what the gem answers gets checked.
 
+The whole-lexicon tests read a whole dictionary, so they run on a schedule rather than on a change,
+and they read the copy a user installs beside the release. `WORDS_DATAGEM=$(bundle exec ruby -rwords
+-e 'puts Words::Data::DataGem.directory')` names the installed data gem's directory, and a run with
+all three named compares that copy as well as both editions.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). The gem doesn't ship a dictionary: `words data install` fetches one along
