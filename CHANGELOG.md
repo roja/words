@@ -2,6 +2,13 @@
 
 The changes a user of the gem sees. The released version is the one in `lib/words/version.rb`.
 
+## Unreleased
+
+- `Words::Homographs#frequency` counts each of a word's senses once. An edition's index files list a
+  synset once for each sense of the word inside it, and a count taken once per listing doubled the
+  senses of those words: Open English WordNet 2025 has 47 such entries, and `utopian` was tagged 17
+  times and answered 34. A lookup's `size`, its synsets and its senses answer as they did.
+
 ## 1.0.0 (7 December 2026)
 
 ### Upgrading from 0.4
