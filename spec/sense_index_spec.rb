@@ -315,9 +315,14 @@ RSpec.describe Words::SenseIndex do
       with_cache_dir do
         expect(described_class.open(dir).count_of("n02330245")).to eq 14
 
-        # The same lines with another count in the first, so the file keeps its size and the index
-        # beside it is untouched: nothing but the cntlist says the copy is out of date.
+        # The same lines with another count in the first, given back the time they were written at:
+        # the file keeps its size and its time, and the index beside it is untouched, so nothing but
+        # the content of the cntlist says the copy is out of date. A check of the two files' sizes and
+        # times misses this, and a rebuild can be so quick that the platform's clock cannot tell it
+        # from the build before.
+        was = File.stat(list)
         File.write(list, carried.call(27))
+        File.utime(was.atime, was.mtime, list)
 
         starting_again
         expect(described_class.open(dir).count_of("n02330245")).to eq 27

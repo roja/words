@@ -20,9 +20,10 @@ module Words
 
     # What a copy begins with. Change it with the layout, so that older copies are built again.
     MAGIC = "words-sense-2\n"
-    # The files a copy's counts are read from: the index it is built from, and the `cntlist` beside it,
-    # whose counts fill the zeros the index leaves.
-    FILES = %w[index.sense cntlist].freeze
+    # The index a copy is built from, which the digest names by its size and time. The `cntlist` its
+    # counts are filled from is not here: that one is named by its content, since a rebuild can leave
+    # its size and its time where they were (#fingerprint).
+    FILES = %w[index.sense].freeze
     # The width of one record: the letter, the offset, the sense number, the count, and the position
     # of the sense's line in `index.sense`.
     WIDTH = 15
@@ -75,15 +76,22 @@ module Words
         new(directory, records).tap { |table| table.keep(path, samples) }
       end
 
-      # A digest of the files a copy's counts are read from, by their names, sizes and modification
-      # times. The sample check reads positions back out of `index.sense` alone, and a copy rebuilt
-      # with new counts rewrites the `cntlist` beside it and leaves the index as it was, so nothing
-      # in the index moves: the digest is what says a copy was built before that rebuild.
+      # A digest of the files a copy's counts are read from: the index it is built from, by its name,
+      # size and time, and the `cntlist` beside it, by its content.
+      #
+      # The sample check reads positions back out of `index.sense` alone, and a copy rebuilt with new
+      # counts rewrites the `cntlist` and leaves the index as it was, so nothing in the index moves:
+      # the digest is what says a copy was built before that rebuild. The list is read whole rather
+      # than named by its size and time, because a rebuild can leave both where they were: two writes
+      # a few microseconds apart are one instant to the clock, which on Windows ticks every 15 ms.
+      # Nothing else checks the counts in that file, where the index has its samples.
       #
       # @param [String] directory The directory holding the dictionary's data files.
       # @return [String] The digest, as hexadecimal.
       def fingerprint(directory)
-        IndexCache.fingerprint(directory, FILES)
+        list = File.join(directory, "cntlist")
+        content = File.exist?(list) ? Digest::SHA256.file(list).hexdigest : "none"
+        "#{IndexCache.fingerprint(directory, FILES)}:#{content}"
       end
 
       # The file a dictionary's table is kept in, or nil when this program keeps no cache. One copy
