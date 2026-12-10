@@ -108,7 +108,7 @@ def main():
         "counts": dict(line.split("\t") for line in recorder.count_lines(directory)),
         "tags": {"%s|%d|%s" % key: count for key, count in tagged.items()},
         "from_index": {word: recorder.lemma_count_line(word, reader, tagged).split("\t")[1]
-                       for word in ("above", "idle", "dog")},
+                       for word in ("above", "idle", "dog", "3-hitter")},
     }))
     return 0
 

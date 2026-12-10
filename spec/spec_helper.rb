@@ -56,6 +56,12 @@ RSpec.configure do |config|
   config.add_setting :oewn_dataset
   config.oewn_dataset = ENV["WORDS_OEWN"]
 
+  # The data gem's copy of Open English WordNet 2025, for the examples that read the copy a user
+  # installs: the edition's files with every count left at zero in `index.sense` and the counts in a
+  # `cntlist` beside it, which the gem fills a zero from.
+  config.add_setting :datagem_dataset
+  config.datagem_dataset = ENV["WORDS_DATAGEM"]
+
   # The lookup index is cached under the user's cache directory; keep a suite's copies in a
   # directory of its own, so a test run never writes over what a real use of the gem cached.
   #

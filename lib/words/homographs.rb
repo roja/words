@@ -104,13 +104,19 @@ module Words
     # frequency in the corpus is made of. It is the count of the word asked for, or of the base
     # form it was found under, and not of the other words that share its synsets.
     #
+    # A sense index counts every word of a synset, and the answer for one of them holds the counts
+    # of the senses of that word inside it, so a synset is asked once however many senses of the
+    # word it holds. The index files list that synset once for each of them: Open English WordNet
+    # 2025 has 47 such entries, and counting one per listing answered `utopian` as 34 where the
+    # edition tagged it 17 times.
+    #
     # @param [Symbol, String] pos One part of speech, or :all for every one of them.
     # @return [Integer, nil] The count, or nil when the concordance never tagged the word in any
     #   part of speech asked for, which is also what a dictionary that ships no sense index
     #   answers. A count of zero is no count, so it is never answered as one.
     def frequency(pos = :all)
 
-      counts = synset_ids(pos).filter_map do |synset_id|
+      counts = synset_ids(pos).uniq.filter_map do |synset_id|
         @wordnet_connection.lemma_frequency(synset_id, lemma(synset_id[0]))
       end
       counts.sum unless counts.empty?

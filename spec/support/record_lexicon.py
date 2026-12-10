@@ -21,6 +21,14 @@ A block is written to a file of its own, `lexicon-<block>-<edition>.json`, and e
 edition, the reader and how many answers the block holds: a block that grew past a file's size is
 then a file of its own rather than a fixture a diff cannot be read in.
 
+`--copy` names the copy of the edition the recording is made over, and writes it into the file. The
+release is the default and has no suffix on the file's name; any other copy has one, so the data
+gem's copy of Open English WordNet 2025 is `lexicon-<block>-oewn-2025-data-gem.json` beside the
+release's `lexicon-<block>-oewn-2025.json`. The two copies of one edition answer a different count
+for 34,767 senses, so a block that did not say which copy it was of would report the copy as the
+gem's fault. A block that names no copy was recorded before this option, and is of its edition's
+release.
+
 A digest covers `SYNSET_BLOCK` sense lines, `LEMMA_BLOCK` lemma lines, `FORM_BLOCK` form lines,
 `COUNT_BLOCK` count lines, `FREQUENCY_BLOCK` lemma counts or `RELATION_BLOCK` relation lines, and each
 line is the one `spec/support/lexicon.rb` builds: fields joined by a tab, entries inside a field by
@@ -45,6 +53,12 @@ speech it was reached for, since a count hangs from a sense key and the sense an
 exception lists name, and those are the lemmas the rule changes. The counts are read from the index
 rather than from the reader's own `Lemma.count()`, which reads `cntlist.rev` and answers nothing for a
 satellite whose count the index records: the index is the source the counts block reads too.
+
+A copy of an edition can keep its counts outside its index. The data gem's copy of Open English
+WordNet 2025 writes a zero against every one of `index.sense`'s 185,129 senses and counts 34,767 of
+them in a `cntlist` beside it, and the gem fills a zero from that list. Both count blocks read the
+same rule as the gem, so a sense the index leaves at zero is counted by the list, and a copy that has
+no list answers nothing for it, as the release of that edition does.
 
 A relation line is every pointer a sense holds, named by the reader's own name for that pointer and
 answered by the sense it points at. The reader files a pointer between two words against the lemma
@@ -229,11 +243,72 @@ def form_line(form, reader):
     return FIELD.join([form, ENTRY.join(sorted(bases)), ",".join(sorted(ids))])
 
 
+# The characters Open English WordNet 2025's export escapes in a sense key, and what each stands for.
+ESCAPES = {"-apos-": "'", "-sol-": "/", "-plus-": "+"}
+
+
+def compared_lemma(name):
+    """A lemma as both sides compare one: lowercase, a key's escapes read back, one hyphen for a run.
+
+    A sense key is not the data files' spelling of a lemma. Open English WordNet 2025's export writes
+    a hyphen inside a lemma as two, so `3--hitter%1:04:00::` is the lemma `3-hitter`, and it escapes a
+    character it cannot write plainly, so `-apos-hood%1:14:01::` is `'hood`: 7,729 of that edition's
+    keys hold the first, and the edition's whole index the second. The gem reads a key's lemma back
+    this way before it compares one with a word of a synset (`Words::SenseIndex.normalise_lemma`), and
+    both sides here do, so that a word whose lemma holds a hyphen or an escaped character is counted
+    rather than answered as nothing. Princeton WordNet 3.0's keys write both plainly, so this changes
+    nothing for it.
+    """
+    lemma = name.replace(" ", "_").lower()
+    for escape, character in ESCAPES.items():
+        lemma = lemma.replace(escape, character)
+    return re.sub(r"-+", "-", lemma)
+
+
 # The letter a sense key's first digit stands for: 5 is a satellite adjective, which is counted with
 # the adjectives, as the counts block counts it and as the gem reaches it.
 KEY_LETTERS = {"1": "n", "2": "v", "3": "a", "4": "r", "5": "a"}
 # The letter a synset's part of speech is kept under here, satellites with the adjectives.
 PART_LETTERS = {"n": "n", "v": "v", "a": "a", "s": "a", "r": "r"}
+
+
+def count_of(fields):
+    """The count a sense's line in `index.sense` writes, and zero for a line that writes none.
+
+    The gem reads the column the same way: a line shorter than the count is a sense nothing tagged,
+    which is a zero and then the copy's `cntlist`.
+    """
+    return int(fields[3]) if len(fields) > 3 else 0
+
+
+def carried_counts(directory):
+    """The counts a copy carries in a `cntlist` beside its index, by sense key.
+
+    The file writes the count first, then the key, then the part of speech. A copy that has none
+    answers an empty reading, so a sense the index leaves at zero is counted by nothing.
+    """
+    counts = {}
+    path = os.path.join(directory, "cntlist")
+    if not os.path.exists(path):
+        return counts
+
+    with open(path, "rb") as handle:
+        for line in handle:
+            fields = line.split()
+            if len(fields) > 1:
+                counts[fields[1].decode()] = int(fields[0])
+    return counts
+
+
+def tagged(key, count, carried):
+    """How often one sense was tagged: the index's own count, or the copy's list where it gives none.
+
+    A copy of an edition can leave every count of its index at zero and carry them in a `cntlist`
+    beside it, which the gem fills a zero from (`Words::SenseTable::Builder#counted`). The rule here
+    is that one, so that a recording of such a copy answers what the gem answers for it.
+    """
+    count = int(count)
+    return count or carried.get(key, 0)
 
 
 def lemma_counts(directory):
@@ -248,9 +323,12 @@ def lemma_counts(directory):
     misses counts the index records: `above%5:00:00:preceding:00` holds 13 there, and `cntlist.rev`
     spells that key with the data file's own `(a)` marker in the lexicographer field, which the
     reader's key never carries. It is the same reading the counts block compares, so the two blocks
-    cannot disagree about what a sense is counted as.
+    cannot disagree about what a sense is counted as. A sense the index leaves at zero is counted by
+    the copy's `cntlist`, where it has one, and a lemma is keyed as the gem reads one, since a key
+    spells a hyphen and an escaped character its own way (`compared_lemma`).
     """
     counts = {}
+    carried = carried_counts(directory)
     path = os.path.join(directory, "index.sense")
     if not os.path.exists(path):
         return counts
@@ -258,14 +336,14 @@ def lemma_counts(directory):
     with open(path, "rb") as handle:
         for line in handle:
             fields = line.split()
-            if len(fields) < 4:
+            if len(fields) < 2:
                 continue
             lemma, _, rest = fields[0].decode().partition("%")
             letter = KEY_LETTERS.get(rest[0]) if rest else None
             if letter is None:
                 continue
-            entry = (letter, int(fields[1]), lemma.lower())
-            counts[entry] = counts.get(entry, 0) + int(fields[3])
+            entry = (letter, int(fields[1]), compared_lemma(lemma))
+            counts[entry] = counts.get(entry, 0) + tagged(fields[0].decode(), count_of(fields), carried)
 
     return counts
 
@@ -296,7 +374,7 @@ def lemma_count_line(lemma, reader, counts):
         for found in reader.lemmas(base, pos):
             synset = found.synset()
             letter = PART_LETTERS.get(synset.pos(), synset.pos())
-            senses.add((letter, synset.offset(), found.name().lower()))
+            senses.add((letter, synset.offset(), compared_lemma(found.name())))
     total = sum(counts.get(sense, 0) for sense in senses)
     return FIELD.join([lemma, str(total) if total else ""])
 
@@ -307,15 +385,17 @@ def count_lines(directory):
     A reading of the dictionary's own `index.sense`, over the senses the data files name, so that a
     sense whose key the index does not hold answers nothing either side. A satellite adjective is
     compared under the adjectives' letter, which is the letter the data file and the gem both reach
-    it by.
+    it by. A sense the index leaves at zero is counted by the copy's `cntlist`, where it has one, as
+    the gem counts it.
     """
     reading = {}
+    carried = carried_counts(directory)
     path = os.path.join(directory, "index.sense")
     if os.path.exists(path):
         with open(path, "rb") as handle:
             for line in handle:
                 fields = line.split()
-                if len(fields) < 4:
+                if len(fields) < 2:
                     continue
                 key, offset = fields[0].decode(), fields[1].decode()
                 part = key.split("%")[1][0]
@@ -325,7 +405,7 @@ def count_lines(directory):
                 if letter is None:
                     continue
                 identifier = letter + offset
-                reading[identifier] = reading.get(identifier, 0) + int(fields[3])
+                reading[identifier] = reading.get(identifier, 0) + tagged(key, count_of(fields), carried)
 
     identifiers = index_ids(directory)
     return [FIELD.join([identifier, str(reading[identifier]) if reading.get(identifier) else ""])
@@ -371,6 +451,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dictionary", required=True, help="directory holding data.noun and index.sense")
     parser.add_argument("--edition", required=True, help="the edition, as the fixture names it")
+    parser.add_argument("--copy", default="release",
+                        help="which copy of the edition this is: release, or data-gem")
     parser.add_argument("--out", required=True, help="the directory to write a digest file of each block to")
     parser.add_argument("--lines", help="where to write the lines themselves, to read a block that differs")
     arguments = parser.parse_args()
@@ -405,8 +487,9 @@ def main():
 
     counts = count_lines(arguments.dictionary)
 
-    tagged = lemma_counts(arguments.dictionary)
-    frequencies = [lemma_count_line(lemma, reader, tagged) for lemma in index_lemmas(arguments.dictionary)]
+    sense_counts = lemma_counts(arguments.dictionary)
+    frequencies = [lemma_count_line(lemma, reader, sense_counts)
+                   for lemma in index_lemmas(arguments.dictionary)]
 
     # A sense is keyed by the letter the index files list it with, since that is the letter the
     # gem's side reaches the same sense by.
@@ -421,12 +504,16 @@ def main():
                               ("relations", RELATION_BLOCK, relations)]:
         recorded = {
             "edition": arguments.edition,
+            "copy": arguments.copy,
             "reader": READER,
             "count": len(lines),
             "block": size,
             "digests": digests(lines, size),
         }
-        path = os.path.join(arguments.out, "lexicon-%s-%s.json" % (name, arguments.edition))
+        # The release answers to the edition's own name, so that the recordings made before this
+        # option was one still name the file they do.
+        suffix = "" if arguments.copy == "release" else "-" + arguments.copy
+        path = os.path.join(arguments.out, "lexicon-%s-%s%s.json" % (name, arguments.edition, suffix))
         with open(path, "w") as handle:
             json.dump(recorded, handle, indent=1, sort_keys=True)
             handle.write("\n")

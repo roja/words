@@ -217,21 +217,26 @@ jobs:
   # same edition. A hundred thousand senses take minutes, so this runs on the schedule the workflow
   # names rather than on a change.
   #
-  # What it costs, measured on CI rather than guessed: twelve minutes eighteen seconds for the tier
-  # over both editions on ubuntu-latest with Ruby 3.4, fourteen examples and no failures (run
-  # 48107996968, twelve minutes twenty-seven seconds for the job from checkout to done). Before the
-  # frequency block's reading was corrected, the same job took eleven minutes eighteen seconds to
-  # reach the failure (run 48067825844), so most of the cost is the senses and the lemmas.
+  # It reads three copies: Princeton WordNet 3.0's release, Open English WordNet 2025's, and the data
+  # gem's copy of the second, which is the copy a user installs and keeps its counts outside its index.
   #
-  # The clock is set at twice that figure, so a run that hangs fails on this job's own clock rather
-  # than on the runners' six-hour limit: thirty minutes against the twenty-four minutes thirty-six
-  # seconds twice twelve minutes eighteen comes to. A third edition read here needs it raised, with
-  # the measurement that says by how much.
+  # What it costs, measured on CI rather than guessed: twelve minutes eighteen seconds for the tier
+  # over the two releases on ubuntu-latest with Ruby 3.4, fourteen examples and no failures (run
+  # 48107996968, twelve minutes twenty-seven seconds for the job from checkout to done). The three
+  # copies take seventeen minutes twenty-eight seconds in one run and fifteen minutes twenty-four in
+  # another, twenty-two examples and no failures either time (runs 48657661422 and 48661214266), so
+  # the copy a user installs adds three to five minutes: the second edition's senses and lemmas read
+  # once more.
+  #
+  # The clock is set at twice the slower figure, so a run that hangs fails on this job's own clock
+  # rather than on the runners' six-hour limit: thirty-five minutes against the thirty-four minutes
+  # fifty-six seconds twice seventeen minutes twenty-eight comes to. Another copy read here needs it
+  # raised, with the measurement that says by how much.
   nightly:
-    name: Whole lexicon, both editions
+    name: Whole lexicon, both editions and the data gem's copy
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     env:
       BUNDLE_WITHOUT: lint mutation
     steps:
@@ -259,5 +264,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/oewn"
           unzip -q oewn.zip -d "$RUNNER_TEMP/oewn"
           echo "WORDS_OEWN=$(dirname "$(find "$RUNNER_TEMP/oewn" -name data.noun | head -n 1)")" >> "$GITHUB_ENV"
-      - name: Run the nightly tier against both editions
+      # The data gem's copy of the edition, fetched as rubygems.org serves it rather than built here:
+      # the recording the tier compares is of the copy a user installs, and a gem built in this run
+      # would be a recording of a copy nobody has. Its digest is the one it was published with, so a
+      # different file fails here rather than being compared with a recording made over another copy.
+      - name: Install the data gem a user installs
+        shell: bash
+        run: |
+          gem fetch words-data-oewn --version 2025.1.0
+          ruby -rdigest -e '
+            expected = "6eb522d22fa97afaa7cdd3e74f63ed7525ffd29f84317c34acd0763a32743d2f"
+            found = Digest::SHA256.file("words-data-oewn-2025.1.0.gem").hexdigest
+            abort("this is not the data gem the recordings were made over: #{found}") unless found == expected
+          '
+          # The file hashed above is the one installed; its `words ~> 1.0` dependency is resolved
+          # from rubygems.org, since that is what an install of this gem does.
+          gem install --no-document ./words-data-oewn-2025.1.0.gem
+          echo "WORDS_DATAGEM=$(bundle exec ruby -Ilib -rwords -e 'puts Words::Data::DataGem.directory')" >> "$GITHUB_ENV"
+      - name: Run the nightly tier against every copy
         run: bundle exec rspec --tag nightly
