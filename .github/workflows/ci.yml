@@ -272,7 +272,9 @@ jobs:
             found = Digest::SHA256.file("words-data-oewn-2025.1.0.gem").hexdigest
             abort("this is not the data gem the recordings were made over: #{found}") unless found == expected
           '
-          gem install --local --no-document ./words-data-oewn-2025.1.0.gem
+          # The file hashed above is the one installed; its `words ~> 1.0` dependency is resolved
+          # from rubygems.org, since that is what an install of this gem does.
+          gem install --no-document ./words-data-oewn-2025.1.0.gem
           echo "WORDS_DATAGEM=$(bundle exec ruby -Ilib -rwords -e 'puts Words::Data::DataGem.directory')" >> "$GITHUB_ENV"
       - name: Run the nightly tier against both editions
         run: bundle exec rspec --tag nightly
