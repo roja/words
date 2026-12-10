@@ -31,7 +31,7 @@ RSpec.describe "a copy written into a cache directory" do
 
   it "does not write through a link planted at the name a lookup index is written to" do
     path = File.join(@cache, "#{Words::IndexCache.fingerprint(fixture)}.index.json")
-    victim = plant("precious", "#{path}.#{Process.pid}")
+    victim = plant("precious", Words::IndexCache.temporary_path(path))
 
     Words::DictionaryIndex.open(fixture)
 
@@ -41,7 +41,7 @@ RSpec.describe "a copy written into a cache directory" do
 
   it "does not write through a link planted at the name a sense table is written to" do
     path = File.join(@cache, "sense-#{Words::SenseTable.directory_digest(fixture)}.bin")
-    victim = plant("precious", "#{path}.#{Process.pid}")
+    victim = plant("precious", Words::IndexCache.temporary_path(path))
 
     Words::SenseTable.open(fixture)
 
