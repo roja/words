@@ -23,23 +23,35 @@ module RecorderFixture
   # The files of the fixture, as the recorder reads them: one data file of the senses, the index
   # files that list them, `index.sense` for their counts, and a `cntlist.rev` that spells a
   # satellite adjective's key with the data file's own marker.
+  #
+  # `resting` is a sense the index writes as a count of zero and a `cntlist` beside it counts, which
+  # is the shape of the copy the data gem ships: every sense of that copy's index is a zero, and the
+  # counts are the list's. `3-hitter`'s key writes its hyphen as two, as Open English WordNet 2025's
+  # export does, so the index's spelling of a lemma and the data file's are not the same word.
   FILES = {
     "data.noun" => ["00001740 03 n 01 dog 0 000 | A domesticated canine .",
-                    "00091013 04 n 01 canvass 0 000 | A poll of opinions ."],
+                    "00091013 04 n 01 canvass 0 000 | A poll of opinions .",
+                    "00091015 05 n 01 3-hitter 0 000 | A batter who has hit three times ."],
     "data.verb" => ["00045678 30 v 01 abandon 0 000 | To give up completely ."],
     "data.adj" => ["00001234 00 s 01 above 0 000 | Appearing earlier in a text .",
                    "00009183 00 s 01 abandoned 0 000 | Left behind .",
-                   "00009184 00 s 01 idle 0 000 | Not in use ."],
-    "index.noun" => ["canvass n 1 0 00091013", "canvass n 1 0 00091013", "dog n 1 0 00001740"],
+                   "00009184 00 s 01 idle 0 000 | Not in use .",
+                   "00009500 00 s 01 resting 0 000 | Not moving ."],
+    "index.noun" => ["canvass n 1 0 00091013", "canvass n 1 0 00091013", "dog n 1 0 00001740",
+                     "3-hitter n 1 0 00091015"],
     "index.verb" => ["abandon v 1 0 00045678"],
-    "index.adj" => ["above a 1 0 00001234", "abandoned a 1 0 00009183", "idle a 1 0 00009184"],
+    "index.adj" => ["above a 1 0 00001234", "abandoned a 1 0 00009183", "idle a 1 0 00009184",
+                    "resting a 1 0 00009500"],
     "verb.exc" => ["abandoned abandon"],
     "index.sense" => ["dog%1:05:00:: 00001740 1 5",
                       "canvass%1:04:00:: 00091013 1 2",
                       "abandon%2:40:00:: 00045678 1 30",
                       "abandoned%3:00:00:: 00009183 1 1",
                       "above%5:00:00:preceding:00 00001234 1 13",
-                      "idle%3:00:00:: 00009184 1 0"],
+                      "idle%3:00:00:: 00009184 1 0",
+                      "resting%5:00:00:: 00009500 1 0",
+                      "3--hitter%1:04:00:: 00091015 1 3"],
+    "cntlist" => ["7 resting%5:00:00:: 1"],
     "cntlist.rev" => ["5 dog%1:05:00::",
                       "2 canvass%1:04:00::",
                       "30 abandon%2:40:00::",
