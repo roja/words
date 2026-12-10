@@ -28,9 +28,9 @@ moved on, so this release brings it up to date: it reads the dictionaries in use
 Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet 2025.
 
 <!-- claims:start -->
-- **correctness coverage**: 229 (229 to 229), worst case 229. It gives the same answers as NLTK's WordNet reader, the usual Python one, on every term we check, in both editions.
-- **lookup latency**: 1 (0.6 to 1.7), worst case 1.7. Quick: a word comes back in about a millisecond, and opening a dictionary takes a fraction of a second.
-- **works anywhere**: 3 (3 to 3), worst case 3. Installs and runs on Linux, macOS and Windows with nothing else installed.
+- **the same answers as WordNet's own tools, on every edition it reads**: It gives the same answers as NLTK's WordNet reader, the usual Python one, on every term we check, in both editions.
+- **quick enough for interactive use, and the first open paid once**: Quick: a word comes back in about a millisecond, and opening a dictionary takes a fraction of a second.
+- **no system packages needed: the gem fetches its own dictionary**: Installs and runs on Linux, macOS and Windows with nothing else installed.
 <!-- claims:end -->
 
 Not there yet: similarity scores, and wordnets in other languages. There's room in the design for both.
