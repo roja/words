@@ -1,7 +1,7 @@
 {
  "edition": "princeton-3.0",
  "not_compared": ["participle_of_verb", "the frequency of a sense"],
- "reader": "nltk 3.10.4 WordNetCorpusReader, no morphology",
+ "reader": "nltk 3.10.4 WordNetCorpusReader, morphology on",
  "terms": {
   "%": {"absent": true, "senses": []},
   "'s_gravenhage": {"absent": false, "senses": [{"examples": [], "gloss": "the site of the royal residence and the de facto capital in the western part of the Netherlands; seat of the International Court of Justice", "id": "n08950407", "lemmas": ["The_Hague", "'s_Gravenhage", "Den_Haag"], "name": "the_hague.n.01", "relations": {"instance_hypernym": ["instance_hypernym:::n08524735"], "part_holonym": ["part_holonym:::n08949093"]}, "sense_keys": ["the_hague%1:15:00::", "'s_gravenhage%1:15:00::", "den_haag%1:15:00::"]}]},
