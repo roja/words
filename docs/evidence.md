@@ -30,4 +30,4 @@ Measure: CI installs the built gem and runs the README's quick start on each sys
 
 ### systems installed and quick started, of 3
 
-Typical 3, interval 3 to 3, measure error 0, worst case 3 (revision a87f128, 2026-12-08).
+Typical 3, interval 3 to 3, measure error 0, worst case 3 (revision 65167f36de5c7ca5cd3692717870cd80cd48e42c, 2026-12-11).
