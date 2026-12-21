@@ -21,7 +21,7 @@ RSpec.describe "what the data gem says about itself" do
   it "asks for mfa on a push, and names its source and its changelog" do
     expect(specification.metadata["rubygems_mfa_required"]).to eq "true"
     expect(specification.metadata["source_code_uri"]).to eq "https://github.com/roja/words"
-    expect(specification.metadata["changelog_uri"]).to eq "https://github.com/roja/words/blob/master/CHANGELOG.md"
+    expect(specification.metadata["changelog_uri"]).to eq "https://github.com/roja/words/blob/main/CHANGELOG.md"
   end
 
   # The gem carries two licences, because it carries two bodies of work. CC BY 4.0 is the edition's
