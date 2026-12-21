@@ -71,7 +71,7 @@ RSpec.describe "what the gem says about itself" do
   it "asks for mfa on a push, and names its source and its changelog" do
     expect(specification.metadata["rubygems_mfa_required"]).to eq "true"
     expect(specification.metadata["source_code_uri"]).to eq "https://github.com/roja/words"
-    expect(specification.metadata["changelog_uri"]).to eq "https://github.com/roja/words/blob/master/CHANGELOG.md"
+    expect(specification.metadata["changelog_uri"]).to eq "https://github.com/roja/words/blob/main/CHANGELOG.md"
   end
 
   it "ships the library and its examples, and not the suite" do

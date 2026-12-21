@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
   workflow_dispatch:
   # The nightly tier reads a whole dictionary, so it runs on a schedule rather than on every
