@@ -1,9 +1,36 @@
 # frozen_string_literal: true
 
 require "rbconfig"
-require "rspec/core/rake_task"
 
-RSpec::Core::RakeTask.new(:spec)
+# The suite runs one tier at a time, chosen by tag: the fast tier needs no dictionary and is what an
+# edit goes through, `slow` reads a real dictionary, and `nightly` reads a whole one. A spec that
+# takes more than five seconds is made fast or tagged `slow`, so the fast tier keeps its wall. The
+# commands and the tag rule are in the README's "Working on it".
+TIERS = {
+  "spec" => ["Run the fast tier: no dictionary, and the loop an edit goes through", %w[~slow ~nightly]],
+  "spec:slow" => ["Run the tier that reads a real dictionary", %w[slow]],
+  "spec:nightly" => ["Run the tier that reads a whole dictionary", %w[nightly]],
+  "spec:all" => ["Run every tier", []]
+}.freeze
+
+# The tags as rspec's own arguments, so nothing is passed through a shell: `~slow` stays a tag rather
+# than becoming the home directory of a user named `slow`, and no command line is echoed over the
+# run's output.
+def tier_arguments(tags)
+  tags.flat_map { |tag| ["--tag", tag] }
+end
+
+def run_tier(tier)
+  tags = TIERS.fetch(tier).last
+  return if system(RbConfig.ruby, "-S", "rspec", *tier_arguments(tags))
+
+  abort("the #{tier} tier failed")
+end
+
+TIERS.each do |tier, (description, _tags)|
+  desc description
+  task(tier) { run_tier(tier) }
+end
 
 # Asks the documentation tool how much of the public API carries a comment, and refuses a build
 # where one does not: a public class or method with no comment is a call a user has to read the
@@ -30,7 +57,10 @@ namespace :mutation do
   desc "Record which test executed which line, for the mutation check"
   task :record do
     env = { "WORDS_COVERAGE" => "coverage/record" }
-    command = [RbConfig.ruby, "-S", "rspec", "--tag", "~slow", "--tag", "~nightly"]
+    # The recording has to be of the fast tier as the task runs it, so it is the task's own tags
+    # rather than a second copy of them: a recording of a different set of specs would have the
+    # mutation check selecting its tests from examples the tier no longer runs.
+    command = [RbConfig.ruby, "-S", "rspec", *tier_arguments(TIERS.fetch("spec").last)]
     abort("the recording could not be written") unless system(env, *command)
   end
 end
