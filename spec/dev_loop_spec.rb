@@ -29,7 +29,10 @@ RSpec.describe "what a run of the suite prints" do
       command = [RbConfig.ruby, Gem.bin_path("rspec-core", "rspec"), *project_options,
                  "--no-color", "sample_spec.rb"]
 
-      Open3.capture2e(*command, chdir: dir)
+      # Standard output alone: a Ruby that warns as it loads writes that to the error stream, and a
+      # warning about the Ruby is not a thing the run of the suite says.
+      output, _errors, status = Open3.capture3(*command, chdir: dir)
+      [output, status]
     end
   end
 
