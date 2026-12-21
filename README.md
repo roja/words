@@ -139,18 +139,19 @@ bundle exec rspec --tag ~slow --tag ~nightly    # the fast tier: seconds, and no
 bundle exec rubocop
 ```
 
-The suite runs in three tiers, chosen by tag. The fast one is what an edit goes through; the other
-two need a real dictionary, so they run when the paths they read change rather than on every edit:
+The suite runs in three tiers, chosen by tag. The fast one is what an edit goes through and needs no
+dictionary, since a small one is committed; the other two read a real one, which CI installs for them.
 
 | Tier | Command | What it needs |
 |---|---|---|
-| fast | `bundle exec rake spec` | nothing: a small dictionary is committed |
+| fast | `bundle exec rake spec` | nothing |
 | slow | `bundle exec rake spec:slow` | `WORDS_WORDNET=/path/to/WordNet-3.0/dict` |
 | nightly | `bundle exec rake spec:nightly` | a whole dictionary, and a schedule rather than a change |
 
-`bundle exec rake spec:all` runs every tier. A passing run of the fast tier prints under a kilobyte
-and names no example; a failing one prints the example, its message and its backtrace. A spec that
-takes more than five seconds is made fast or tagged `slow`, so the fast tier keeps its wall.
+`bundle exec rake spec:all` runs every tier. A passing run prints its summary and one character per
+example it ran, which comes to about a kilobyte; a failing one prints the example, its message and its
+backtrace, and an example that is pending says why. A spec that takes more than five seconds is made
+fast or tagged `slow`, so the fast tier keeps its wall.
 
 Naming the second edition as well, `WORDS_OEWN=/path/to/oewn2025`, compares both editions in one run,
 which is how any change to what the gem answers gets checked. The nightly tier reads the copy a user

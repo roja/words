@@ -5,10 +5,11 @@ require "shellwords"
 require "tmpdir"
 
 # What a run of the suite prints is read by whoever made the change, and often by a program rather
-# than a person: a passing run of the fast tier is read thousands of times for every change, and
-# every example it names is bytes spent on an answer nobody asked for. So a passing run prints its
-# summary and names no example, and a failing one still says which example failed, what it expected
-# and where it stands.
+# than a person: a passing run of the fast tier is read for every change, and every example it names
+# is bytes spent on an answer nobody asked for. So a passing run prints its summary and one character
+# per example it ran, an example that is pending says why, and a failing run still says which example
+# failed, what it expected and where it stands. What is held here is that shape, against this
+# project's own options; the tier's byte count follows from how many examples it holds.
 RSpec.describe "what a run of the suite prints" do
   # This project's own output options, without the helper they require: a suite in a directory of
   # its own has no `.rspec` to read, and what a run here prints is what these options say it prints.
@@ -32,7 +33,7 @@ RSpec.describe "what a run of the suite prints" do
     end
   end
 
-  it "prints a passing run as its summary, and names no example" do
+  it "prints a passing run as its summary and one character per example, naming none of them" do
     output, status = run_suite(<<~SPEC)
       RSpec.describe "a word" do
         it "is read back with the senses it has" do
@@ -47,6 +48,8 @@ RSpec.describe "what a run of the suite prints" do
 
     expect(status).to be_success
     expect(output).to include("2 examples, 0 failures")
+    # The two dots and the summary are the whole of what this run may cost, so a formatter that
+    # starts naming examples or printing a table per run is over the line before the tier grows.
     expect(output.bytesize).to be < 1024
     expect(output).not_to include("is read back with the senses it has")
     expect(output).not_to include("keeps the order its senses were written in")
