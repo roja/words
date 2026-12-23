@@ -26,6 +26,9 @@ The changes a user of the gem sees. The released version is the one in `lib/word
   synset once for each sense of the word inside it, and a count taken once per listing doubled the
   senses of those words: Open English WordNet 2025 has 47 such entries, and `utopian` was tagged 17
   times and answered 34. A lookup's `size`, its synsets and its senses answer as they did.
+- The data gem carries Open English WordNet 2026 from `2026.1.0`. A machine that installs it after
+  that version is published reads the 2026 edition, whose synset ids differ from 2025's where the
+  edition renumbered them; sense keys do not change.
 
 ## 1.0.0 (7 December 2026)
 

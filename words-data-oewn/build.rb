@@ -10,7 +10,7 @@
 #                its licence text; fetched into a temporary directory when it is not named
 #   --out        where the edition is unpacked (default words-data-oewn/data)
 #
-# What it does: takes Open English WordNet 2025's release, refuses it unless its digest is the one
+# What it does: takes Open English WordNet 2026's release, refuses it unless its digest is the one
 # this file records, unpacks it, writes the tag-sense counts Princeton WordNet 3.0 holds under the
 # keys this edition spells, and writes the notices both licences need.
 
@@ -23,8 +23,8 @@ require_relative "lib/words/data/oewn/counts"
 # The build of the data gem: where the edition and the counts come from, and what the build records.
 module Build
 
-  OEWN_URL = "https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025.zip"
-  OEWN_SHA256 = "73355e48f8117a24ca9ebc23ed75b35434e6cd21cc9dd3984e80aff5a5f63636"
+  OEWN_URL = "https://github.com/globalwordnet/english-wordnet/releases/download/2026-edition/english-wordnet-2026.zip"
+  OEWN_SHA256 = "8a53511788bc8c93192bb4abb27a9a0bc257cebe09bfece2a1f6b364d350fb20"
   # The distribution, not the data-only archive: it carries the licence text and the cntlist.
   PRINCETON_URL = "https://wordnetcode.princeton.edu/3.0/WordNet-3.0.tar.gz"
   PRINCETON_SHA256 = "640db279c949a88f61f851dd54ebbb22d003f8b90b85267042ef85a3781d3a52"
@@ -93,9 +93,9 @@ module Build
 
   def notice(counts)
     <<~NOTICE
-      Open English WordNet 2025, unpacked for the words gem.
+      Open English WordNet 2026, unpacked for the words gem.
 
-      Open English WordNet 2025, release 2025-edition, made by the Open English WordNet team and
+      Open English WordNet 2026, release 2026-edition, made by the Open English WordNet team and
       published from https://github.com/globalwordnet/english-wordnet, licensed under Creative
       Commons Attribution 4.0 International (CC BY 4.0),
       https://creativecommons.org/licenses/by/4.0/. The edition derives from Princeton WordNet,

@@ -11,9 +11,9 @@ RSpec.describe "what the data gem says about itself" do
   let(:words) { specification.runtime_dependencies.find { |each| each.name == "words" } }
 
   # The gem's version follows the edition it carries, so it is not the library's number: a reader
-  # who sees 2025.1.0 asks the README why, and the README answers.
+  # who sees 2026.1.0 asks the README why, and the README answers.
   it "carries the edition's year in its version, and reads the library of this major version" do
-    expect(specification.version.to_s).to start_with "2025."
+    expect(specification.version.to_s).to start_with "2026."
     expect(words).not_to be_nil
     expect(words.requirement.to_s).to eq "~> 1.0"
   end

@@ -17,8 +17,8 @@ Gem::Specification.new do |spec|
   spec.authors = ["Roja Buck"]
   spec.email = ["roja@arbia.co.uk"]
 
-  spec.summary = "Open English WordNet 2025 for the words gem, unpacked."
-  spec.description = "The WordNet 2025 edition's data files, ready to read, with the sense tag " \
+  spec.summary = "Open English WordNet 2026 for the words gem, unpacked."
+  spec.description = "The WordNet 2026 edition's data files, ready to read, with the sense tag " \
                      "counts Princeton WordNet 3.0 holds for its senses carried across by sense key. " \
                      "Installing it beside the words gem means no download and no zip reader."
   spec.homepage = "https://github.com/roja/words"
