@@ -4,7 +4,8 @@ An extract of Princeton WordNet 3.0, in the dictionary's own format, so the test
 open a dictionary without one being installed. It holds nouns, verbs, adjectives and an
 adverb, with the senses of `animal`, `bat`, `dog`, `mouse`, `batty`, `outback` and `quickly`,
 of `abounding` and `galore` (whose lemma carries an `(ip)` marker), of `a.m.`, `d.o.a.` and
-`Heliobacter pylori` (whose lemmas carry dots), and the synsets their relations point at.
+`Heliobacter pylori` (whose lemmas carry dots), of `pound` (whose lemma carries the lexical id
+`a`, so a sense key's id field reads above nine), and the synsets their relations point at.
 
 Each file keeps the notice Princeton prints at its head, which is where the edition is
 read from.

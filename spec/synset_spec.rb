@@ -124,6 +124,18 @@ RSpec.describe Words::Synset do
     end
   end
 
+  # Every other lemma in the fixture carries an id from 0 to 4, whose base-ten and base-sixteen
+  # readings are the same number. This sense's lemma carries the id a, which the dictionary's own
+  # index.sense writes as 10 in the key it names.
+  describe "the sense key of a lemma whose lexical id is a letter" do
+    it "reads the id in base sixteen and writes it in base ten" do
+      synset = words.synset("n13720302")
+
+      expect(synset.lexical_ids).to eq %w[a]
+      expect(synset.sense_keys).to eq %w[pound%1:23:10::]
+    end
+  end
+
   # A synset is built from the line a connector read, so a line the files never write still has to
   # answer rather than raise: a part of speech the files have no number for names no key, and a
   # connector that keeps no relations answers an empty list.
