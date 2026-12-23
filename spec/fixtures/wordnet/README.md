@@ -7,6 +7,9 @@ of `abounding` and `galore` (whose lemma carries an `(ip)` marker), of `a.m.`, `
 `Heliobacter pylori` (whose lemmas carry dots), of `pound` (whose lemma carries the lexical id
 `a`, so a sense key's id field reads above nine), and the synsets their relations point at.
 
+The extract also holds every synset on the way to the root from each synset it holds, for the
+hypernym walks.
+
 Each file keeps the notice Princeton prints at its head, which is where the edition is
 read from.
 
