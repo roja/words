@@ -4,6 +4,11 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 
 ## Unreleased
 
+- `Words::Synset#hypernym_paths`, `#min_depth` and `#max_depth` climb the hypernym tree, named as NLTK
+  names them: every path from a root of the tree down to the sense, and the fewest and the most steps
+  from a root down to it. A climb that meets a sense it has already met, which is what `restrain` and
+  `inhibit` do in Princeton WordNet 3.0, raises `Words::BadWordnetDataset` naming the sense, rather
+  than answering a path that has no root.
 - Open English WordNet 2026 is read, and named `Open English WordNet 2026` where 1.0.0 read it as
   2025: its notice prints the release's year, which is what tells one release from another, and a
   notice naming a later year is refused rather than labelled with the year this version reads. A

@@ -1,0 +1,139 @@
+# frozen_string_literal: true
+
+module Words
+
+  # The climb from a sense up the hypernym tree it hangs from: every path from a root of that tree
+  # down to the sense, and how few and how many steps the climb to a root takes. A climb steps through
+  # the senses a sense's `@` pointers name, followed by the ones its `@i` pointers name, each in the
+  # order the data line writes them, which is the order NLTK climbs in.
+  #
+  # Hypernym pointers may hold a cycle, and Princeton WordNet 3.0's hold one around `restrain` and
+  # `inhibit`: sixty verb senses climb into it. A sense inside a cycle hangs from no root, so the
+  # climb refuses it rather than answering a path that never begins. Open English WordNet 2025 and
+  # 2026 hold no cycle.
+  #
+  # The climb is mixed into `Synset`, which reads one line of a data file and has no room for a walk
+  # of its own.
+  module HypernymPaths
+
+    class << self
+
+      # Every path from a root of a sense's tree down to the sense. A sense with no parent answers
+      # one path, which holds itself. Otherwise each parent answers its own paths, in the order the
+      # parents are written, and the sense is appended to each of them.
+      #
+      # @param [Synset] synset The sense the paths are climbed to.
+      # @param [Array<String>] ancestors The ids of the senses the climb has already met.
+      # @return [Array<Array<Synset>>] The paths, each running from a root down to the sense and
+      #   ending with it.
+      # @raise [BadWordnetDataset] If the climb meets a sense it has already met.
+      def paths_of(synset, ancestors)
+
+        refuse_cycle(synset, ancestors)
+        parents = parents_of(synset)
+        return [[synset]] if parents.empty?
+
+        parents.flat_map do |parent|
+          paths_of(parent, ancestors + [synset.synset_id]).map { |path| path + [synset] }
+        end
+
+      end
+
+      # The number of steps the shortest or the longest way from a root of a sense's tree down to
+      # the sense takes, which is one more than the depth of its shallowest or deepest parent. A
+      # sense with no parent answers 0.
+      #
+      # @param [Synset] synset The sense measured.
+      # @param [Array<String>] ancestors The ids of the senses the climb has already met.
+      # @param [Symbol] choice :min for the shortest way and :max for the longest.
+      # @return [Integer] The depth.
+      # @raise [BadWordnetDataset] If the climb meets a sense it has already met.
+      def depth_of(synset, ancestors, choice)
+
+        refuse_cycle(synset, ancestors)
+        depths = parents_of(synset).map { |parent| depth_of(parent, ancestors + [synset.synset_id], choice) }
+        return 0 if depths.empty?
+
+        1 + (choice == :min ? depths.min : depths.max)
+
+      end
+
+      # The senses a climb from one sense steps through: the targets of its hypernym pointers, then
+      # the targets of its instance hypernym pointers, each in the order the data line writes them.
+      #
+      # @param [Synset] synset The sense climbed from.
+      # @return [Array<Synset>] Its parents.
+      def parents_of(synset)
+
+        synset.relations(:hypernym).map(&:destination) +
+          synset.relations(:instance_hypernym).map(&:destination)
+
+      end
+
+      private
+
+      # Refuses a climb that would step into a sense it has already met, since a cycle of hypernym
+      # pointers names no root and a path through it would never begin. The sense met again is
+      # named, so the dictionary's own line is found from the message.
+      #
+      # @param [Synset] synset The sense the climb is about to step into.
+      # @param [Array<String>] ancestors The ids of the senses the climb has already met.
+      # @raise [BadWordnetDataset] If the sense is one of them.
+      def refuse_cycle(synset, ancestors)
+
+        return unless ancestors.include?(synset.synset_id)
+
+        raise BadWordnetDataset, "the climb met #{synset.synset_id} again: the hypernym pointers of " \
+                                 "the dictionary hold a cycle, and no root of a sense inside one is reached"
+
+      end
+
+    end
+
+    # Every path from a root of the hypernym tree down to this sense, as senses. A sense with no
+    # parent answers one path, which holds itself, and the paths are answered in the order the data
+    # lines write the parents they climb through.
+    #
+    # @return [Array<Array<Synset>>] The paths, each running from a root down to this sense and
+    #   ending with it.
+    # @raise [BadWordnetDataset] If the climb meets this sense again, which is what a dictionary
+    #   whose hypernym pointers hold a cycle does.
+    def hypernym_paths
+
+      return @hypernym_paths if defined?(@hypernym_paths)
+
+      @hypernym_paths = HypernymPaths.paths_of(self, [])
+
+    end
+
+    # The fewest steps the way from a root of the hypernym tree down to this sense takes: one more
+    # than the depth of its shallowest parent, or none for a sense that has no parent.
+    #
+    # @return [Integer] The depth.
+    # @raise [BadWordnetDataset] If the climb meets this sense again, which is what a dictionary
+    #   whose hypernym pointers hold a cycle does.
+    def min_depth
+
+      return @min_depth if defined?(@min_depth)
+
+      @min_depth = HypernymPaths.depth_of(self, [], :min)
+
+    end
+
+    # The most steps the way from a root of the hypernym tree down to this sense takes: one more
+    # than the depth of its deepest parent, or none for a sense that has no parent.
+    #
+    # @return [Integer] The depth.
+    # @raise [BadWordnetDataset] If the climb meets this sense again, which is what a dictionary
+    #   whose hypernym pointers hold a cycle does.
+    def max_depth
+
+      return @max_depth if defined?(@max_depth)
+
+      @max_depth = HypernymPaths.depth_of(self, [], :max)
+
+    end
+
+  end
+
+end

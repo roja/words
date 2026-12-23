@@ -1,0 +1,176 @@
+# frozen_string_literal: true
+
+# The climb from a sense to the root of the hypernym tree it hangs from: every path down from a
+# root, and the fewest and most steps the way up takes. A sense's parents are the senses its `@`
+# pointers name, followed by the senses its `@i` pointers name, each in the order the data line
+# writes them, which is the order NLTK 3.10.4 climbs in.
+RSpec.describe "a climb up the hypernym tree" do
+  # The paths of a sense, each as the ids it climbs through.
+  def paths_of(synset)
+    synset.hypernym_paths.map { |path| path.map(&:synset_id) }
+  end
+
+  describe "over the fixture dictionary" do
+    let(:fixture) { PaddedDictionary.for_fixture }
+    let(:words) { Words::Wordnet.new(:pure, fixture) }
+
+    after { words.close! }
+
+    it "answers every path down from a root to a sense, in the order the data line writes the parents" do
+      expect(paths_of(words.synset("n02084071"))).to eq [
+        %w[n00001740 n00001930 n00002684 n00003553 n00004258 n00004475 n00015388 n01466257 n01471682
+           n01861778 n01886756 n02075296 n02083346 n02084071],
+        %w[n00001740 n00001930 n00002684 n00003553 n00004258 n00004475 n00015388 n01317541 n02084071]
+      ]
+    end
+
+    it "answers the fewest and the most steps from a root down to a sense" do
+      dog = words.synset("n02084071")
+
+      expect(dog.min_depth).to eq 8
+      expect(dog.max_depth).to eq 13
+    end
+
+    it "answers each step as a sense, as a relation's destination does" do
+      dog = words.synset("n02084071")
+      path = dog.hypernym_paths.first
+
+      expect(path).to all(be_a(Words::Synset))
+      expect(path.map(&:words).first).to eq %w[entity]
+      expect(path.last.synset_id).to eq dog.synset_id
+    end
+
+    it "answers the sense itself as the one path of a sense that hangs from nothing" do
+      entity = words.synset("n00001740")
+
+      expect(paths_of(entity)).to eq [%w[n00001740]]
+      expect(entity.min_depth).to eq 0
+      expect(entity.max_depth).to eq 0
+    end
+
+    it "answers the one path of a sense whose parents all climb the same way" do
+      expect(paths_of(words.synset("n02139199"))).to eq [
+        %w[n00001740 n00001930 n00002684 n00003553 n00004258 n00004475 n00015388 n01466257 n01471682
+           n01861778 n01886756 n02139199]
+      ]
+      expect(words.synset("n02139199").min_depth).to eq 11
+      expect(words.synset("n02139199").max_depth).to eq 11
+    end
+
+    it "climbs a verb through the verbs its line names" do
+      chase = words.synset("v02001858")
+
+      expect(paths_of(chase)).to eq [%w[v01835496 v02000868 v02001858]]
+      expect(chase.min_depth).to eq 2
+      expect(chase.max_depth).to eq 2
+    end
+
+    it "climbs another verb from its own root" do
+      mouse = words.synset("v01212115")
+
+      expect(paths_of(mouse)).to eq [%w[v01206218 v01210737 v01211699 v01212115]]
+      expect(mouse.min_depth).to eq 3
+      expect(mouse.max_depth).to eq 3
+    end
+
+    it "answers no parent for a satellite adjective, which hangs from a head rather than a hypernym" do
+      satallite = words.synset("a02074929")
+
+      expect(paths_of(satallite)).to eq [%w[a02074929]]
+      expect(satallite.min_depth).to eq 0
+      expect(satallite.max_depth).to eq 0
+    end
+  end
+
+  describe "over a dictionary whose hypernym pointers hold a cycle" do
+    let(:dictionary) { CyclicDictionary.for_examples }
+    let(:words) { Words::Wordnet.new(:pure, dictionary) }
+
+    after { words.close! }
+
+    it "refuses the paths, naming the sense the climb met again" do
+      expect { words.synset(CyclicDictionary::FIRST_ID).hypernym_paths }
+        .to raise_error(Words::BadWordnetDataset, /the climb met n00000000 again/)
+    end
+
+    it "refuses the depths, naming the sense the climb met again" do
+      %i[min_depth max_depth].each do |depth|
+        expect { words.synset(CyclicDictionary::FIRST_ID).public_send(depth) }
+          .to raise_error(Words::BadWordnetDataset, /the climb met n00000000 again/)
+      end
+    end
+
+    # The second of the pair sits where the first line ends, which is the offset its id names: a
+    # climb from it reads both senses, and meets the second of them again on the way round.
+    it "refuses a climb from the second of the pair, naming the sense it met again" do
+      expect { words.synset(CyclicDictionary.second_id).hypernym_paths }
+        .to raise_error(Words::BadWordnetDataset, /the climb met #{CyclicDictionary.second_id} again/)
+    end
+  end
+
+  describe "over Princeton WordNet 3.0", :slow do
+    let(:dataset) { RSpec.configuration.wordnet_dataset }
+    let(:words) { Words::Wordnet.new(:pure, dataset) }
+
+    before do
+      skip "no WordNet dictionary: set WORDS_WORDNET to a directory of data files" unless dataset
+      skip "this dictionary is not Princeton WordNet 3.0" unless words.wordnet_connection.edition == :princeton_30
+    end
+
+    after { words.close! if dataset }
+
+    # An instance climbs through the class it is an instance of, which its line names with `@i`.
+    it "climbs an instance through the classes that hold it" do
+      london = words.synset("n11137748")
+
+      expect(paths_of(london)).to eq [
+        %w[n00001740 n00001930 n00002684 n00003553 n00004258 n00004475 n00007846 n09610660 n10794014
+           n11137748],
+        %w[n00001740 n00001930 n00007347 n00007846 n09610660 n10794014 n11137748]
+      ]
+      expect(london.min_depth).to eq 6
+      expect(london.max_depth).to eq 9
+    end
+
+    # `restrain` and `inhibit` are each other's hypernym, and sixty verb senses climb into that loop.
+    it "refuses a climb that meets a sense it has already met, and one that climbs into it" do
+      %i[hypernym_paths min_depth max_depth].each do |walk|
+        expect { words.synset("v02422663").public_send(walk) }
+          .to raise_error(Words::BadWordnetDataset, /the climb met v02422663 again/)
+      end
+      expect { words.synset("v00004492").hypernym_paths }
+        .to raise_error(Words::BadWordnetDataset, /the climb met v02422663 again/)
+    end
+  end
+
+  describe "over Open English WordNet 2025", :slow do
+    let(:dataset) { RSpec.configuration.oewn_dataset }
+    let(:words) { Words::Wordnet.new(:pure, dataset) }
+
+    before do
+      skip "no Open English WordNet dictionary: set WORDS_OEWN to a directory of data files" unless dataset
+      skip "this dictionary is not Open English WordNet 2025" unless words.wordnet_connection.edition == :oewn_2025
+    end
+
+    after { words.close! if dataset }
+
+    # The dog climbs two ways through canine and two through domestic animal, at the edition's own
+    # offsets. The paths are answered in the order the data line writes the parents, and this release
+    # writes canine before domestic animal, so the four are compared as the paths themselves rather
+    # than in the order they are answered in.
+    it "answers every path down from a root to a dog, and its depths" do
+      dog = words.synset("n01686848")
+
+      expect(paths_of(dog).sort).to eq [
+        %w[n00001740 n00001930 n00002702 n00003589 n00004294 n00004511 n00009618 n01363825 n01366297
+           n01572867 n01581434 n01681586 n01686331 n01686848],
+        %w[n00001740 n00001930 n00007604 n00004511 n00009618 n01363825 n01366297 n01572867 n01581434
+           n01681586 n01686331 n01686848],
+        %w[n00001740 n00001930 n00002702 n00003589 n00004294 n00004511 n00009618 n01281412 n01686848],
+        %w[n00001740 n00001930 n00007604 n00004511 n00009618 n01281412 n01686848]
+      ].sort
+      expect(dog.min_depth).to eq 6
+      expect(dog.max_depth).to eq 13
+    end
+  end
+end

@@ -104,6 +104,19 @@ ruby -rwords -e 'w = Words::Wordnet.new; b = w.find("bat").nouns.first; puts w.s
 placental, placental mammal, eutherian, eutherian mammal
 ```
 
+- How a sense climbs to the root of its tree: each path down from the root, with how few and how many
+  steps the way up takes. Here the first path of `dog`, as the first word of each sense.
+
+```sh
+ruby -rwords -e 'dog = Words::Wordnet.new.find("dog").nouns.first; puts dog.hypernym_paths.first.map { |sense| sense.words.first }.join(", "), dog.min_depth, dog.max_depth'
+```
+
+```text
+entity, physical entity, object, whole, living thing, organism, animal, chordate, vertebrate, mammal, placental, carnivore, canine, dog
+8
+13
+```
+
 - An inflected word, answered with the word it comes from: `runners-up` finds `runner-up`, while
   `attorneys general` sensibly finds nothing.
 

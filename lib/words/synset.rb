@@ -4,6 +4,7 @@
 require_relative "relation"
 require_relative "gloss"
 require_relative "lexical_category"
+require_relative "hypernym_paths"
 
 module Words
 
@@ -14,6 +15,10 @@ module Words
   # Numbers in the line are the file's: a word's lexical id is hexadecimal, and the count of senses
   # it holds is written the same way.
   class Synset
+
+    # The climb from this sense up its hypernym tree, which is a walk of its own rather than a
+    # reading of the line it was built from.
+    include HypernymPaths
 
     # The name of each part of speech by the letter a data file writes, among them the satellite
     # adjective, which is an adjective that names the adjective it hangs from.
