@@ -16,6 +16,10 @@ module Words
   # of its own.
   module HypernymPaths
 
+    # The id the simulated root is known by in the map of steps to a sense's ancestors. No data file
+    # writes it, so it never names a real sense.
+    ROOT_ID = "*ROOT*"
+
     class << self
 
       # Every path from a root of a sense's tree down to the sense. A sense with no parent answers
@@ -71,12 +75,54 @@ module Words
       end
 
       # The fewest steps the way up from a sense to each sense it reaches, the sense itself at 0.
+      # With a simulated root, the root is added one step beyond the sense's farthest ancestor, so
+      # that two senses whose trees do not meet share it and a distance between them can be
+      # measured. The root is named by ROOT_ID, since a data file's ids are all that name a sense.
       #
       # @param [Synset] synset The sense walked from.
+      # @param [Boolean] simulate_root Whether the root is added beyond the farthest ancestor.
       # @return [Hash{String => Integer}] The steps to each sense reached, by its id.
-      def steps_to_ancestors(synset)
+      def steps_to_ancestors(synset, simulate_root: false)
 
-        reach_of(synset).transform_values(&:last)
+        steps = reach_of(synset).transform_values(&:last)
+        steps[ROOT_ID] = steps.values.max + 1 if simulate_root && !steps.key?(ROOT_ID)
+        steps
+
+      end
+
+      # The fewest steps a way from one sense up its hypernym tree and back down to another takes,
+      # counted over the senses both reach. The same sense answers 0, and two senses that reach no
+      # ancestor in common answer nil. A simulated root joins the trees of the two senses when either
+      # is not a noun, as NLTK simulates one, so a verb, an adjective and a sense of another part of
+      # speech can be measured against anything.
+      #
+      # @param [Synset] one A sense.
+      # @param [Synset] other The other sense.
+      # @param [Boolean] simulate_root Whether a root may be simulated to join the two trees.
+      # @return [Integer, nil] The steps, or nil where the two share no ancestor.
+      def distance_between(one, other, simulate_root: true)
+
+        return 0 if one.synset_id == other.synset_id
+
+        simulated = simulate_root && simulates_root?(one, other)
+        mine = steps_to_ancestors(one, simulate_root: simulated)
+        theirs = steps_to_ancestors(other, simulate_root: simulated)
+        common = mine.keys & theirs.keys
+        return nil if common.empty?
+
+        common.map { |id| mine[id] + theirs[id] }.min
+
+      end
+
+      # Whether a root is simulated to join the trees of two senses: one that is not a noun hangs
+      # from no single root, so its tree is joined to another's by a root beyond them both.
+      #
+      # @param [Synset] one A sense.
+      # @param [Synset] other The other sense.
+      # @return [Boolean] Whether the root is simulated.
+      def simulates_root?(one, other)
+
+        one.synset_type != :noun || other.synset_type != :noun
 
       end
 
@@ -223,14 +269,34 @@ module Words
     # @return [Integer, nil] The steps, or nil where the two share no ancestor.
     def shortest_path_distance(other)
 
-      return 0 if synset_id == other.synset_id
+      HypernymPaths.distance_between(self, other, simulate_root: false)
 
-      mine = HypernymPaths.steps_to_ancestors(self)
-      theirs = HypernymPaths.steps_to_ancestors(other)
-      common = mine.keys & theirs.keys
-      return nil if common.empty?
+    end
 
-      common.map { |id| mine[id] + theirs[id] }.min
+    # The measures this similarity offers. Wu-Palmer, Leacock-Chodorow and the information content
+    # measures are not among them: the last three are read from a corpus laid out by Princeton WordNet
+    # 3.0's offsets, and no corpus could be found whose licence allowed one to be shipped.
+    SIMILARITIES = %i[path].freeze
+
+    # How similar this sense is to another, by one of the measures SIMILARITIES names. Path
+    # similarity is one over the shortest path between the two, plus one, so a sense with itself
+    # answers 1.0 and a farther sense answers a smaller score. A root is simulated to join the trees
+    # of any pair either of which is not a noun, as NLTK simulates one, so senses of different parts
+    # of speech are scored too.
+    #
+    # @param [Synset] other The other sense.
+    # @param [Symbol] measure The measure to score by, currently only :path.
+    # @return [Float, nil] The score, or nil where no path joins the two senses.
+    # @raise [ArgumentError] If the measure is not one of SIMILARITIES.
+    def similarity(other, measure)
+
+      unless SIMILARITIES.include?(measure)
+        raise ArgumentError, "no similarity measure named #{measure.inspect}; the measures offered " \
+                             "are #{SIMILARITIES.map(&:inspect).join(', ')}"
+      end
+
+      distance = HypernymPaths.distance_between(self, other)
+      distance.nil? ? nil : 1.0 / (distance + 1)
 
     end
 

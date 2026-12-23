@@ -4,6 +4,11 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 
 ## Unreleased
 
+- `Words::Synset#similarity` scores how close two senses are, by the measures it is asked for.
+  `similarity(cat, :path)` answers path similarity, one over the shortest path between the two plus
+  one, so a sense with itself is 1.0. The figures are NLTK's, including the root it simulates to
+  join the trees of a pair where either sense is not a noun, which is why a noun and a verb are
+  scored too. A measure the gem does not offer raises `ArgumentError` naming the ones it does.
 - `Words::Synset#lowest_common_hypernyms` and `#shortest_path_distance` answer the two figures the
   similarity scores are built from, named as NLTK names them: the deepest senses both senses hang
   from, sorted by id, and the fewest steps a way up from one sense and down to the other takes, or

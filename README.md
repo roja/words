@@ -33,7 +33,7 @@ Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet
 - **no system packages needed: the gem fetches its own dictionary**: Installs and runs on Linux, macOS and Windows with nothing else installed.
 <!-- claims:end -->
 
-Not there yet: similarity scores, and wordnets in other languages. There's room in the design for both.
+Not there yet: wordnets in other languages. There's room in the design for it.
 
 If you have a program written against 0.4, it should carry on working. Where an answer has had to
 change, it says so once on standard error, and [Upgrading from
@@ -152,6 +152,17 @@ ruby -rwords -e 'w = Words::Wordnet.new; s = w.sense("mouse%1:05:00::"); puts s.
 ```text
 n02330245
 mouse
+```
+
+- How similar two senses are: path similarity is one over the shortest path between them plus one,
+  so a sense with itself scores 1.0. The figures are NLTK's.
+
+```sh
+ruby -rwords -e 'w = Words::Wordnet.new; d = w.find("dog").nouns.first; c = w.find("cat").nouns.first; puts d.similarity(c, :path)'
+```
+
+```text
+0.2
 ```
 
 You can also point it at a dictionary you already have, and it works out which edition it is:
