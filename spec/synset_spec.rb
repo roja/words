@@ -78,6 +78,30 @@ RSpec.describe Words::Synset do
     end
   end
 
+  # A synset built from an id alone was found under no word, so it has no base form to answer. The
+  # documented answer is nil rather than an exception, since a program that reads a lemma off a
+  # sense it reached by its id reads that nil and carries on.
+  describe "the base form a synset answers" do
+    it "answers nil for a synset reached by its id, and for the alias" do
+      synset = words.synset("n02084071")
+
+      expect(synset.lemma).to be_nil
+      expect(synset.word).to be_nil
+    end
+
+    it "answers nil for a sense reached through a relation" do
+      destination = words.synset("n02139199").relations(:hypernym).first.destination
+
+      expect(destination.synset_id).to eq "n01886756"
+      expect(destination.lemma).to be_nil
+    end
+
+    it "answers the base form of a synset reached by a lookup" do
+      expect(words.find("dogs").nouns.first.lemma).to eq "dog"
+      expect(words.find("dog").verbs.first.lemma).to eq "dog"
+    end
+  end
+
   describe "the words of a synset" do
     it "drops the marker a satellite adjective's lemma carries in the data files" do
       expect(words.synset("s00020103").words).to eq %w[outback remote]

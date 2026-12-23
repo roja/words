@@ -14,6 +14,9 @@ The changes a user of the gem sees. The released version is the one in `lib/word
   English WordNet 2025 keeps every count in a `cntlist` beside an index that leaves them at zero, and
   a rebuild of it regenerates only that file. Such a dictionary is now read again, and one that ships
   no `cntlist` answers as it did.
+- `Words::Synset#lemma` answers `nil` for a sense reached by its id or through a relation, which is
+  what its documentation has always said it answers. Such a sense was found under no word, and
+  asking it for the base form raised `NoMethodError`. A sense reached by a lookup answers as it did.
 - `Words::Homographs#frequency` counts each of a word's senses once. An edition's index files list a
   synset once for each sense of the word inside it, and a count taken once per listing doubled the
   senses of those words: Open English WordNet 2025 has 47 such entries, and `utopian` was tagged 17
