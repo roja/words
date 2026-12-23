@@ -16,6 +16,7 @@ require File.join(File.dirname(__FILE__), "words", "morphology.rb")
 require File.join(File.dirname(__FILE__), "words", "sense_table.rb")
 require File.join(File.dirname(__FILE__), "words", "sense_index.rb")
 require File.join(File.dirname(__FILE__), "words", "index_cache.rb")
+require File.join(File.dirname(__FILE__), "words", "taxonomy_depth.rb")
 require File.join(File.dirname(__FILE__), "words", "dictionary_index.rb")
 
 # A pure Ruby interface to WordNet: a word's senses, the definitions and examples they carry, and
