@@ -4,6 +4,11 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 
 ## Unreleased
 
+- Open English WordNet 2026 is read, and named `Open English WordNet 2026` where 1.0.0 read it as
+  2025: its notice prints the release's year, which is what tells one release from another, and a
+  notice naming a later year is refused rather than labelled with the year this version reads. A
+  pin names the new release as `oewn-2026`. The 2023, 2024 and 2025 releases go on printing 2023 in
+  their notices and go on being read as 2025.
 - Two threads of one program can ask one dictionary for a sense at the same time. The copy each keeps
   outside the gem was written under a name the whole process shared, so the second writer deleted the
   first's file: a program that asked from several threads could be answered with `Errno::ENOENT` and

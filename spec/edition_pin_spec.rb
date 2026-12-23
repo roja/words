@@ -88,6 +88,26 @@ RSpec.describe "the edition a lookup reads" do
       expect(Words::Data.directories(:princeton_30).first).to eq in_gem
     end
 
+    # A release is named by its year, so a pin reads that year's copy and passes over a copy of the
+    # year before it, which a search would otherwise answer from.
+    it "reads the 2026 copy and passes over the 2025 one" do
+      older = install_into_home(oewn, release: "oewn-2025")
+      newer = install_into_home(dictionary_of("Open English Wordnet 2026 Copyright 2026 " \
+                                              "by the Open English Wordnet team."),
+                                release: "oewn-2026")
+      ENV["WORDS_EDITION"] = "oewn-2026"
+
+      expect(Words::Data.directories(:oewn_2025)).to eq [older]
+      expect(Words::Data.directories(:oewn_2026)).to eq [newer]
+
+      words = Words::Wordnet.new(:pure, :search)
+
+      expect(words.dictionary_path.to_s).to eq newer
+      expect(words.edition_name).to eq "Open English WordNet 2026"
+    ensure
+      words&.close!
+    end
+
     it "is refused when it names an edition this version does not read" do
       ENV["WORDS_EDITION"] = "wordnet-1995"
 

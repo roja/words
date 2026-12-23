@@ -18,7 +18,8 @@ module Words
     NAMES = {
       princeton_30: "Princeton WordNet 3.0",
       princeton_31: "Princeton WordNet 3.1",
-      oewn_2025: "Open English WordNet 2025"
+      oewn_2025: "Open English WordNet 2025",
+      oewn_2026: "Open English WordNet 2026"
     }.freeze
     # What a user may call an edition, as WORDS_EDITION or the edition argument: the reported name
     # with a hyphen in place of the point, and Open English WordNet's own short name.
@@ -26,7 +27,18 @@ module Words
       "princeton-3.0" => :princeton_30,
       "princeton-3.1" => :princeton_31,
       "oewn-2025" => :oewn_2025,
+      "oewn-2026" => :oewn_2026,
       "oewn" => :oewn_2025
+    }.freeze
+    # The year each Open English WordNet notice prints on the line that carries one, and the edition
+    # that year names. The 2023, 2024 and 2025 releases all print "2023", so that year names the
+    # release reported as 2025; a copy of it that prints its own year names the same release. A year
+    # not here names no edition this version reads, and its dictionary is refused rather than
+    # labelled with another year.
+    OEWN_YEARS = {
+      2023 => :oewn_2025,
+      2025 => :oewn_2025,
+      2026 => :oewn_2026
     }.freeze
     # The notice sits at the head of the file, before the entries begin.
     NOTICE_LINES = 40
@@ -42,7 +54,7 @@ module Words
         notice = notice_in(directory)
         raise BadWordnetDataset, no_index_message(directory) if notice.nil?
 
-        from(notice) || raise(BadWordnetDataset, unknown_message(directory))
+        from(notice) || raise(BadWordnetDataset, unknown_message(directory, notice))
       end
 
       # The name an edition is reported under, for a person to read.
@@ -88,13 +100,21 @@ module Words
         File.foreach(path).first(NOTICE_LINES).grep(/\A\s+\d+ /).join
       end
 
-      # Open English WordNet carries Princeton's notice as well, so it is recognised first.
+      # Open English WordNet carries Princeton's notice as well, so it is recognised first. Its
+      # notice names the team in one place and the release's year in another, and the place that
+      # names the team carries no year, so the year is read from the line that carries one.
       def from(notice)
-        return :oewn_2025 if /open english wordnet/i.match?(notice)
+        return OEWN_YEARS[open_english_year(notice)] if /open english wordnet/i.match?(notice)
         return :princeton_31 if /wordnet 3\.1/i.match?(notice)
         return :princeton_30 if /wordnet 3\.0/i.match?(notice)
 
         nil
+      end
+
+      # The year an Open English WordNet notice prints, or nil when the notice carries none.
+      def open_english_year(notice)
+        year = notice[/open english wordnet (\d{4})/i, 1]
+        year&.to_i
       end
 
       def no_index_message(directory)
@@ -102,9 +122,21 @@ module Words
           "index.adj or index.adv. Supported editions: #{NAMES.values.join(', ')}."
       end
 
-      def unknown_message(directory)
+      # What a directory whose notice names no edition this version reads says. A notice that names
+      # Open English WordNet and a year this version does not read names that year, since the year
+      # is what tells one release of the edition from another.
+      def unknown_message(directory, notice)
         "Cannot read a WordNet dictionary in #{directory}: the notice at the head of its index " \
-          "files names no edition this version reads. Supported editions: #{NAMES.values.join(', ')}."
+          "files names #{named_by_notice(notice)}. Supported editions: #{NAMES.values.join(', ')}."
+      end
+
+      # What the notice names, in the words the refusal gives it: the year it prints, when this
+      # version does not read that year, or the fact that it names no edition at all.
+      def named_by_notice(notice)
+        year = open_english_year(notice)
+        return "no edition this version reads" if year.nil?
+
+        "Open English WordNet #{year}, which this version does not read"
       end
 
     end

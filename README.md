@@ -25,7 +25,7 @@ moved on, so this release brings it up to date: it reads the dictionaries in use
 
 ## Status
 
-Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet 2025.
+Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet 2025 and 2026.
 
 <!-- claims:start -->
 - **the same answers as WordNet's own tools, on every edition it reads**: It gives the same answers as NLTK's WordNet reader, the usual Python one, on every term we check, in both editions.
@@ -154,7 +154,8 @@ backtrace, and an example that is pending says why. A spec that takes more than 
 fast or tagged `slow`, so the fast tier keeps its wall.
 
 Naming the second edition as well, `WORDS_OEWN=/path/to/oewn2025`, compares both editions in one run,
-which is how any change to what the gem answers gets checked. The nightly tier reads the copy a user
+which is how any change to what the gem answers gets checked. `WORDS_OEWN_2026` names a 2026 copy for
+the slow tier, which reads it as the release of that year. The nightly tier reads the copy a user
 installs beside the release: `WORDS_DATAGEM=$(bundle exec ruby -rwords -e 'puts
 Words::Data::DataGem.directory')` names the installed data gem's directory, and a run with all three
 named compares that copy as well as both editions.

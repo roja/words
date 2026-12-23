@@ -10,6 +10,7 @@ one. This page says which editions it reads, where each comes from, and what its
 | Princeton WordNet 3.0 | `princeton-3.0` | fetched by `words data install`, from `wordnetcode.princeton.edu` |
 | Princeton WordNet 3.1 | `princeton-3.1` | read where it lies: a copy of your own, named when you open it |
 | Open English WordNet 2025 | `oewn-2025` | the `words-data-oewn` gem, or a release you unpack yourself |
+| Open English WordNet 2026 | `oewn-2026` | a release you unpack yourself |
 
 The edition is recognised from the notice WordNet prints at the head of its data files, and a
 dictionary whose notice names no edition this version reads is refused rather than guessed at. A
@@ -69,5 +70,5 @@ archive that is not the one expected is refused rather than guessed at.
   default, or `%LOCALAPPDATA%\words` on Windows. An empty value keeps no dictionary of the gem's own.
 - `WORDS_CACHE_DIR` names the directory a dictionary's lookup index is cached in, `~/.cache/words` by
   default. An empty value keeps no copy, and the index is read afresh each time.
-- `WORDS_EDITION` pins the edition a lookup reads: `princeton-3.0`, `princeton-3.1` or `oewn-2025`.
-  `Words::Wordnet.new(edition: ...)` pins one object.
+- `WORDS_EDITION` pins the edition a lookup reads: `princeton-3.0`, `princeton-3.1`, `oewn-2025` or
+  `oewn-2026`. `Words::Wordnet.new(edition: ...)` pins one object.
