@@ -250,9 +250,9 @@ module Words
 
     end
 
-    # Provides a textural description of the current connection state of the Wordnet object.
+    # Provides a textual description of the current connection state of the Wordnet object.
     #
-    # @return [String] A description of the connection's state, such as "Words not Connected" or
+    # @return [String] A description of the connection's state, such as "Words not connected" or
     #   "Words running in pure mode using wordnet files found at /opt/wordnet".
     def to_s
 
