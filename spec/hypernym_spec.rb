@@ -73,6 +73,34 @@ RSpec.describe "a climb up the hypernym tree" do
       expect(mouse.max_depth).to eq 3
     end
 
+    it "answers the lowest common hypernyms of two senses, sorted by id" do
+      dog = words.synset("n02084071")
+
+      expect(dog.lowest_common_hypernyms(words.synset("n02139199")).map(&:synset_id)).to eq %w[n01886756]
+      expect(dog.lowest_common_hypernyms(words.synset("n02330245")).map(&:synset_id)).to eq %w[n01886756]
+      expect(dog.lowest_common_hypernyms(dog).map(&:synset_id)).to eq %w[n02084071]
+      expect(dog.lowest_common_hypernyms(words.synset("n00001740")).map(&:synset_id)).to eq %w[n00001740]
+    end
+
+    it "answers the shortest path distance between two senses" do
+      dog = words.synset("n02084071")
+
+      expect(dog.shortest_path_distance(words.synset("n02139199"))).to eq 4
+      expect(dog.shortest_path_distance(words.synset("n02330245"))).to eq 5
+      expect(dog.shortest_path_distance(dog)).to eq 0
+      expect(dog.shortest_path_distance(words.synset("n00001740"))).to eq 8
+    end
+
+    it "answers no lowest common hypernym and no distance for senses that share no root" do
+      chase = words.synset("v02001858")
+      mouse = words.synset("v01212115")
+
+      expect(chase.lowest_common_hypernyms(mouse)).to eq []
+      expect(chase.shortest_path_distance(mouse)).to be_nil
+      expect(chase.lowest_common_hypernyms(words.synset("n02084071"))).to eq []
+      expect(chase.shortest_path_distance(words.synset("n02084071"))).to be_nil
+    end
+
     it "answers no parent for a satellite adjective, which hangs from a head rather than a hypernym" do
       satallite = words.synset("a02074929")
 
@@ -105,6 +133,18 @@ RSpec.describe "a climb up the hypernym tree" do
     it "refuses a climb from the second of the pair, naming the sense it met again" do
       expect { words.synset(CyclicDictionary.second_id).hypernym_paths }
         .to raise_error(Words::BadWordnetDataset, /the climb met #{CyclicDictionary.second_id} again/)
+    end
+
+    # A sense inside the cycle hangs from no root, so its depth is unknown and it ranks below no
+    # other common hypernym: NLTK answers no lowest common hypernym. The walk that measures the
+    # distance does not need a root, and meets each sense once.
+    it "answers no lowest common hypernym and no distance for a sense inside a cycle, with itself" do
+      [CyclicDictionary::FIRST_ID, CyclicDictionary.second_id].each do |id|
+        synset = words.synset(id)
+
+        expect(synset.lowest_common_hypernyms(synset)).to eq []
+        expect(synset.shortest_path_distance(synset)).to eq 0
+      end
     end
   end
 
@@ -141,6 +181,18 @@ RSpec.describe "a climb up the hypernym tree" do
       expect { words.synset("v00004492").hypernym_paths }
         .to raise_error(Words::BadWordnetDataset, /the climb met v02422663 again/)
     end
+
+    it "answers the lowest common hypernym and the distance between a dog and a cat" do
+      dog = words.synset("n02084071")
+      cat = words.synset("n02121620")
+
+      expect(dog.lowest_common_hypernyms(cat).map(&:synset_id)).to eq %w[n02075296]
+      expect(dog.shortest_path_distance(cat)).to eq 4
+    end
+
+    it "answers no lowest common hypernym for a sense inside a cycle" do
+      expect(words.synset("v02422663").lowest_common_hypernyms(words.synset("v02423762"))).to eq []
+    end
   end
 
   describe "over Open English WordNet 2025", :slow do
@@ -171,6 +223,11 @@ RSpec.describe "a climb up the hypernym tree" do
       ].sort
       expect(dog.min_depth).to eq 6
       expect(dog.max_depth).to eq 13
+    end
+
+    it "answers the lowest common hypernym of a dog and a cat" do
+      expect(words.synset("n01686848").lowest_common_hypernyms(words.synset("n01721969")).map(&:synset_id))
+        .to eq %w[n01681586]
     end
   end
 end

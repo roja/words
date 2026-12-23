@@ -58,6 +58,69 @@ module Words
 
       end
 
+      # Every sense a walk from one sense reaches by climbing its parents, the sense itself among
+      # them. Each sense is met once, so a dictionary whose hypernym pointers hold a cycle is walked
+      # without stepping into a sense already met.
+      #
+      # @param [Synset] synset The sense walked from.
+      # @return [Array<Synset>] The sense itself and its ancestors.
+      def ancestors_of(synset)
+
+        reach_of(synset).values.map(&:first)
+
+      end
+
+      # The fewest steps the way up from a sense to each sense it reaches, the sense itself at 0.
+      #
+      # @param [Synset] synset The sense walked from.
+      # @return [Hash{String => Integer}] The steps to each sense reached, by its id.
+      def steps_to_ancestors(synset)
+
+        reach_of(synset).transform_values(&:last)
+
+      end
+
+      # The senses a walk up from one sense reaches, the sense itself among them, each with the
+      # fewest steps the way up to it. The walk is breadth first, so the first time a sense is met
+      # is by one of the shortest ways to it, and a sense already met is not walked out of again,
+      # which a cycle of hypernym pointers never ends.
+      #
+      # @param [Synset] synset The sense walked from.
+      # @return [Hash{String => Array}] Each sense reached with the fewest steps up to it, by its
+      #   id.
+      def reach_of(synset)
+
+        reach = { synset.synset_id => [synset, 0] }
+        queue = [synset]
+
+        # Each reads the senses appended to it as it goes, so the walk goes on until it is done.
+        queue.each do |current|
+          parents_of(current).each do |parent|
+            next if reach.key?(parent.synset_id)
+
+            reach[parent.synset_id] = [parent, reach[current.synset_id].last + 1]
+            queue << parent
+          end
+        end
+        reach
+
+      end
+
+      # The senses among some that hang the most steps below a root, sorted by id. No sense answers
+      # no senses.
+      #
+      # @param [Array<Synset>] synsets The senses to choose among.
+      # @return [Array<Synset>] The deepest of them.
+      # @raise [BadWordnetDataset] If the climb from one of them meets a sense it has already met.
+      def deepest_of(synsets)
+
+        return [] if synsets.empty?
+
+        deepest = synsets.map(&:max_depth).max
+        synsets.select { |synset| synset.max_depth == deepest }.sort_by(&:synset_id)
+
+      end
+
       # The senses a climb from one sense steps through: the targets of its hypernym pointers, then
       # the targets of its instance hypernym pointers, each in the order the data line writes them.
       #
@@ -131,6 +194,43 @@ module Words
       return @max_depth if defined?(@max_depth)
 
       @max_depth = HypernymPaths.depth_of(self, [], :max)
+
+    end
+
+    # The senses that are ancestors of both this sense and another, the two senses themselves
+    # among their own ancestors, narrowed to those that hang the most steps below a root. No common
+    # ancestor answers no senses. A sense can be its own lowest common hypernym with one of its
+    # descendants.
+    #
+    # @param [Synset] other The other sense.
+    # @return [Array<Synset>] The lowest common hypernyms, sorted by synset id.
+    def lowest_common_hypernyms(other)
+
+      mine = HypernymPaths.ancestors_of(self).to_h { |synset| [synset.synset_id, synset] }
+      common = HypernymPaths.ancestors_of(other).select { |synset| mine.key?(synset.synset_id) }
+      HypernymPaths.deepest_of(common)
+    rescue BadWordnetDataset
+      # A sense inside a cycle of hypernym pointers hangs from no root, and neither does a sense
+      # below it, so no depth is known for it to be ranked by.
+      []
+    end
+
+    # The fewest steps a way from this sense up the hypernym tree and back down to another takes,
+    # counted over the senses both reach. The same sense answers 0, and two senses that reach no
+    # ancestor in common answer nil.
+    #
+    # @param [Synset] other The other sense.
+    # @return [Integer, nil] The steps, or nil where the two share no ancestor.
+    def shortest_path_distance(other)
+
+      return 0 if synset_id == other.synset_id
+
+      mine = HypernymPaths.steps_to_ancestors(self)
+      theirs = HypernymPaths.steps_to_ancestors(other)
+      common = mine.keys & theirs.keys
+      return nil if common.empty?
+
+      common.map { |id| mine[id] + theirs[id] }.min
 
     end
 

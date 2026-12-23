@@ -4,6 +4,11 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 
 ## Unreleased
 
+- `Words::Synset#lowest_common_hypernyms` and `#shortest_path_distance` answer the two figures the
+  similarity scores are built from, named as NLTK names them: the deepest senses both senses hang
+  from, sorted by id, and the fewest steps a way up from one sense and down to the other takes, or
+  `nil` where the two share no ancestor. A sense inside a cycle of hypernym pointers answers no
+  lowest common hypernym, as NLTK does, and its distance never raises.
 - `Words::Synset#hypernym_paths`, `#min_depth` and `#max_depth` climb the hypernym tree, named as NLTK
   names them: every path from a root of the tree down to the sense, and the fewest and the most steps
   from a root down to it. A climb that meets a sense it has already met, which is what `restrain` and
