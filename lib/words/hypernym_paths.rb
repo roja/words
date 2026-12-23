@@ -1,11 +1,15 @@
 # frozen_string_literal: true
 
+# local includes
+require_relative "relation"
+
 module Words
 
   # The climb from a sense up the hypernym tree it hangs from: every path from a root of that tree
-  # down to the sense, and how few and how many steps the climb to a root takes. A climb steps through
-  # the senses a sense's `@` pointers name, followed by the ones its `@i` pointers name, each in the
-  # order the data line writes them, which is the order NLTK climbs in.
+  # down to the sense, how few and how many steps the climb to a root takes, the roots themselves,
+  # and the closure of any relation. A climb steps through the senses a sense's `@` pointers name,
+  # followed by the ones its `@i` pointers name, each in the order the data line writes them, which
+  # is the order NLTK climbs in.
   #
   # Hypernym pointers may hold a cycle, and Princeton WordNet 3.0's hold one around `restrain` and
   # `inhibit`: sixty verb senses climb into it. A sense inside a cycle hangs from no root, so the
@@ -167,6 +171,98 @@ module Words
 
       end
 
+      # The roots of a sense's hypernym tree, found by walking up from it with a stack. A sense is
+      # skipped when it has already been seen, and is a root when it has no parent; otherwise its
+      # parents are stacked in the order the data line writes them, so the last is stepped through
+      # first. A sense inside a cycle of hypernym pointers reaches no root, since the walk never
+      # leaves the cycle and every sense it meets has been seen, and answers no root at all.
+      #
+      # @param [Synset] synset The sense whose roots are wanted.
+      # @return [Array<Synset>] The roots, in the order the walk finds them.
+      def roots_of(synset)
+
+        roots = []
+        seen = {}
+        climb([synset], seen, roots)
+        roots
+
+      end
+
+      # Every sense reachable from one sense by following pointers of one relation type, each
+      # once, nearest first, and never the sense itself. A breadth-first walk takes senses from
+      # the front of a queue and queues the destinations of the pointers it has not yet visited, so
+      # a cycle is simply not followed.
+      #
+      # @param [Synset] synset The sense walked from.
+      # @param [Symbol] type The relation type, such as :hypernym.
+      # @return [Array<Synset>] The senses reached, nearest first.
+      def closure_of(synset, type)
+
+        reached = []
+        visited = { synset.synset_id => true }
+        drain(synset.relations(type).map(&:destination), type, visited, reached)
+        reached
+
+      end
+
+      # Steps the stack of a root walk until it is empty: a sense already seen is skipped, a sense
+      # with no parent is a root, and any other sense's parents are stacked in the order the data
+      # line writes them.
+      #
+      # @param [Array<Synset>] stack The senses still to step through.
+      # @param [Hash{String => true}] seen The ids of the senses already stepped through.
+      # @param [Array<Synset>] roots The roots found so far.
+      def climb(stack, seen, roots)
+
+        until stack.empty?
+          each = stack.pop
+          next if seen[each.synset_id]
+
+          seen[each.synset_id] = true
+          parents = parents_of(each)
+          parents.empty? ? roots << each : stack.concat(parents)
+        end
+
+      end
+
+      # Steps the queue of a closure walk until it is empty: a sense already visited is skipped, any
+      # other is reached, and the destinations of its pointers that are not yet visited are queued.
+      #
+      # @param [Array<Synset>] queue The senses still to step through, nearest first.
+      # @param [Symbol] type The relation type followed.
+      # @param [Hash{String => true}] visited The ids of the senses already reached.
+      # @param [Array<Synset>] reached The senses reached so far.
+      def drain(queue, type, visited, reached)
+
+        until queue.empty?
+          each = queue.shift
+          next if visited[each.synset_id]
+
+          visited[each.synset_id] = true
+          reached << each
+          queue.concat(each.relations(type).map(&:destination).reject { |dest| visited[dest.synset_id] })
+        end
+
+      end
+
+      # The relation type a closure follows, by the name a caller gives it, which is the name a
+      # call to `relations` accepts. The symbol a data file writes the type with is accepted too.
+      #
+      # @param [Symbol, String] type The relation type asked for.
+      # @return [Symbol] The type.
+      # @raise [ArgumentError] If the dictionary has no relation of that name.
+      def relation_type_of(type)
+
+        if Relation::SYMBOL_TO_RELATION.include?(type.to_sym)
+          type.to_sym
+        elsif Relation::RELATION_TO_SYMBOL.include?(type.to_s)
+          Relation::RELATION_TO_SYMBOL[type.to_s]
+        else
+          raise ArgumentError, "no relation is named #{type.to_sym.inspect}"
+        end
+
+      end
+
       # The senses a climb from one sense steps through: the targets of its hypernym pointers, then
       # the targets of its instance hypernym pointers, each in the order the data line writes them.
       #
@@ -297,6 +393,31 @@ module Words
 
       distance = HypernymPaths.distance_between(self, other)
       distance.nil? ? nil : 1.0 / (distance + 1)
+
+    end
+
+    # The roots of the hypernym tree this sense hangs from, as senses. A sense that hangs from
+    # nothing is its own root, and a verb can hang from more than one. A sense inside a cycle of
+    # hypernym pointers reaches no root and answers none, since no root of it is reached.
+    #
+    # @return [Array<Synset>] The roots, in the order the walk finds them.
+    def root_hypernyms
+
+      HypernymPaths.roots_of(self)
+
+    end
+
+    # Every sense reachable from this sense by following one relation, each once, nearest first,
+    # and this sense never. The walk is over the relation a caller names, as `relations` accepts
+    # one: `closure(:hypernym)` follows `@` pointers only, so an instance answers none, and
+    # `closure(:instance_hypernym)` follows `@i` pointers. A cycle is simply not followed.
+    #
+    # @param [Symbol, String] type The relation type, such as :hypernym.
+    # @return [Array<Synset>] The senses reached, nearest first.
+    # @raise [ArgumentError] If the dictionary has no relation of that name.
+    def closure(type)
+
+      HypernymPaths.closure_of(self, HypernymPaths.relation_type_of(type))
 
     end
 

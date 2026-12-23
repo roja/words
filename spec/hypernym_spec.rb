@@ -108,6 +108,49 @@ RSpec.describe "a climb up the hypernym tree" do
       expect(satallite.min_depth).to eq 0
       expect(satallite.max_depth).to eq 0
     end
+
+    it "answers the roots a sense climbs to, and the closure of its hypernym pointers" do
+      dog = words.synset("n02084071")
+
+      expect(dog.root_hypernyms.map(&:synset_id)).to eq %w[n00001740]
+      expect(dog.closure(:hypernym).map(&:synset_id)).to eq %w[n02083346 n01317541 n02075296 n00015388
+                                                               n01886756 n00004475 n01861778 n00004258
+                                                               n01471682 n00003553 n01466257 n00002684
+                                                               n00001930 n00001740]
+    end
+
+    it "answers the sense itself as the one root of a sense that hangs from nothing, and no closure" do
+      entity = words.synset("n00001740")
+
+      expect(entity.root_hypernyms.map(&:synset_id)).to eq %w[n00001740]
+      expect(entity.closure(:hypernym)).to eq []
+    end
+
+    it "answers the closure of a verb's hypernym pointers nearest first" do
+      chase = words.synset("v02001858")
+
+      expect(chase.root_hypernyms.map(&:synset_id)).to eq %w[v01835496]
+      expect(chase.closure(:hypernym).map(&:synset_id)).to eq %w[v02000868 v01835496]
+    end
+
+    it "answers a satellite adjective as its own root, and no closure" do
+      satallite = words.synset("a02074929")
+
+      expect(satallite.root_hypernyms.map(&:synset_id)).to eq %w[a02074929]
+      expect(satallite.closure(:hypernym)).to eq []
+    end
+
+    it "answers senses as the paths and the depths do" do
+      dog = words.synset("n02084071")
+
+      expect(dog.root_hypernyms).to all(be_a(Words::Synset))
+      expect(dog.closure(:hypernym)).to all(be_a(Words::Synset))
+    end
+
+    it "raises ArgumentError naming a relation the dictionary has no name for" do
+      expect { words.synset("n02084071").closure(:no_such_relation) }
+        .to raise_error(ArgumentError, /no relation is named :no_such_relation/)
+    end
   end
 
   describe "over a dictionary whose hypernym pointers hold a cycle" do
@@ -145,6 +188,22 @@ RSpec.describe "a climb up the hypernym tree" do
         expect(synset.lowest_common_hypernyms(synset)).to eq []
         expect(synset.shortest_path_distance(synset)).to eq 0
       end
+    end
+
+    # Neither of the pair hangs from a root, since each names the other, so the roots are none. The
+    # closure stops when it meets the sense it started from, and answers the other of the pair.
+    it "answers the other sense as the closure of either, and no root, without raising" do
+      [CyclicDictionary::FIRST_ID, CyclicDictionary.second_id].each do |id|
+        synset = words.synset(id)
+
+        expect(synset.closure(:hypernym).map(&:synset_id)).to eq [other_of(id)]
+        expect(synset.root_hypernyms).to eq []
+      end
+    end
+
+    # The id of the sense the other of a pair points at.
+    def other_of(id)
+      id == CyclicDictionary::FIRST_ID ? CyclicDictionary.second_id : CyclicDictionary::FIRST_ID
     end
   end
 
@@ -193,6 +252,25 @@ RSpec.describe "a climb up the hypernym tree" do
     it "answers no lowest common hypernym for a sense inside a cycle" do
       expect(words.synset("v02422663").lowest_common_hypernyms(words.synset("v02423762"))).to eq []
     end
+
+    # Jack London is an instance, and his parent is named with `@i`, so the hypernym closure stops
+    # at him and the instance hypernym closure climbs through the class he is an instance of.
+    it "answers the closure of an instance's hypernym and instance hypernym pointers" do
+      london = words.synset("n11137748")
+
+      expect(london.closure(:hypernym)).to eq []
+      expect(london.closure(:instance_hypernym).map(&:synset_id)).to eq %w[n10794014]
+    end
+
+    # `restrain` and `inhibit` name each other, so the closure follows the loop once and the roots,
+    # which never leave it, are none.
+    it "answers the closure of a cycle and no root, without raising" do
+      restrain = words.synset("v02422663")
+
+      expect(restrain.closure(:hypernym).map(&:synset_id)).to eq %w[v02423762]
+      expect(restrain.root_hypernyms).to eq []
+      expect(words.synset("v00004492").closure(:hypernym).map(&:synset_id)).to eq %w[v02422663 v02423762]
+    end
   end
 
   describe "over Open English WordNet 2025", :slow do
@@ -228,6 +306,13 @@ RSpec.describe "a climb up the hypernym tree" do
     it "answers the lowest common hypernym of a dog and a cat" do
       expect(words.synset("n01686848").lowest_common_hypernyms(words.synset("n01721969")).map(&:synset_id))
         .to eq %w[n01681586]
+    end
+
+    it "answers the closure of a dog's hypernym pointers, and its root" do
+      dog = words.synset("n01686848")
+
+      expect(dog.closure(:hypernym).map(&:synset_id).size).to eq 15
+      expect(dog.root_hypernyms.map(&:synset_id)).to eq %w[n00001740]
     end
   end
 end
