@@ -147,6 +147,25 @@ module Words
 
     end
 
+    # Locates a synset by its sense key, without looking a word up first. The key is the name
+    # WordNet gives a sense, and it survives from one edition to the next, where a synset id names
+    # a byte offset in one edition's data file. The sense answers the lemma the key names.
+    #
+    # @param [String] sense_key The sense key, such as "mouse%1:05:00::", in any case.
+    # @return [Synset, nil] The synset, or nil when the dictionary holds no sense key of that name.
+    # @raise [NoWordnetConnection] If there is currently no wordnet connection.
+    # @raise [BadWordnetDataset] If the dictionary ships no sense index.
+    def sense(sense_key)
+
+      raise NoWordnetConnection, NOT_CONNECTED unless connected?
+      synset_hash = @wordnet_connection.sense(sense_key)
+      return nil if synset_hash.nil?
+
+      Synset.new(synset_hash["synset_id"], @wordnet_connection, nil, synset_hash,
+                 lemma: SenseIndex.lemma_in_key(sense_key))
+
+    end
+
     # Locates a synset by its id, without looking a word up first.
     #
     # An id names a byte offset in one edition's data file, and the same id names another synset, or

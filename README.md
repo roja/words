@@ -128,6 +128,19 @@ ruby -rwords -e 'puts Words::Wordnet.new.find("mouse").frequency'
 14
 ```
 
+- A sense by its sense key, which is the name the tagged corpora keep: it goes on naming the same sense
+  from one edition to the next, where a synset id names a byte offset in one edition's file. A key the
+  dictionary doesn't hold answers `nil`.
+
+```sh
+ruby -rwords -e 'w = Words::Wordnet.new; s = w.sense("mouse%1:05:00::"); puts s.synset_id, s.lemma'
+```
+
+```text
+n02330245
+mouse
+```
+
 You can also point it at a dictionary you already have, and it works out which edition it is:
 `Words::Wordnet.new(:pure, "/usr/share/wordnet")`. There are more examples in [examples.rb](examples.rb).
 

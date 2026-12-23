@@ -50,11 +50,14 @@ module Words
     #   reached by its id.
     # @param [Hash, nil] synset_hash The synset as the connection already read it, when it has
     #   been read, so that reaching a synset by its id reads its line once.
-    def initialize(synset_id, wordnet_connection, homographs, synset_hash = nil)
+    # @param [String, nil] lemma The lemma the key it was reached by names, when it was reached by
+    #   its sense key rather than by a word.
+    def initialize(synset_id, wordnet_connection, homographs, synset_hash = nil, lemma: nil)
 
       @wordnet_connection = wordnet_connection
       @synset_hash = synset_hash || wordnet_connection.synset(synset_id)
       @homographs = homographs
+      @lemma = lemma
 
     end
 
@@ -253,14 +256,16 @@ module Words
     end
 
     # The base form this sense was found under, in the part of speech the sense belongs to: a word
-    # can come from a different base form in one part of speech than in another.
+    # can come from a different base form in one part of speech than in another. A sense reached by
+    # its sense key answers the lemma that key names, which is the one it was reached by.
     #
     # @return [String, nil] The base form, or nil when the sense was reached by its id.
     def lemma
 
+      return @lemma unless @lemma.nil?
       return nil if @homographs.nil?
 
-      @homographs.lemma(synset_id[0])
+      @lemma = @homographs.lemma(synset_id[0])
 
     end
 

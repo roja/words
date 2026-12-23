@@ -153,6 +153,27 @@ module Words
 
     end
 
+    # The synset a sense key names, which is the synset of the line of `index.sense` written with
+    # that key. A key survives from one edition to the next, where a synset id names a byte offset
+    # in one edition's data file.
+    #
+    # @param [String] sense_key The sense key, such as "mouse%1:05:00::", in any case.
+    # @return [Hash, nil] The synset's id, lexicographer's file, part of speech, words, relations
+    #   and gloss, or nil when the dictionary's sense index holds no line for the key.
+    # @raise [NoWordnetConnection] If there is currently no wordnet connection.
+    # @raise [BadWordnetDataset] If the dictionary ships no sense index.
+    def sense(sense_key)
+
+      unless connected?
+        raise NoWordnetConnection,
+              Words::NOT_CONNECTED
+      end
+
+      synset_id = @senses.sense_of(sense_key)
+      synset(synset_id) unless synset_id.nil?
+
+    end
+
     # Whether the dictionary this connection reads ships a sense index. A dictionary without one
     # names its senses nowhere, and answers no sense key and no frequency.
     #

@@ -63,9 +63,11 @@ Style/NumericLiterals:
 # so the length they need is allowed rather than the reading split across files: the lexicographer's
 # file table is the one part big enough to live on its own, and it does. A class that keeps the
 # spelling a call had until 1.0, and says what that call is called now, carries a few lines more
-# than the reading it does, which is why the allowance is a little over what the reading takes.
+# than the reading it does, which is why the allowance is a little over what the reading takes. A
+# connector answers a sense by its key as well as by its id, which is a look in the sense index
+# beside the read of a data file, and a handful of lines more.
 Metrics/ClassLength:
-  Max: 150
+  Max: 160
 
 # The comparison against another reader holds the one shape the recorder writes and the reading of
 # it, in six blocks: the senses, the lemmas, the forms, the counts, the frequencies and the relations.

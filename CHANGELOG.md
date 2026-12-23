@@ -9,6 +9,15 @@ The changes a user of the gem sees. The released version is the one in `lib/word
   notice naming a later year is refused rather than labelled with the year this version reads. A
   pin names the new release as `oewn-2026`. The 2023, 2024 and 2025 releases go on printing 2023 in
   their notices and go on being read as 2025.
+- `Words::Wordnet#sense` reads a sense key back to the sense it names, which no call could do before
+  although `Synset#sense_keys` wrote them: `sense("mouse%1:05:00::")` answers the synset that
+  `index.sense` names for the key. A key is read in lower case and in either of the two spellings an
+  edition writes one in, which is what Open English WordNet 2025 needs, since its export writes a
+  lemma's hyphens doubled and its escaped characters where the gem writes both plainly. A key the
+  dictionary holds no line for answers `nil`, and a dictionary that ships no `index.sense` is
+  refused by the name of the file it is missing. A key whose lemma holds a character outside ASCII,
+  which Open English WordNet writes in the lemma as it is, is found as its own bytes, so every key
+  the index writes is read back.
 - Two threads of one program can ask one dictionary for a sense at the same time. The copy each keeps
   outside the gem was written under a name the whole process shared, so the second writer deleted the
   first's file: a program that asked from several threads could be answered with `Errno::ENOENT` and
