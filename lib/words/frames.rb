@@ -7,6 +7,46 @@ module Words
   # is zero where the frame belongs to every lemma of the sense.
   module Frames
 
+    # WordNet's table of sentence frames, numbered from one: the sentence each frame number stands
+    # for, with `----s` where the verb goes. The dictionary's files name frames by number only.
+    FRAME_SENTENCES = [
+      "Something ----s",
+      "Somebody ----s",
+      "It is ----ing",
+      "Something is ----ing PP",
+      "Something ----s something Adjective/Noun",
+      "Something ----s Adjective/Noun",
+      "Somebody ----s Adjective",
+      "Somebody ----s something",
+      "Somebody ----s somebody",
+      "Something ----s somebody",
+      "Something ----s something",
+      "Something ----s to somebody",
+      "Somebody ----s on something",
+      "Somebody ----s somebody something",
+      "Somebody ----s something to somebody",
+      "Somebody ----s something from somebody",
+      "Somebody ----s somebody with something",
+      "Somebody ----s somebody of something",
+      "Somebody ----s something on somebody",
+      "Somebody ----s somebody PP",
+      "Somebody ----s something PP",
+      "Somebody ----s PP",
+      "Somebody's (body part) ----s",
+      "Somebody ----s somebody to INFINITIVE",
+      "Somebody ----s somebody INFINITIVE",
+      "Somebody ----s that CLAUSE",
+      "Somebody ----s to somebody",
+      "Somebody ----s to INFINITIVE",
+      "Somebody ----s whether INFINITIVE",
+      "Somebody ----s somebody into V-ing something",
+      "Somebody ----s something with something",
+      "Somebody ----s INFINITIVE",
+      "Somebody ----s VERB-ing",
+      "It ----s that CLAUSE",
+      "Something ----s INFINITIVE"
+    ].freeze
+
     # The frames a data line names, in the order it writes them.
     #
     # @param [String, nil] line The line of the data file, or nil for a synset the dictionary holds
@@ -41,6 +81,16 @@ module Words
       return [] unless synset.synset_type == :verb
 
       frames.filter_map { |number, word_number| number if word_number.zero? || word_number == place }
+
+    end
+
+    # The sentence of each frame number, in the order the numbers are given.
+    #
+    # @param [Array<Integer>, nil] ids The frame numbers, or nil where the sense holds no such lemma.
+    # @return [Array<String>, nil] The sentences, or nil for nil.
+    def self.sentences(ids)
+
+      ids&.filter_map { |number| FRAME_SENTENCES[number - 1] }
 
     end
 

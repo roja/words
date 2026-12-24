@@ -171,6 +171,19 @@ ruby -rwords -e 'w = Words::Wordnet.new; d = w.find("dog").nouns.first; c = w.fi
 2.0281482472922856
 ```
 
+- The sentence frames a verb takes: each as WordNet writes it, with `----s` where the verb goes, so
+  the caller inflects it. A sense with no frames answers an empty list.
+
+```sh
+ruby -rwords -e 'puts Words::Wordnet.new.find("chase").verbs.first.frames'
+```
+
+```text
+Somebody ----s something
+Somebody ----s somebody
+Something ----s somebody
+```
+
 - The whole dictionary without knowing the words first: every sense of a part of speech, read from its
   data file, or every lemma of its index. With no part of speech, the four are walked in turn.
 

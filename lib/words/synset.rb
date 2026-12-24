@@ -271,7 +271,20 @@ module Words
     #   A sense that is not a verb takes no frames, with or without a lemma it holds.
     def frame_ids(lemma = nil)
 
-      Frames.ids(self, frames, lemma)
+      Frames.ids(self, line_frames, lemma)
+
+    end
+
+    # The sentence frames a verb sense takes, as WordNet writes them: the sentence each frame number
+    # stands for, with `----s` left in place of the verb for a caller to inflect.
+    #
+    # @param [String, nil] lemma The lemma wanted, in any case and with spaces for underscores, or
+    #   nil for the frames the whole sense takes.
+    # @return [Array<String>, nil] The sentences, or nil when the sense holds no such lemma.
+    #   A sense that is not a verb takes no frames, with or without a lemma it holds.
+    def frames(lemma = nil)
+
+      Frames.sentences(frame_ids(lemma))
 
     end
 
@@ -416,9 +429,9 @@ module Words
 
     # The frames the data line names, as the number of each and the place of the lemma it belongs
     # to, read from the dictionary the first time a frame is asked for.
-    def frames
+    def line_frames
 
-      @frames ||= @wordnet_connection.frames(synset_id) || []
+      @line_frames ||= @wordnet_connection.frames(synset_id) || []
 
     end
 

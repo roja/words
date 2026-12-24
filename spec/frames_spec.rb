@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# The sentence frames a verb takes, as its data line numbers them: the frame numbers the whole sense
-# takes, and those one of its lemmas takes alone. The sentence each number stands for is in WordNet's
-# table of frames rather than in the dictionary's files, so a sense answers numbers here.
+# The sentence frames a verb takes: the frame numbers the whole sense takes, and those one of its
+# lemmas takes alone, then the sentence each number stands for, which is WordNet's own table rather
+# than the dictionary's files.
 RSpec.describe "the sentence frames of a verb" do
   let(:fixture) { PaddedDictionary.for_fixture }
   let(:words) { Words::Wordnet.new(:pure, fixture) }
@@ -30,6 +30,12 @@ RSpec.describe "the sentence frames of a verb" do
   end
 
   describe "on the fixture dictionary" do
+    it "holds WordNet's table of thirty-five frames, numbered from one" do
+      expect(Words::Frames::FRAME_SENTENCES.length).to eq 35
+      expect(Words::Frames::FRAME_SENTENCES.first).to eq "Something ----s"
+      expect(Words::Frames::FRAME_SENTENCES.last).to eq "Something ----s INFINITIVE"
+    end
+
     it "answers the frames the whole sense takes, in the order the line writes them" do
       chase = words.synset("v02001858")
 
@@ -66,6 +72,21 @@ RSpec.describe "the sentence frames of a verb" do
 
       expect(dog.frame_ids).to eq []
       expect(dog.frame_ids("dog")).to eq []
+      expect(dog.frames).to eq []
+      expect(dog.frames("dog")).to eq []
+    end
+
+    # The sentence each frame number stands for is WordNet's own, with `----s` left in place of
+    # the verb for a caller to inflect.
+    it "answers the sentences the frame numbers stand for" do
+      expect(words.synset("v02001858").frames)
+        .to eq ["Somebody ----s something", "Somebody ----s somebody", "Something ----s somebody"]
+      expect(words.synset("v01212115").frames).to eq ["Somebody ----s"]
+      expect(words.synset("v01911888").frames("mouse")).to eq ["Somebody ----s PP"]
+    end
+
+    it "answers nil sentences for a lemma the sense does not hold" do
+      expect(words.synset("v02001858").frames("nonexistent")).to be_nil
     end
 
     # A verb line writes the frame's lemma as a hexadecimal place, counting from one, so `0a` names

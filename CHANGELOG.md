@@ -45,6 +45,10 @@ The changes a user of the gem sees. The released version is the one in `lib/word
   from, sorted by id, and the fewest steps a way up from one sense and down to the other takes, or
   `nil` where the two share no ancestor. A sense inside a cycle of hypernym pointers answers no
   lowest common hypernym, as NLTK does, and its distance never raises.
+- `Words::Synset#frames` answers those same frames as WordNet writes them, with `----s` where the
+  verb goes so the caller inflects it: `frames` gives the sentences of the whole sense and
+  `frames(lemma)` those and the ones that lemma takes alone. A lemma the sense does not hold answers
+  `nil`, and a sense that is not a verb answers `[]`.
 - `Words::Synset#frame_ids` answers the sentence frames a verb's data line names, by number, as
   NLTK reads them: `frame_ids` gives the frames the whole sense takes, and `frame_ids(lemma)` gives
   those and the ones that lemma takes alone, both in the order the line writes them. A lemma the
