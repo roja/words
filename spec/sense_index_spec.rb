@@ -368,6 +368,69 @@ RSpec.describe Words::SenseIndex do
       end
     end
 
+    # A key the index does not hold used to make every process read the whole of `index.sense` to
+    # learn whether the index is in key order. The table is built from that file, so it records the
+    # order while it is built: a missing key is answered from the copy without reading the lines.
+    it "answers a key the index does not hold without reading the lines of the index" do
+      dir = Dir.mktmpdir("words-sense-in-order")
+      (@temporary ||= []) << dir
+      # Sixteen senses, in key order: a smaller copy is sampled at no position at all, and so never
+      # kept.
+      lines = Array.new(16) do |n|
+        "sense#{n}%1:06:00:: #{format('%08d', 23_302_45 + n)} 1 1\n"
+      end
+      File.write(File.join(dir, "index.sense"), lines.join)
+
+      with_cache_dir do
+        expect(described_class.open(dir).sense_of("sense3%1:06:00::")).to eq "n02330248"
+
+        starting_again
+        reopened = described_class.open(dir)
+        allow(File).to receive(:foreach).and_call_original
+
+        expect(reopened.sense_of("nonexistent%1:06:00::")).to be_nil
+        expect(File).not_to have_received(:foreach).with(File.join(dir, "index.sense"))
+      end
+    end
+
+    # An index out of key order is read through rather than searched, and the order is known from the
+    # copy, so a key such an index holds is answered without reading the file again.
+    it "answers a key an index out of key order holds, from the copy it kept" do
+      dir = Dir.mktmpdir("words-sense-unordered")
+      (@temporary ||= []) << dir
+      lines = Array.new(16) do |n|
+        "sense#{n}%1:06:00:: #{format('%08d', 23_302_45 + n)} 1 1\n"
+      end
+      File.write(File.join(dir, "index.sense"), lines.reverse.join)
+
+      with_cache_dir do
+        expect(described_class.open(dir).sense_of("sense3%1:06:00::")).to eq "n02330248"
+
+        starting_again
+        expect(described_class.open(dir).sense_of("sense3%1:06:00::")).to eq "n02330248"
+      end
+    end
+
+    # The magic says which layout a copy is written in, so a copy from before the order was recorded
+    # is built again rather than trusted.
+    it "names the layout it writes, so a copy from before it is rebuilt" do
+      expect(Words::SenseTable::MAGIC).to eq "words-sense-3\n"
+    end
+
+    it "builds the table again when the copy was written before the order was recorded" do
+      dir = dictionary_of_its_own
+
+      with_cache_dir do |cache|
+        expect(described_class.open(dir).senses("n02330245")).to eq mouse
+        kept = File.join(cache, Dir.children(cache).first)
+        File.binwrite(kept, File.binread(kept).sub(Words::SenseTable::MAGIC, "words-sense-2\n"))
+
+        starting_again
+        expect(described_class.open(dir).senses("n02330245")).to eq mouse
+        expect(File.binread(kept)).to start_with(Words::SenseTable::MAGIC)
+      end
+    end
+
     # A program that keeps no cache of its own still reads the table, and reads the whole index for it.
     it "answers without keeping a copy when WORDS_CACHE_DIR is empty" do
       dir = dictionary_of_its_own

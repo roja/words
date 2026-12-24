@@ -20,7 +20,7 @@ module Words
   class SenseTable
 
     # What a copy begins with. Change it with the layout, so that older copies are built again.
-    MAGIC = "words-sense-2\n"
+    MAGIC = "words-sense-3\n"
     # The index a copy is built from, which the digest names by its size and time. The `cntlist` its
     # counts are filled from is not here: that one is named by its content, since a rebuild can leave
     # its size and its time where they were (#fingerprint).
@@ -59,10 +59,11 @@ module Words
         return nil unless data.start_with?(MAGIC)
 
         cursor = Cursor.new(data, MAGIC.bytesize)
-        samples, at = checked_samples(cursor, directory)
-        return nil unless samples
+        header = checked_header(cursor, directory)
+        return nil unless header
 
-        new(directory, data.byteslice(at..).to_s)
+        _samples, at, ordered = header
+        new(directory, data.byteslice(at..).to_s, ordered: ordered)
       rescue SystemCallError, IOError
         nil
       end
@@ -73,8 +74,8 @@ module Words
       # @param [String, nil] path The file to keep a copy in, or nil to keep none.
       # @return [SenseTable] The table.
       def build(directory, path = nil)
-        records, samples = Builder.new(directory).records
-        new(directory, records).tap { |table| table.keep(path, samples) }
+        records, samples, ordered = Builder.new(directory).records
+        new(directory, records, ordered: ordered).tap { |table| table.keep(path, samples) }
       end
 
       # A digest of the files a copy's counts are read from: the index it is built from, by its name,
@@ -143,14 +144,18 @@ module Words
         checksum
       end
 
-      # The samples a copy was written with, and where its records begin, or nil where the copy no
-      # longer describes the files it was built from: the digest of those files is not the one it
-      # was written with, or a position it samples no longer lands on the line it read.
-      def checked_samples(cursor, directory)
+      # The header a copy was written with, or nil where the copy no longer describes the files it
+      # was built from: the digest of those files is not the one it was written with, or a position
+      # it samples no longer lands on the line it read.
+      #
+      # @return [Array(Array, Integer, true, false), nil] The samples, where the records begin, and
+      #   whether the index was in key order.
+      def checked_header(cursor, directory)
         return nil unless cursor.bytes(cursor.number) == fingerprint(directory)
 
+        ordered = cursor.bytes(1) == "1"
         samples = Array.new(cursor.number) { read_sample(cursor) }
-        fits?(directory, samples) ? [samples, cursor.at] : nil
+        fits?(directory, samples) ? [samples, cursor.at, ordered] : nil
       end
 
       # One sample: the position of a line, and the key that line begins with.
@@ -222,32 +227,52 @@ module Words
         @path = File.join(directory, "index.sense")
       end
 
-      # The records of the dictionary, packed and sorted, and a sample of the lines they came from.
+      # Whether the file was read in key order, as the scan that builds the records saw it.
       #
-      # @return [Array(String, Array<Array>)] The records, and the samples a check of them reads.
-      def records
-        return ["", []] unless File.exist?(@path)
+      # @return [true, false] Whether every line's key was at or above the one before it.
+      attr_reader :ordered
 
-        records = packed_all.sort!
-        [records.join, sample_of(records)]
+      # The records of the dictionary, packed and sorted, a sample of the lines they came from, and
+      # whether the file is written in key order.
+      #
+      # @return [Array(String, Array<Array>, true, false)] The records, the samples a check of them
+      #   reads, and the order of the keys.
+      def records
+        return ["", [], true] unless File.exist?(@path)
+
+        packed = packed_all.sort!
+        [packed.join, sample_of(packed), ordered]
       end
 
       private
 
-      # Every line of the index as a record, in the order the file holds them.
+      # Every line of the index as a record, in the order the file holds them, noting whether the
+      # keys come in order as the file is read.
       def packed_all
         counts = counts_in
         position = 0
+        @previous_key = ""
+        @ordered = true
         File.foreach(@path, mode: "rb").filter_map do |line|
-          record = packed(line, position, counts)
-          position += line.bytesize
-          record
+          fields = line.split(" ")
+          note_order(fields.first) if fields.size >= 2
+          packed(fields, position, counts).tap { position += line.bytesize }
         end
       end
 
-      # One line of the index as a record, or nil for a line that is not a sense.
-      def packed(line, position, counts)
-        key, offset, number, count = line.split(" ")
+      # Notes that the index is out of key order, when a line is written with a key below the one
+      # before it, and keeps the key for the line after to compare with.
+      def note_order(key)
+        return if key.nil?
+
+        @ordered = false if key < @previous_key
+        @previous_key = key
+      end
+
+      # One line of the index, as the fields it was split into, as a record, or nil for a line that
+      # is not a sense.
+      def packed(fields, position, counts)
+        key, offset, number, count = fields
         return nil if key.nil? || offset.nil?
 
         letter = SenseIndex::LETTER_OF[SenseIndex.pos_of(key)]
@@ -295,9 +320,21 @@ module Words
 
     # @param [String] directory The directory holding the dictionary's data files.
     # @param [String] data The records, sorted, each of SenseTable::WIDTH bytes.
-    def initialize(directory, data)
+    def initialize(directory, data, ordered: true)
       @directory = directory
       @data = data
+      @ordered = ordered
+    end
+
+    # Whether the `index.sense` this table was built from is written in key order. A key the table
+    # does not hold is answered nil by a search of an index in order, and only an index out of
+    # order is read through to find it. An index that is not in order, which an extract of a
+    # dictionary can be, is remembered here so that the question is answered without reading the
+    # file again.
+    #
+    # @return [true, false] Whether the index is in key order.
+    def ordered?
+      @ordered
     end
 
     # How many senses the table holds.
@@ -379,11 +416,13 @@ module Words
       end
     end
 
-    # The samples as the bytes of a copy: the digest of the files its counts were read from, how many
-    # samples follow, and then a position and the key the line there begins with, for each.
+    # The header as the bytes of a copy: the digest of the files its counts were read from, whether
+    # the index is written in key order, how many samples follow, and then a position and the key
+    # the line there begins with, for each.
     def header_of(samples)
       digest = self.class.fingerprint(@directory)
-      [digest.bytesize].pack("N") << digest << [samples.size].pack("N") <<
+      [digest.bytesize].pack("N") << digest << (@ordered ? "1" : "0") <<
+        [samples.size].pack("N") <<
         samples.map { |position, key| [position, key.bytesize, key].pack("NCa*") }.join
     end
 

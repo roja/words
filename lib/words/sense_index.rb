@@ -225,7 +225,7 @@ module Words
     #
     # @return [Keys] The lines.
     def keys
-      @keys ||= Keys.new(@directory)
+      @keys ||= Keys.new(@directory, table)
     end
 
     def index_path
@@ -270,12 +270,16 @@ module Words
     # the middle of a line reads on to the next one, and the line asked for costs as many steps as the
     # file has doublings. An index that is not in key order, which an extract of a dictionary can be,
     # is read through once and its lines remembered, so that a key it holds is never answered with nil.
+    # Whether the file is in key order is what the table built from it records, so a key the index does
+    # not hold is answered without reading the file through to find out.
     class Keys
 
       # @param [String] directory The directory holding the dictionary's data files.
-      def initialize(directory)
+      # @param [SenseTable] table The table built from that file, which records its key order.
+      def initialize(directory, table)
 
         @path = File.join(directory, "index.sense")
+        @table = table
 
       end
 
@@ -342,30 +346,14 @@ module Words
       end
 
       # Every line of an index that is not written in key order, by the key it is written with, or
-      # nil for an index in key order, which the search answers and a reading of it need not.
+      # nil for an index in key order, which the search answers and a reading of it need not. The
+      # order is the one the table was built with, so an index in order is known to be in order
+      # without reading the file again.
       def unordered
 
         return @unordered if defined?(@unordered)
 
-        @unordered = keys_in_order? ? nil : lines_by_key
-
-      end
-
-      # Whether the index is written in key order, which every edition's is and an extract of one
-      # need not be. A key is cut from its line rather than the line split into fields, since this
-      # is read only when a key the index does not hold is asked for, and a whole edition's index is
-      # a lot of lines to cut up.
-      def keys_in_order?
-
-        previous = ""
-        File.foreach(@path, mode: "rb").all? do |line|
-          key = key_of(line)
-          next true if key.nil?
-
-          keep = previous <= key
-          previous = key
-          keep
-        end
+        @unordered = @table.ordered? ? nil : lines_by_key
 
       end
 
@@ -376,15 +364,6 @@ module Words
           key, offset, = line.split(" ")
           lines[key] = [key, offset] unless key.nil? || offset.nil?
         end
-
-      end
-
-      # The key a line of the index is written with: what comes before the space that ends it, or
-      # nil for a line that holds no sense.
-      def key_of(line)
-
-        stop = line.index(" ")
-        stop && line[0, stop]
 
       end
 
