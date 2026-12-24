@@ -4,6 +4,13 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 
 ## Unreleased
 
+- A plain install of the `words-data-oewn` gem now reads Open English WordNet 2026, whose synset ids
+  differ from 2025's. Sense keys do not differ, so a program that stores sense keys is unaffected and
+  one that stores synset ids reads them from the edition it names. `WORDS_EDITION=oewn-2025` with
+  `words-data-oewn` 2025.1.0 installed keeps a program on 2025: a pin chooses among the installed data
+  gems, and a data gem whose version is not installed is passed over rather than read as another
+  edition. The short name `oewn` now names 2026, and a pin of an edition no installed dictionary
+  holds says which data gem version to install or which release to unpack.
 - `Words::Wordnet#each_synset` and `#each_lemma` walk the whole dictionary without knowing the words
   first: `each_synset(:verb)` yields every verb sense in the order of its data file, and
   `each_lemma(:noun)` every noun lemma of the index, with the underscores of a compound read as

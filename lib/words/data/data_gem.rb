@@ -12,7 +12,8 @@ module Words
 
       class << self
 
-        # The directory the gem keeps its edition in, or nil when the gem is not installed.
+        # The directory the newest installed version of the gem keeps its edition in, or nil when
+        # the gem is not installed.
         #
         # The gem is found through the gemspecs installed on this machine rather than through the set
         # of gems a program loaded: under Bundler that set is the bundle's, so a gem installed beside
@@ -21,12 +22,20 @@ module Words
         #
         # @return [String, nil] The directory, or nil when the gem is not installed.
         def directory
-          specifications.each do |specification|
-            path = File.join(specification.full_gem_path, "data")
-            return path if File.directory?(path)
-          end
+          directories.first
+        end
 
-          nil
+        # Every installed version's data directory, newest first, so that a search can read the one
+        # whose edition it was pinned to even when a newer version is installed beside it. A version
+        # whose data directory is not there is passed over, since a path that holds no dictionary is
+        # one a search would try and fail to read.
+        #
+        # @return [Array<String>] The directories.
+        def directories
+          specifications.filter_map do |specification|
+            path = File.join(specification.full_gem_path, "data")
+            path if File.directory?(path)
+          end
         end
 
         # The installed specifications of the gem, wherever this machine keeps gems, newest first.

@@ -68,11 +68,11 @@ RSpec.describe "the edition a notice names" do
     expect(Words::Edition.of(dictionary_carrying(notice_of(2023)))).to eq :oewn_2025
   end
 
-  # A program pins a release by its year. Open English WordNet's short name goes on naming the
-  # release the data gem carries, which is 2025.
+  # A program pins a release by its year. Open English WordNet's short name names the release the
+  # data gem carries, which is 2026.
   it "is pinned by the name oewn-2026" do
     expect(Words::Edition.named("oewn-2026")).to eq :oewn_2026
-    expect(Words::Edition.named("oewn")).to eq :oewn_2025
+    expect(Words::Edition.named("oewn")).to eq :oewn_2026
   end
 
   it "refuses a later year, and names it beside the editions this version reads" do

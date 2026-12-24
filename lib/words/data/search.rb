@@ -16,8 +16,10 @@ module Words
       class << self
 
         # Every directory a dictionary may have been placed in, for the search a dictionary path of
-        # :search makes: the one a user chose, then a data gem's edition, then the ones this version
-        # installs, then any other the user put there by hand.
+        # :search makes: the one a user chose, then the editions the installed data gems carry,
+        # newest version first, then the ones this version installs, then any other the user put
+        # there by hand. A pin considers all of them, so a pin of an older edition reads the data
+        # gem version that carries it even when a newer one is installed.
         #
         # @param [Symbol, nil] pinned The edition to keep, or nil for every directory.
         # @return [Array<String>] The directories, in the order they are tried.
@@ -95,11 +97,11 @@ module Words
 
         def candidates
           chosen = chosen_directory
-          packed = DataGem.directory
+          packed = DataGem.directories
           root = Data.home&.then { |path| File.join(path, "wordnet") }
-          return [chosen, packed].compact.uniq if root.nil?
+          return [chosen, *packed].compact.uniq if root.nil?
 
-          ([chosen, packed, root] + placed(root)).compact.uniq
+          ([chosen, *packed, root] + placed(root)).compact.uniq
         end
 
         # Every directory under the data directory that holds a dictionary: the releases this version

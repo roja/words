@@ -25,7 +25,8 @@ moved on, so this release brings it up to date: it reads the dictionaries in use
 
 ## Status
 
-Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet 2025 and 2026.
+Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet 2025 and 2026, and the
+`words-data-oewn` gem carries 2026.
 
 <!-- claims:start -->
 - **the same answers as WordNet's own tools, on every edition it reads**: It gives the same answers as NLTK's WordNet reader, the usual Python one, on every term we check, in both editions.

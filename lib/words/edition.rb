@@ -28,7 +28,7 @@ module Words
       "princeton-3.1" => :princeton_31,
       "oewn-2025" => :oewn_2025,
       "oewn-2026" => :oewn_2026,
-      "oewn" => :oewn_2025
+      "oewn" => :oewn_2026
     }.freeze
     # The year each Open English WordNet notice prints on the line that carries one, and the edition
     # that year names. The 2023, 2024 and 2025 releases all print "2023", so that year names the

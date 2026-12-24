@@ -45,23 +45,23 @@ RSpec.describe "the edition a lookup reads" do
 
   # A data gem installed beside the bundle: the gem's own directory holding an edition already
   # unpacked, and a gemspec naming it.
-  def data_gem_holding(directory)
+  def data_gem_holding(directory, version: "2025.1.0")
     root = Dir.mktmpdir("words-datagem")
-    packed = File.join(root, "gems", "#{Words::Data::DataGem::NAME}-2025.1.0", "data")
+    packed = File.join(root, "gems", "#{Words::Data::DataGem::NAME}-#{version}", "data")
     FileUtils.mkdir_p(packed)
     FileUtils.cp_r("#{directory}/.", packed)
-    write_data_gem_spec(root)
+    write_data_gem_spec(root, version)
     allow(Gem).to receive(:path).and_return([root])
     (@temporary ||= []) << root
     packed
   end
 
   # The gemspec a machine keeps for an installed gem, which is where a search finds one.
-  def write_data_gem_spec(root)
+  def write_data_gem_spec(root, version = "2025.1.0")
     name = Words::Data::DataGem::NAME
     FileUtils.mkdir_p(File.join(root, "specifications"))
-    File.write(File.join(root, "specifications", "#{name}-2025.1.0.gemspec"),
-               "Gem::Specification.new do |spec|\n  spec.name = \"#{name}\"\n  spec.version = \"2025.1.0\"\n" \
+    File.write(File.join(root, "specifications", "#{name}-#{version}.gemspec"),
+               "Gem::Specification.new do |spec|\n  spec.name = \"#{name}\"\n  spec.version = \"#{version}\"\n" \
                "  spec.summary = \"a dictionary\"\n  spec.authors = [\"Roja\"]\n  spec.files = []\nend\n")
   end
 
@@ -162,6 +162,101 @@ RSpec.describe "the edition a lookup reads" do
 
       expect(words.edition).to eq :oewn_2025
       expect(words.edition_name).to eq "Open English WordNet 2025"
+    ensure
+      words&.close!
+    end
+  end
+
+  describe "a machine with more than one data gem installed" do
+    # The version of the data gem moves with the edition it carries, so a machine that keeps last
+    # year's one installed beside this year's has both editions to read, and a pin picks.
+    let(:older) { dictionary_of("Open English WordNet 2025") }
+    let(:newer) { dictionary_of("Open English WordNet 2026") }
+
+    # Both versions installed beside the bundle, each keeping its own data directory.
+    def both_data_gems
+      root = Dir.mktmpdir("words-datagem")
+      (@temporary ||= []) << root
+      packed = { "2025.1.0" => older, "2026.1.0" => newer }.to_h do |version, directory|
+        [version, data_gem_in(root, directory, version)]
+      end
+      allow(Gem).to receive(:path).and_return([root])
+      packed
+    end
+
+    # One version of the gem under a gem home, unpacked, with the gemspec naming it.
+    def data_gem_in(root, directory, version)
+      path = File.join(root, "gems", "#{Words::Data::DataGem::NAME}-#{version}", "data")
+      FileUtils.mkdir_p(path)
+      FileUtils.cp_r("#{directory}/.", path)
+      write_data_gem_spec(root, version)
+      path
+    end
+
+    it "offers every installed data gem's directory, newest first" do
+      packed = both_data_gems
+
+      expect(Words::Data::DataGem.directories).to eq [packed["2026.1.0"], packed["2025.1.0"]]
+      expect(Words::Data::DataGem.directory).to eq packed["2026.1.0"]
+    end
+
+    it "reads the 2026 one when nothing is pinned" do
+      packed = both_data_gems
+
+      words = Words::Wordnet.new(:pure, :search)
+
+      expect(words.dictionary_path.to_s).to eq packed["2026.1.0"]
+      expect(words.edition).to eq :oewn_2026
+    ensure
+      words&.close!
+    end
+
+    it "reads the 2025 one when 2025 is pinned" do
+      packed = both_data_gems
+
+      words = Words::Wordnet.new(:pure, :search, edition: "oewn-2025")
+
+      expect(words.dictionary_path.to_s).to eq packed["2025.1.0"]
+      expect(words.edition).to eq :oewn_2025
+    ensure
+      words&.close!
+    end
+
+    it "reads the 2026 one when 2026 is pinned" do
+      packed = both_data_gems
+
+      words = Words::Wordnet.new(:pure, :search, edition: "oewn-2026")
+
+      expect(words.dictionary_path.to_s).to eq packed["2026.1.0"]
+      expect(words.edition).to eq :oewn_2026
+    ensure
+      words&.close!
+    end
+
+    # The newest data gem carries 2026, so a machine with only it installed has no 2025 to read and
+    # is told how to keep one rather than answered from another edition in silence.
+    it "says how to keep a 2025 copy when only 2026 is installed and 2025 is pinned" do
+      data_gem_holding(newer, version: "2026.1.0")
+
+      expect { Words::Wordnet.new(:pure, :search, edition: "oewn-2025") }
+        .to raise_error(Words::BadWordnetDataset,
+                        /Open English WordNet 2025.*words-data-oewn.*2025\.1\.0.*unpack/m)
+    end
+  end
+
+  describe "the oewn short name" do
+    it "names 2026, which is the edition the data gem now carries" do
+      expect(Words::Edition.named("oewn")).to eq :oewn_2026
+    end
+
+    it "pins 2026 when a program uses it" do
+      packed = data_gem_holding(dictionary_of("Open English WordNet 2026"), version: "2026.1.0")
+      ENV["WORDS_EDITION"] = "oewn"
+
+      words = Words::Wordnet.new(:pure, :search)
+
+      expect(words.dictionary_path.to_s).to eq packed
+      expect(words.edition).to eq :oewn_2026
     ensure
       words&.close!
     end

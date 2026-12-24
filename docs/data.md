@@ -9,8 +9,8 @@ one. This page says which editions it reads, where each comes from, and what its
 |---|---|---|
 | Princeton WordNet 3.0 | `princeton-3.0` | fetched by `words data install`, from `wordnetcode.princeton.edu` |
 | Princeton WordNet 3.1 | `princeton-3.1` | read where it lies: a copy of your own, named when you open it |
-| Open English WordNet 2025 | `oewn-2025` | the `words-data-oewn` gem, or a release you unpack yourself |
-| Open English WordNet 2026 | `oewn-2026` | a release you unpack yourself |
+| Open English WordNet 2025 | `oewn-2025` | a release you unpack yourself, or `words-data-oewn` 2025.1.0 |
+| Open English WordNet 2026 | `oewn-2026` | the `words-data-oewn` gem, or a release you unpack yourself |
 
 The edition is recognised from the notice WordNet prints at the head of its data files, and a
 dictionary whose notice names no edition this version reads is refused rather than guessed at. A
@@ -23,7 +23,7 @@ or none.
 1. the edition a program pins, with `WORDS_EDITION` or `Words::Wordnet.new(edition: ...)`;
 2. the dictionary your last `words data install` chose, which is a choice and is not taken away by
    installing anything else;
-3. a data gem's edition;
+3. the edition a data gem carries, newest installed version first;
 4. a dictionary the system installed.
 
 `words edition` prints the edition and the directory a lookup will read, before it reads anything.
@@ -44,9 +44,12 @@ Open English WordNet derives from Princeton WordNet under the WordNet licence, a
 it further under the [Creative Commons Attribution 4.0 International
 licence](https://creativecommons.org/licenses/by/4.0/). Credit both.
 
-The `words-data-oewn` gem carries the 2025 edition already unpacked, so a machine that installs it
+The `words-data-oewn` gem carries the 2026 edition already unpacked, so a machine that installs it
 needs no download and no zip reader: `gem install words-data-oewn` beside `gem install words` is the
-whole of that installation. The gem reads those files and redistributes none.
+whole of that installation. The gem reads those files and redistributes none. Its version moves with
+the edition it carries, so a machine may keep an older version installed beside a newer one: a pin
+chooses among the installed data gems, and `oewn-2025` reads the 2025.1.0 gem where that one is
+installed. Without a pin the newest installed version is read.
 
 ## The evocation data
 
@@ -71,4 +74,4 @@ archive that is not the one expected is refused rather than guessed at.
 - `WORDS_CACHE_DIR` names the directory a dictionary's lookup index is cached in, `~/.cache/words` by
   default. An empty value keeps no copy, and the index is read afresh each time.
 - `WORDS_EDITION` pins the edition a lookup reads: `princeton-3.0`, `princeton-3.1`, `oewn-2025` or
-  `oewn-2026`. `Words::Wordnet.new(edition: ...)` pins one object.
+  `oewn-2026`, and the short name `oewn` names 2026. `Words::Wordnet.new(edition: ...)` pins one object.

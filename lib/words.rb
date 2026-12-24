@@ -320,15 +320,38 @@ module Words
 
     # What a pinned edition that reads nothing installed says: which edition was wanted, and how to
     # install it, since falling back to another edition would be the silent switch the pin prevents.
+    # The advice names the data gem version that carries an Open English WordNet edition, since the
+    # newest one carries another edition, or the release a user can unpack and name.
     def self.pinned_not_installed_message(edition)
       wanted = Edition.name_of(edition)
-      fetched = Data::RELEASES.values.map { |release| "`words data install #{release.directory}`" }.join(", ")
 
       "no #{wanted} dictionary is installed, and that edition is pinned, so no other edition is " \
-        "read in its place. Install one with #{fetched}, or install the data gem with `gem install " \
-        "#{Data::DataGem::NAME}` for Open English WordNet, or unset WORDS_EDITION."
+        "read in its place. #{pinned_install_advice(edition)} Or unset WORDS_EDITION to read " \
+        "whichever edition is installed."
     end
     private_class_method :pinned_not_installed_message
+
+    # How to get a copy of a pinned edition that is not installed, in the words of the refusal. The
+    # data gem's version moves with the edition it carries, so keeping an older one is a version of
+    # its own rather than the gem as it stands.
+    PINNED_ADVICE = {
+      oewn_2025: "To keep a copy of 2025, install `words-data-oewn` version 2025.1.0 with `gem " \
+                 "install #{Data::DataGem::NAME} -v 2025.1.0`, or unpack the 2025 release yourself " \
+                 "and name the directory it is unpacked in.",
+      oewn_2026: "Install it with `gem install #{Data::DataGem::NAME}`, which carries 2026, or " \
+                 "unpack the 2026 release yourself and name the directory it is unpacked in.",
+      princeton_31: "Unpack a copy of Princeton WordNet 3.1 yourself and name the directory it is " \
+                    "unpacked in."
+    }.freeze
+
+    # How to get a copy of the pinned edition, in the words of the refusal.
+    def self.pinned_install_advice(edition)
+      PINNED_ADVICE.fetch(edition) do
+        "Install one with `words data install princeton-3.0`, or unpack a copy yourself and name " \
+          "the directory it is unpacked in."
+      end
+    end
+    private_class_method :pinned_install_advice
 
     private
 
