@@ -31,15 +31,24 @@ module Words
       "oewn" => :oewn_2026
     }.freeze
     # The year each Open English WordNet notice prints on the line that carries one, and the edition
-    # that year names. The 2023, 2024 and 2025 releases all print "2023", so that year names the
-    # release reported as 2025; a copy of it that prints its own year names the same release. A year
-    # not here names no edition this version reads, and its dictionary is refused rather than
+    # that year names. The 2023, 2024 and 2025 releases all print "2023", so a notice that says
+    # 2023 is told apart by its data files rather than by its notice, and only the 2025 release is
+    # read; the other two are refused. A copy that prints its own year names the same release. A
+    # year not here names no edition this version reads, and its dictionary is refused rather than
     # labelled with another year.
     OEWN_YEARS = {
-      2023 => :oewn_2025,
       2025 => :oewn_2025,
       2026 => :oewn_2026
     }.freeze
+    # The year the 2023, 2024 and 2025 releases all print, which tells the three apart only with the
+    # data files below.
+    AMBIGUOUS_YEAR = 2023
+    # Where the 2025 release's noun data file begins the synset `dog`, and how the line begins. The
+    # 2023 and 2024 releases hold another line's bytes at that offset, so a line starting there with
+    # this id and these lemmas is the 2025 release's.
+    DOG_OFFSET = 1_686_848
+    # The bytes the 2025 release's line for `dog` begins with, which another release's line does not.
+    DOG_LINE = "01686848 05 n 03 dog "
     # The notice sits at the head of the file, before the entries begin.
     NOTICE_LINES = 40
 
@@ -54,7 +63,7 @@ module Words
         notice = notice_in(directory)
         raise BadWordnetDataset, no_index_message(directory) if notice.nil?
 
-        from(notice) || raise(BadWordnetDataset, unknown_message(directory, notice))
+        from(notice, directory) || raise(BadWordnetDataset, unknown_message(directory, notice))
       end
 
       # The name an edition is reported under, for a person to read.
@@ -102,13 +111,39 @@ module Words
 
       # Open English WordNet carries Princeton's notice as well, so it is recognised first. Its
       # notice names the team in one place and the release's year in another, and the place that
-      # names the team carries no year, so the year is read from the line that carries one.
-      def from(notice)
-        return OEWN_YEARS[open_english_year(notice)] if /open english wordnet/i.match?(notice)
+      # names the team carries no year, so the year is read from the line that carries one. The
+      # three releases that print 2023 are told apart by their data files: only the 2025 release
+      # holds the line above at the offset it names, and the other two are refused rather than read
+      # as it.
+      def from(notice, directory)
+        if /open english wordnet/i.match?(notice)
+          year = open_english_year(notice)
+          return :oewn_2025 if year == AMBIGUOUS_YEAR && dog_line_in?(directory)
+          return nil if year == AMBIGUOUS_YEAR
+
+          return OEWN_YEARS[year]
+        end
         return :princeton_31 if /wordnet 3\.1/i.match?(notice)
         return :princeton_30 if /wordnet 3\.0/i.match?(notice)
 
         nil
+      end
+
+      # Whether the noun data file begins the 2025 release's line for `dog` at the offset it names.
+      # The check reads one byte before the offset, so a line that only falls there is not mistaken
+      # for one that starts there, and it reads the line only when that byte is a newline.
+      def dog_line_in?(directory)
+        path = File.join(directory, "data.noun")
+        return false unless File.file?(path)
+
+        File.open(path, "rb") do |file|
+          return false if file.size <= DOG_OFFSET
+
+          file.seek(DOG_OFFSET - 1)
+          return false unless file.read(1) == "\n"
+
+          file.read(DOG_LINE.bytesize) == DOG_LINE
+        end
       end
 
       # The year an Open English WordNet notice prints, or nil when the notice carries none.
@@ -124,10 +159,22 @@ module Words
 
       # What a directory whose notice names no edition this version reads says. A notice that names
       # Open English WordNet and a year this version does not read names that year, since the year
-      # is what tells one release of the edition from another.
+      # is what tells one release of the edition from another. The year the three releases share is
+      # named with the reasons the copy cannot be told apart from them.
       def unknown_message(directory, notice)
+        return ambiguous_message(directory) if open_english_year(notice) == AMBIGUOUS_YEAR
+
         "Cannot read a WordNet dictionary in #{directory}: the notice at the head of its index " \
           "files names #{named_by_notice(notice)}. Supported editions: #{NAMES.values.join(', ')}."
+      end
+
+      # What a directory whose notice says the year the 2023, 2024 and 2025 releases all print says
+      # when its data files are not the 2025 release's: the notice cannot tell the three apart, and
+      # only 2025 is read.
+      def ambiguous_message(directory)
+        "Cannot read a WordNet dictionary in #{directory}: its notice says Open English Wordnet " \
+          "#{AMBIGUOUS_YEAR}, which the 2023, 2024 and 2025 releases all print, and its data files " \
+          "are not the 2025 release's. Supported editions: #{NAMES.values.join(', ')}."
       end
 
       # What the notice names, in the words the refusal gives it: the year it prints, when this

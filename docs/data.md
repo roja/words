@@ -13,7 +13,9 @@ one. This page says which editions it reads, where each comes from, and what its
 | Open English WordNet 2026 | `oewn-2026` | the `words-data-oewn` gem, or a release you unpack yourself |
 
 The edition is recognised from the notice WordNet prints at the head of its data files, and a
-dictionary whose notice names no edition this version reads is refused rather than guessed at. A
+dictionary whose notice names no edition this version reads is refused rather than guessed at. The
+2023 and 2024 Open English WordNet releases are refused because their notices cannot be told from
+2025's, which prints the same year. A
 pinned edition that is not installed raises an error naming how to install it. A synset id names a
 byte offset in one edition's data file, so the same id in another edition answers with another word,
 or none.

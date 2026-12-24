@@ -273,6 +273,31 @@ RSpec.describe "the edition a lookup reads" do
     end
   end
 
+  describe "a directory whose edition cannot be told apart" do
+    # A copy that prints the year the 2023, 2024 and 2025 releases all print, and whose data files
+    # are not the 2025 release's: one of the releases this version refuses.
+    let(:refused) { dictionary_of("Open English Wordnet 2023 Copyright 2023 by the Open English Wordnet team.") }
+
+    # A search passes over a directory whose edition it cannot read, as it passes over any other,
+    # and reads the one beside it that it can.
+    it "is passed over by a search, which reads an edition it can" do
+      install_into_home(refused, release: "oewn-2023")
+      readable = install_into_home(princeton)
+
+      expect(Words::Data.directories).not_to include(File.dirname(File.dirname(refused)))
+      expect(Words::Wordnet.new(:pure, :search).dictionary_path.to_s).to eq readable
+    end
+
+    # A pin of 2025 reads only a copy that is the 2025 release, so a refused copy is never read in
+    # its place.
+    it "is never read when 2025 is pinned" do
+      install_into_home(refused, release: "oewn-2023")
+
+      expect { Words::Wordnet.new(:pure, :search, edition: "oewn-2025") }
+        .to raise_error(Words::BadWordnetDataset, /Open English WordNet 2025/)
+    end
+  end
+
   describe "a synset id from another edition" do
     # An id names a byte offset in one edition's data file. Where no synset begins there, the answer
     # says so and names the edition read, because a nil is what a program that stores ids mishandles.

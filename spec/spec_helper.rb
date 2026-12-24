@@ -61,6 +61,13 @@ RSpec.configure do |config|
   config.add_setting :oewn2026_dataset
   config.oewn2026_dataset = ENV["WORDS_OEWN_2026"]
 
+  # The Open English WordNet 2023 and 2024 releases, which print the same notice as 2025's and are
+  # refused as editions this version cannot identify.
+  config.add_setting :oewn2023_dataset
+  config.oewn2023_dataset = ENV["WORDS_OEWN_2023"]
+  config.add_setting :oewn2024_dataset
+  config.oewn2024_dataset = ENV["WORDS_OEWN_2024"]
+
   # The data gem's copy of Open English WordNet 2025, for the examples that read the copy a user
   # installs: the edition's files with every count left at zero in `index.sense` and the counts in a
   # `cntlist` beside it, which the gem fills a zero from.

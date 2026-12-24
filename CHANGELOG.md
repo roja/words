@@ -4,6 +4,9 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 
 ## Unreleased
 
+- Open English WordNet 2023 and 2024 are refused, since their notices print the same year as the
+  2025 release's and the gem cannot tell them apart from it. The 2025 release is still read, told by
+  its data files, and a search or a pin of `oewn-2025` never reads a refused copy.
 - A plain install of the `words-data-oewn` gem now reads Open English WordNet 2026, whose synset ids
   differ from 2025's. Sense keys do not differ, so a program that stores sense keys is unaffected and
   one that stores synset ids reads them from the edition it names. `WORDS_EDITION=oewn-2025` with
