@@ -165,6 +165,17 @@ ruby -rwords -e 'w = Words::Wordnet.new; d = w.find("dog").nouns.first; c = w.fi
 0.2
 ```
 
+- The whole dictionary without knowing the words first: every sense of a part of speech, read from its
+  data file, or every lemma of its index. With no part of speech, the four are walked in turn.
+
+```sh
+ruby -rwords -e 'puts Words::Wordnet.new.each_synset(:verb).count'
+```
+
+```text
+13767
+```
+
 You can also point it at a dictionary you already have, and it works out which edition it is:
 `Words::Wordnet.new(:pure, "/usr/share/wordnet")`. There are more examples in [examples.rb](examples.rb).
 

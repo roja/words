@@ -18,6 +18,7 @@ require File.join(File.dirname(__FILE__), "words", "sense_index.rb")
 require File.join(File.dirname(__FILE__), "words", "index_cache.rb")
 require File.join(File.dirname(__FILE__), "words", "taxonomy_depth.rb")
 require File.join(File.dirname(__FILE__), "words", "dictionary_index.rb")
+require File.join(File.dirname(__FILE__), "words", "lexicon_walk.rb")
 
 # A pure Ruby interface to WordNet: a word's senses, the definitions and examples they carry, and
 # the relations between them, read out of the dictionary's own data files.
@@ -63,6 +64,9 @@ module Words
   # A connection to one WordNet dictionary, and the lookups made through it: a word's homographs, a
   # synset by its id, the base form of an inflected word, and the lemmas of a synset.
   class Wordnet
+
+    # The walk of the whole lexicon: every synset of a part of speech, and every lemma of its index.
+    include LexiconWalk
 
     # The reader this dictionary is read through.
     #

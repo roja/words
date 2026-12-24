@@ -4,6 +4,14 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 
 ## Unreleased
 
+- `Words::Wordnet#each_synset` and `#each_lemma` walk the whole dictionary without knowing the words
+  first: `each_synset(:verb)` yields every verb sense in the order of its data file, and
+  `each_lemma(:noun)` every noun lemma of the index, with the underscores of a compound read as
+  spaces. Both read a line at a time, so a walk of the whole lexicon holds one sense at a time, and
+  both answer an `Enumerator` when no block is given, so a random word is `each_lemma.to_a.sample`.
+  With no part of speech the four are walked in turn, and a lemma that appears in more than one is
+  answered once. A part of speech the dictionary has no file for raises `ArgumentError` naming the
+  four.
 - `Words::Synset#similarity` scores how close two senses are, by the measures it is asked for.
   `similarity(cat, :path)` answers path similarity, one over the shortest path between the two plus
   one, so a sense with itself is 1.0. The figures are NLTK's, including the root it simulates to

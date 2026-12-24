@@ -5,6 +5,10 @@ module Words
   # Provides a pure ruby connector to the Wordnet dataset.
   class PureWordnetConnection
 
+    # The streams a walk of the whole lexicon reads: the entries of a data file, and the lemmas of
+    # an index file.
+    include LexiconStream
+
     # A syllable of a synset id: a part of speech letter and the eight digits of its offset.
     SYNSET_ID = /\A[nvras]\d{8}\z/
 
@@ -14,6 +18,12 @@ module Words
 
     # The letter a part of speech answers in the index files and in a synset id.
     POS_LETTER = { "noun" => "n", "verb" => "v", "adj" => "a", "adv" => "r" }.freeze
+
+    # An entry line of a data file: the byte offset a synset begins at, in eight digits, and a space.
+    # The notice at the head of the file is indented and begins with a short number instead, and a
+    # data file laid out at its offsets begins some entries with the spaces that fill the gap before
+    # them, which are passed over as leading space.
+    ENTRY_LINE = /\A *(\d{8}) /
 
     # How many lookups a connection remembers. A program that walks a text asks for the same words
     # again and again, and the memory answers them without the read of an index file; the count keeps
