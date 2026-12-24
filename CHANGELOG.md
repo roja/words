@@ -27,6 +27,12 @@ The changes a user of the gem sees. The released version is the one in `lib/word
   one, so a sense with itself is 1.0. The figures are NLTK's, including the root it simulates to
   join the trees of a pair where either sense is not a noun, which is why a noun and a verb are
   scored too. A measure the gem does not offer raises `ArgumentError` naming the ones it does.
+- `similarity(cat, :wup)` answers Wu-Palmer similarity: twice the depth of the common ancestor the
+  two senses hang from, over the steps each lies below it added to that depth twice. The first
+  sense is the subsumer where it is the deepest common ancestor, otherwise the one with the least
+  id; a sense with itself is not always 1.0, since the score counts the steps below it. A sense
+  inside a cycle of hypernym pointers answers `nil` rather than raising, and the figures are
+  NLTK's, with the same simulated root that path similarity uses.
 - `Words::Synset#lowest_common_hypernyms` and `#shortest_path_distance` answer the two figures the
   similarity scores are built from, named as NLTK names them: the deepest senses both senses hang
   from, sorted by id, and the fewest steps a way up from one sense and down to the other takes, or

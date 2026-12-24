@@ -10,9 +10,9 @@ RSpec.describe "the similarity of two senses" do
   end
 
   # A pair scored in both orders, each against the same figure.
-  def expect_pair(one, other, score)
-    expect_score(one.similarity(other, :path), score)
-    expect_score(other.similarity(one, :path), score)
+  def expect_pair(one, other, score, measure = :path)
+    expect_score(one.similarity(other, measure), score)
+    expect_score(other.similarity(one, measure), score)
   end
 
   describe "over the fixture dictionary" do
@@ -59,10 +59,53 @@ RSpec.describe "the similarity of two senses" do
       dog = words.synset("n02084071")
       bat = words.synset("n02139199")
 
-      %i[wup lch res foo].each do |measure|
+      %i[lch res foo].each do |measure|
         expect { dog.similarity(bat, measure) }
-          .to raise_error(ArgumentError, /:path/)
+          .to raise_error(ArgumentError, /:path.*:wup/)
       end
+    end
+  end
+
+  describe "by Wu-Palmer over the fixture dictionary" do
+    let(:fixture) { PaddedDictionary.for_fixture }
+    let(:words) { Words::Wordnet.new(:pure, fixture) }
+
+    after { words.close! }
+
+    it "scores two nouns by the common ancestor they hang from and the steps below it" do
+      dog = words.synset("n02084071")
+      bat = words.synset("n02139199")
+      mouse = words.synset("n02330245")
+
+      expect_pair(dog, bat, 0.8461538461538461, :wup)
+      expect_pair(dog, mouse, 0.8148148148148148, :wup)
+      expect_pair(bat, mouse, 0.88, :wup)
+    end
+
+    it "scores a sense with itself below 1.0, and with its root by the steps between" do
+      dog = words.synset("n02084071")
+
+      expect_pair(dog, dog, 0.9285714285714286, :wup)
+      expect_pair(dog, words.synset("n00001740"), 0.2, :wup)
+    end
+
+    it "scores two verbs, joining their trees with a simulated root" do
+      chase = words.synset("v02001858")
+
+      expect_pair(chase, words.synset("v01212115"), 0.2222222222222222, :wup)
+      expect_pair(chase, words.synset("v01911888"), 0.25, :wup)
+    end
+
+    it "scores senses of different parts of speech, both trees joined by a simulated root" do
+      expect_pair(words.synset("n02084071"), words.synset("v02001858"), 0.14285714285714285, :wup)
+      expect_pair(words.synset("n02084071"), words.synset("a02074092"), 0.16666666666666666, :wup)
+    end
+
+    it "scores two adjectives, one a satellite of the other, and a sense with itself as 1.0" do
+      balmy = words.synset("a02074929")
+
+      expect_pair(balmy, words.synset("a02074092"), 0.5, :wup)
+      expect_pair(balmy, balmy, 1.0, :wup)
     end
   end
 
@@ -74,11 +117,19 @@ RSpec.describe "the similarity of two senses" do
 
     after { words.close! }
 
-    it "scores a sense inside a cycle with itself as 1.0 and does not raise" do
+    it "scores a sense inside a cycle with itself as 1.0 by path and does not raise" do
       [CyclicDictionary::FIRST_ID, CyclicDictionary.second_id].each do |id|
         synset = words.synset(id)
 
         expect_score(synset.similarity(synset, :path), 1.0)
+      end
+    end
+
+    it "answers nil by Wu-Palmer for a sense inside a cycle, and does not raise" do
+      [CyclicDictionary::FIRST_ID, CyclicDictionary.second_id].each do |id|
+        synset = words.synset(id)
+
+        expect(synset.similarity(synset, :wup)).to be_nil
       end
     end
   end
@@ -105,6 +156,18 @@ RSpec.describe "the similarity of two senses" do
       expect_pair(words.synset("v01926311"), words.synset("v01904930"), 0.25)
       expect_pair(words.synset("v02422663"), words.synset("v01904930"), 0.2)
     end
+
+    it "scores a dog with a cat and with a run by Wu-Palmer" do
+      dog = words.synset("n02084071")
+
+      expect_pair(dog, words.synset("n02121620"), 0.8571428571428571, :wup)
+      expect_pair(dog, words.synset("v01926311"), 0.14285714285714285, :wup)
+    end
+
+    it "scores a run with a walk and restrain with a walk by Wu-Palmer, through a simulated root" do
+      expect_pair(words.synset("v01926311"), words.synset("v01904930"), 0.2857142857142857, :wup)
+      expect_pair(words.synset("v02422663"), words.synset("v01904930"), 0.3333333333333333, :wup)
+    end
   end
 
   describe "over Open English WordNet 2025", :slow do
@@ -120,6 +183,11 @@ RSpec.describe "the similarity of two senses" do
 
     it "scores a dog with a cat" do
       expect_pair(words.synset("n01686848"), words.synset("n01721969"), 0.2)
+    end
+
+    it "scores a dog with a cat, and a run with a walk, by Wu-Palmer" do
+      expect_pair(words.synset("n01686848"), words.synset("n01721969"), 0.8571428571428571, :wup)
+      expect_pair(words.synset("v01986651"), words.synset("v01965248"), 0.5714285714285714, :wup)
     end
   end
 end

@@ -106,15 +106,68 @@ module Words
       # @return [Integer, nil] The steps, or nil where the two share no ancestor.
       def distance_between(one, other, simulate_root: true)
 
+        path_distance(one, other, simulate_root && simulates_root?(one, other))
+
+      end
+
+      # The fewest steps a way from one sense up its hypernym tree and back down to another takes,
+      # counted over the senses both reach, with or without a simulated root joining them.
+      #
+      # @param [Synset] one A sense.
+      # @param [Synset] other The other sense.
+      # @param [Boolean] simulated Whether a root is added beyond the farthest ancestor.
+      # @return [Integer, nil] The steps, or nil where the two share no ancestor.
+      def path_distance(one, other, simulated)
+
         return 0 if one.synset_id == other.synset_id
 
-        simulated = simulate_root && simulates_root?(one, other)
         mine = steps_to_ancestors(one, simulate_root: simulated)
         theirs = steps_to_ancestors(other, simulate_root: simulated)
         common = mine.keys & theirs.keys
         return nil if common.empty?
 
         common.map { |id| mine[id] + theirs[id] }.min
+
+      end
+
+      # The Wu-Palmer score of two senses, the depth of the common ancestor they hang from shared
+      # between the steps each of them lies below it. A common ancestor is chosen as NLTK chooses
+      # one: among the senses both reach, the one whose fewest steps from a root is the most, and
+      # the first by id where two are equally deep. The simulated root, which is one step above the
+      # farthest ancestor of a pair either of which is not a noun, is a candidate too, and its
+      # depths are both 0. The score is nil where no common ancestor is left, which is what a sense
+      # inside a cycle of hypernym pointers answers, since no depth is known for it.
+      #
+      # @param [Synset] one A sense.
+      # @param [Synset] other The other sense.
+      # @return [Float, nil] The score, or nil where no common ancestor is found.
+      def wu_palmer_between(one, other)
+
+        simulated = simulates_root?(one, other)
+        subsumer_id, subsumer = deepest_common_by_min_depth(one, other, simulated)
+        subsumer_id.nil? ? nil : score_below(subsumer_id, subsumer, one, other, simulated)
+      rescue BadWordnetDataset
+        # A sense inside a cycle of hypernym pointers hangs from no root, so no depth is known for
+        # it to be ranked by.
+        nil
+      end
+
+      # The steps from each of two senses up to a common ancestor they hang from, scored as
+      # Wu-Palmer scores them: twice the ancestor's depth shared between them.
+      #
+      # @param [String] subsumer_id The id of the subsumer, ROOT_ID for the simulated root.
+      # @param [Synset, nil] subsumer The subsumer, nil for the simulated root.
+      # @param [Synset] one A sense.
+      # @param [Synset] other The other sense.
+      # @param [Boolean] simulated Whether the simulated root joins the trees.
+      # @return [Float, nil] The score, or nil where a sense does not reach the subsumer.
+      def score_below(subsumer_id, subsumer, one, other, simulated)
+
+        below = [one, other].map { |synset| steps_to_ancestors(synset, simulate_root: simulated)[subsumer_id] }
+        return nil if below.any?(&:nil?)
+
+        depth = subsumer ? subsumer.max_depth + 1 : 1
+        (2.0 * depth) / (below.sum + (2 * depth))
 
       end
 
@@ -153,6 +206,42 @@ module Words
           end
         end
         reach
+
+      end
+
+      # The common ancestor of two senses that hangs the most steps above a root, by the fewest
+      # steps it takes: the one NLTK's Wu-Palmer picks as subsumer. The senses both reach are the
+      # candidates, and the simulated root is one more, its fewest steps from a root being 0. The
+      # first sense is answered when it is among the deepest candidates, and otherwise the one
+      # with the least id, which is how NLTK breaks a tie without its synset names.
+      #
+      # @param [Synset] one A sense.
+      # @param [Synset] other The other sense.
+      # @param [Boolean] simulated Whether the simulated root is a candidate.
+      # @return [Array(String, Synset), Array(nil, nil)] The id and sense of the subsumer, the
+      #   sense nil for the simulated root, or nil twice where there is no candidate.
+      # @raise [BadWordnetDataset] If the climb from a candidate meets a sense it has already met.
+      def deepest_common_by_min_depth(one, other, simulated)
+
+        candidates = common_candidates(one, other)
+        candidates << [ROOT_ID, nil, 0] if simulated
+        ranked = candidates.sort_by { |id, _synset, depth| [-depth, id == one.synset_id ? 0 : 1, id] }
+        ranked.empty? ? [nil, nil] : ranked.first.first(2)
+
+      end
+
+      # The senses two senses both reach, each with the fewest steps the way from a root down to it,
+      # which are the candidates for the common ancestor Wu-Palmer is scored by.
+      #
+      # @param [Synset] one A sense.
+      # @param [Synset] other The other sense.
+      # @return [Array<Array(String, Synset, Integer)>] Each common ancestor's id, sense and depth.
+      # @raise [BadWordnetDataset] If the climb from one of them meets a sense it has already met.
+      def common_candidates(one, other)
+
+        mine = ancestors_of(one).to_h { |synset| [synset.synset_id, synset] }
+        ancestors_of(other).select { |synset| mine.key?(synset.synset_id) }
+                           .map { |synset| [synset.synset_id, synset, synset.min_depth] }
 
       end
 
@@ -369,19 +458,21 @@ module Words
 
     end
 
-    # The measures this similarity offers. Wu-Palmer, Leacock-Chodorow and the information content
-    # measures are not among them: the last three are read from a corpus laid out by Princeton WordNet
+    # The measures this similarity offers. Leacock-Chodorow and the information content measures
+    # are not among them: the last three are read from a corpus laid out by Princeton WordNet
     # 3.0's offsets, and no corpus could be found whose licence allowed one to be shipped.
-    SIMILARITIES = %i[path].freeze
+    SIMILARITIES = %i[path wup].freeze
 
     # How similar this sense is to another, by one of the measures SIMILARITIES names. Path
     # similarity is one over the shortest path between the two, plus one, so a sense with itself
-    # answers 1.0 and a farther sense answers a smaller score. A root is simulated to join the trees
-    # of any pair either of which is not a noun, as NLTK simulates one, so senses of different parts
-    # of speech are scored too.
+    # answers 1.0 and a farther sense answers a smaller score. Wu-Palmer is twice the depth of the
+    # common ancestor the two hang from, over the steps each lies below it added to that depth
+    # twice, so the deepest shared ancestor counts for most. A root is simulated to join the trees
+    # of any pair either of which is not a noun, as NLTK simulates one, so senses of different
+    # parts of speech are scored too.
     #
     # @param [Synset] other The other sense.
-    # @param [Symbol] measure The measure to score by, currently only :path.
+    # @param [Symbol] measure The measure to score by, :path or :wup.
     # @return [Float, nil] The score, or nil where no path joins the two senses.
     # @raise [ArgumentError] If the measure is not one of SIMILARITIES.
     def similarity(other, measure)
@@ -390,6 +481,8 @@ module Words
         raise ArgumentError, "no similarity measure named #{measure.inspect}; the measures offered " \
                              "are #{SIMILARITIES.map(&:inspect).join(', ')}"
       end
+
+      return HypernymPaths.wu_palmer_between(self, other) if measure == :wup
 
       distance = HypernymPaths.distance_between(self, other)
       distance.nil? ? nil : 1.0 / (distance + 1)
