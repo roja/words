@@ -30,23 +30,42 @@ module Agreement
     end
   end
 
-  # The gem's answer for one term, in the shape the golden keeps.
+  # The gem's answer for one term, in the shape the golden keeps. A sense whose climb to a root the
+  # gem refuses, because the hypernym pointers of the dictionary hold a cycle, is answered without
+  # its paths and depths and named in the answer's own `not_compared`.
   def answer_from(words, term)
     homographs = words.find(term)
     return { "absent" => true, "senses" => [] } if homographs.nil?
 
-    senses = homographs.synsets.map { |synset| sense_of(synset) }
-    { "absent" => false, "senses" => senses.sort_by { |sense| sense["id"] } }
+    refused = []
+    senses = homographs.synsets.map { |synset| sense_of(synset, refused) }
+    answer = { "absent" => false, "senses" => senses.sort_by { |sense| sense["id"] } }
+    answer["not_compared"] = refused.sort unless refused.empty?
+    answer
   end
 
   # One sense as the golden keeps it.
-  def sense_of(synset)
-    { "id" => synset.synset_id,
-      "lemmas" => synset.words,
-      "definition" => synset.definition,
-      "examples" => synset.examples,
-      "sense_keys" => synset.sense_keys,
-      "relations" => relations_of(synset) }
+  def sense_of(synset, refused = [])
+    sense = { "id" => synset.synset_id,
+              "lemmas" => synset.words,
+              "definition" => synset.definition,
+              "examples" => synset.examples,
+              "sense_keys" => synset.sense_keys,
+              "relations" => relations_of(synset) }
+    sense.merge!(walks_of(synset, refused))
+  end
+
+  # A sense's climb to the roots of its tree, as the reader answers it: every path as the ids it
+  # steps through, and the fewest and the most steps from a root down. A sense inside a cycle of
+  # hypernym pointers hangs from no root and the climb refuses it, so it is answered without them.
+  def walks_of(synset, refused = [])
+    paths = synset.hypernym_paths.map { |path| path.map(&:synset_id) }
+    { "hypernym_paths" => paths.sort_by(&:inspect),
+      "min_depth" => synset.min_depth,
+      "max_depth" => synset.max_depth }
+  rescue BadWordnetDataset
+    refused << synset.synset_id
+    {}
   end
 
   # A synset's relations as "type:::destination", by type and destination only: the two readers
@@ -104,7 +123,10 @@ module AgreementDetails
     answer["senses"].uniq { |sense| sense["id"] }
   end
 
-  # The differences of each sense both readers hold, in the reader's order.
+  # The differences of each sense both readers hold, in the reader's order. A sense whose climb to
+  # a root is refused for a cycle carries no paths and no depths in either answer, and each answer
+  # names it in its own `not_compared`: the two are alike, and a reader that answered a walk for a
+  # sense the gem refuses would show as a disagreement about its paths.
   def sense_differences(expected, found)
     by_id = senses_of(found).to_h { |sense| [sense["id"], sense] }
     senses_of(expected).flat_map do |sense|
@@ -117,7 +139,32 @@ module AgreementDetails
   def attribute_differences(sense, other)
     lemma_differences(sense, other) + definition_differences(sense, other) +
       example_differences(sense, other) + sense_key_differences(sense, other) +
-      relation_differences(sense, other)
+      relation_differences(sense, other) + walk_differences(sense, other)
+  end
+
+  # The climb from a sense to the roots of its tree, which both readers answer as a set of paths:
+  # the reader lists the paths in the order its own walk finds them, so the order is not compared,
+  # only the paths themselves. The fewest and the most steps down from a root are each one number.
+  def walk_differences(sense, other)
+    path_differences(sense, other) + depth_differences(sense, other, "min_depth") +
+      depth_differences(sense, other, "max_depth")
+  end
+
+  def path_differences(sense, other)
+    wanted = sense["hypernym_paths"]
+    found = other["hypernym_paths"]
+    return [] if wanted.nil? && found.nil?
+    return [] if Array(wanted).sort == Array(found).sort
+
+    ["#{sense['id']} hypernym_paths: expected #{Array(wanted).sort.inspect}, found #{Array(found).sort.inspect}"]
+  end
+
+  def depth_differences(sense, other, attribute)
+    wanted = sense[attribute]
+    found = other[attribute]
+    return [] if wanted == found
+
+    ["#{sense['id']} #{attribute}: expected #{wanted.inspect}, found #{found.inspect}"]
   end
 
   # A lemma as the gem presents it: the files spell a lemma with underscores for its spaces, and a

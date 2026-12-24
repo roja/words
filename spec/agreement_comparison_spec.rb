@@ -74,6 +74,29 @@ RSpec.describe AgreementDetails do
     expect(described_class.differences(answer(sense), found).join).to match(/hypernym/)
   end
 
+  # The reader climbs a dictionary, so the order it lists the paths in follows its own walk and not
+  # the dictionary's bytes: the same paths in another order are the same answer.
+  it "reports no difference between the same hypernym paths in another order" do
+    reader = answer(sense("hypernym_paths" => [%w[n00000002 n00000001], %w[n00000003 n00000001]]))
+    found = answer(sense("hypernym_paths" => [%w[n00000003 n00000001], %w[n00000002 n00000001]]))
+
+    expect(described_class.differences(reader, found)).to be_empty
+  end
+
+  it "reports a hypernym path that differs, naming the sense" do
+    reader = answer(sense("hypernym_paths" => [%w[n00000002 n00000001]]))
+    found = answer(sense("hypernym_paths" => [%w[n00000004 n00000001]]))
+
+    expect(described_class.differences(reader, found).join).to match(/n00000001 hypernym_paths:/)
+  end
+
+  it "reports a depth that differs, naming the sense and the depth" do
+    reader = answer(sense("min_depth" => 2, "max_depth" => 3))
+    found = answer(sense("min_depth" => 2, "max_depth" => 4))
+
+    expect(described_class.differences(reader, found).join).to match(/n00000001 max_depth: .*4/)
+  end
+
   it "reports a term one side answers and the other does not" do
     expect(described_class.differences({ "absent" => true, "senses" => [] }, answer(sense)).join)
       .to match(/answered, the reader answers nothing/)
