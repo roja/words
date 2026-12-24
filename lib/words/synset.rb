@@ -5,6 +5,7 @@ require_relative "relation"
 require_relative "gloss"
 require_relative "lexical_category"
 require_relative "hypernym_paths"
+require_relative "leacock_chodorow"
 require_relative "frames"
 
 module Words
@@ -20,6 +21,9 @@ module Words
     # The climb from this sense up its hypernym tree, which is a walk of its own rather than a
     # reading of the line it was built from.
     include HypernymPaths
+
+    # The Leacock-Chodorow score, scaled by the depth of the part of speech's whole taxonomy.
+    include LeacockChodorow
 
     # The name of each part of speech by the letter a data file writes, among them the satellite
     # adjective, which is an adjective that names the adjective it hangs from.
@@ -74,6 +78,16 @@ module Words
     def synset_type
 
       SYNSET_TYPE_TO_SYMBOL[@synset_hash["synset_type"]]
+
+    end
+
+    # The letter the data file writes the synset's part of speech with, which tells a satellite
+    # adjective from the head adjective it hangs from.
+    #
+    # @return [String] The letter, such as "n", "v", "a", "s" or "r".
+    def part_of_speech_letter
+
+      @synset_hash["synset_type"]
 
     end
 

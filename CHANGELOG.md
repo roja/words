@@ -33,6 +33,13 @@ The changes a user of the gem sees. The released version is the one in `lib/word
   id; a sense with itself is not always 1.0, since the score counts the steps below it. A sense
   inside a cycle of hypernym pointers answers `nil` rather than raising, and the figures are
   NLTK's, with the same simulated root that path similarity uses.
+- `similarity(cat, :lch)` answers Leacock-Chodorow similarity: the negative logarithm of the
+  shortest path between the two plus one over twice the depth of the whole part of speech's
+  taxonomy, so a wide path can score below zero. The two senses must be written under one part of
+  speech letter, so a satellite adjective and a head adjective, and a noun and a verb, raise
+  `ArgumentError`. The depth is read the first time an `:lch` call asks for the part of speech, and
+  kept for the dictionary after that; a dictionary whose hypernym pointers hold a cycle raises
+  `BadWordnetDataset`. The figures are NLTK's.
 - `Words::Synset#lowest_common_hypernyms` and `#shortest_path_distance` answer the two figures the
   similarity scores are built from, named as NLTK names them: the deepest senses both senses hang
   from, sorted by id, and the fewest steps a way up from one sense and down to the other takes, or

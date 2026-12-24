@@ -458,23 +458,27 @@ module Words
 
     end
 
-    # The measures this similarity offers. Leacock-Chodorow and the information content measures
-    # are not among them: the last three are read from a corpus laid out by Princeton WordNet
-    # 3.0's offsets, and no corpus could be found whose licence allowed one to be shipped.
-    SIMILARITIES = %i[path wup].freeze
+    # The measures this similarity offers. The information content measures are not among them:
+    # they are read from a corpus laid out by Princeton WordNet 3.0's offsets, and no corpus could
+    # be found whose licence allowed one to be shipped.
+    SIMILARITIES = %i[path wup lch].freeze
 
     # How similar this sense is to another, by one of the measures SIMILARITIES names. Path
     # similarity is one over the shortest path between the two, plus one, so a sense with itself
     # answers 1.0 and a farther sense answers a smaller score. Wu-Palmer is twice the depth of the
     # common ancestor the two hang from, over the steps each lies below it added to that depth
-    # twice, so the deepest shared ancestor counts for most. A root is simulated to join the trees
-    # of any pair either of which is not a noun, as NLTK simulates one, so senses of different
-    # parts of speech are scored too.
+    # twice, so the deepest shared ancestor counts for most. Leacock-Chodorow scales the shortest
+    # path by the depth of the part of speech's whole taxonomy, so the two must share one part of
+    # speech. A root is simulated to join the trees of any pair either of which is not a noun, as
+    # NLTK simulates one, so path similarity and Wu-Palmer score senses of different parts of
+    # speech too.
     #
     # @param [Synset] other The other sense.
-    # @param [Symbol] measure The measure to score by, :path or :wup.
+    # @param [Symbol] measure The measure to score by, :path, :wup or :lch.
     # @return [Float, nil] The score, or nil where no path joins the two senses.
-    # @raise [ArgumentError] If the measure is not one of SIMILARITIES.
+    # @raise [ArgumentError] If the measure is not one of SIMILARITIES, or a pair Leacock-Chodorow
+    #   is asked to score does not share one part of speech.
+    # @raise [BadWordnetDataset] If a part of speech's depth cannot be read.
     def similarity(other, measure)
 
       unless SIMILARITIES.include?(measure)
@@ -483,6 +487,7 @@ module Words
       end
 
       return HypernymPaths.wu_palmer_between(self, other) if measure == :wup
+      return leacock_chodorow_with(other) if measure == :lch
 
       distance = HypernymPaths.distance_between(self, other)
       distance.nil? ? nil : 1.0 / (distance + 1)

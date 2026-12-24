@@ -156,16 +156,19 @@ mouse
 ```
 
 - How similar two senses are: path similarity is one over the shortest path between them plus one,
-  so a sense with itself scores 1.0, and Wu-Palmer is twice the depth of the common ancestor they
-  hang from over the steps each lies below it added to that depth twice. The figures are NLTK's.
+  so a sense with itself scores 1.0, Wu-Palmer is twice the depth of the common ancestor they hang
+  from over the steps each lies below it added to that depth twice, and Leacock-Chodorow scales the
+  shortest path by the depth of the whole part of speech's taxonomy. The figures are NLTK's. The
+  first `:lch` call reads the part of speech's data file once to measure that depth.
 
 ```sh
-ruby -rwords -e 'w = Words::Wordnet.new; d = w.find("dog").nouns.first; c = w.find("cat").nouns.first; puts d.similarity(c, :path); puts d.similarity(c, :wup)'
+ruby -rwords -e 'w = Words::Wordnet.new; d = w.find("dog").nouns.first; c = w.find("cat").nouns.first; puts d.similarity(c, :path); puts d.similarity(c, :wup); puts d.similarity(c, :lch)'
 ```
 
 ```text
 0.2
 0.8571428571428571
+2.0281482472922856
 ```
 
 - The whole dictionary without knowing the words first: every sense of a part of speech, read from its
