@@ -5,6 +5,7 @@ require_relative "relation"
 require_relative "gloss"
 require_relative "lexical_category"
 require_relative "hypernym_paths"
+require_relative "frames"
 
 module Words
 
@@ -245,6 +246,21 @@ module Words
 
     end
 
+    # The sentence frames a verb sense takes, by number, as its data line names them. A frame
+    # belongs to the whole sense, or to one of its lemmas alone, and a lemma answers the frames of
+    # the sense and its own, in the order the line writes them. The sentence each number stands for
+    # is in WordNet's table of frames rather than in the dictionary's files.
+    #
+    # @param [String, nil] lemma The lemma wanted, in any case and with spaces for underscores, or
+    #   nil for the frames the whole sense takes.
+    # @return [Array<Integer>, nil] The frame numbers, or nil when the sense holds no such lemma.
+    #   A sense that is not a verb takes no frames, with or without a lemma it holds.
+    def frame_ids(lemma = nil)
+
+      Frames.ids(self, frames, lemma)
+
+    end
+
     # How often the senses of the synset were tagged in the semantic concordance: the counts of
     # every lemma it holds, added up. A word's own count is `Words::Homographs#frequency`, which
     # asks for one lemma rather than the whole synset.
@@ -381,6 +397,14 @@ module Words
       elsif Relation::RELATION_TO_SYMBOL.include?(type.to_s)
         Relation::RELATION_TO_SYMBOL[type.to_s]
       end
+
+    end
+
+    # The frames the data line names, as the number of each and the place of the lemma it belongs
+    # to, read from the dictionary the first time a frame is asked for.
+    def frames
+
+      @frames ||= @wordnet_connection.frames(synset_id) || []
 
     end
 

@@ -184,6 +184,23 @@ module Words
 
     end
 
+    # The sentence frames a synset's line names, as the number of each frame and the place of the
+    # lemma it belongs to. A verb's line ends with them, after its pointers: the count of frames,
+    # then for each one a "+", the frame's number in base ten, and the place of the lemma in
+    # hexadecimal, which is 00 where the frame belongs to every lemma of the sense.
+    #
+    # @param [String] synset_id The synset id to read the frames of.
+    # @return [Array<Array(Integer, Integer)>, nil] A pair for each frame, in the order the line
+    #   writes them, or nil when the dictionary holds no such synset. A sense that is not a verb
+    #   takes no frames and answers an empty array.
+    # @raise [NoWordnetConnection] If there is currently no wordnet connection.
+    def frames(synset_id)
+
+      raise NoWordnetConnection, Words::NOT_CONNECTED unless connected?
+      Frames.of(line_holding(synset_id.to_s)) if synset_id.to_s.match?(SYNSET_ID)
+
+    end
+
     # Whether the dictionary this connection reads ships a sense index. A dictionary without one
     # names its senses nowhere, and answers no sense key and no frequency.
     #
@@ -300,20 +317,9 @@ module Words
       line = line_at(SHORT_TO_POS_FILE_TYPE[synset_id[0, 1]], offset)
 
       return nil if line.nil? || !line.start_with?("#{format('%08d', offset)} ")
-      return nil if synset_id.start_with?("s") && letter_of_line(line) != "s"
+      return nil if synset_id.start_with?("s") && line.split(" ", 4)[2] != "s"
 
       line
-
-    end
-
-    # The part of speech a data file's line is written under, as the one letter the line carries
-    # after the number of its lexicographer's file.
-    #
-    # @param [String] line One line of a data file.
-    # @return [String] The letter.
-    def letter_of_line(line)
-
-      line.split(" ", 4)[2]
 
     end
 

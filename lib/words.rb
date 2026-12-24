@@ -7,6 +7,7 @@ require "pathname"
 require File.join(File.dirname(__FILE__), "words", "version.rb")
 require File.join(File.dirname(__FILE__), "words", "deprecation.rb")
 require File.join(File.dirname(__FILE__), "words", "edition.rb")
+require File.join(File.dirname(__FILE__), "words", "frames.rb")
 require File.join(File.dirname(__FILE__), "words", "data.rb")
 require File.join(File.dirname(__FILE__), "words", "command.rb")
 require File.join(File.dirname(__FILE__), "words", "build_wordnet.rb")
