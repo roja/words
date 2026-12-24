@@ -101,7 +101,11 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 ### Upgrading from 0.4
 
 A program written against 0.4.x goes on running. These are the calls that changed, and what to do
-about each.
+about each. A call whose answer is the same is answered silently: `Words::Wordnet.new(:tokyo)` is
+the pure backend under its old name, and `bin/build_wordnet` takes `--quiet` and the dataset flags
+and prints its one line, naming any flag that no longer means anything. If you see no warning,
+nothing has to change. The other entries here change an answer, and each of those says so once on
+standard error.
 
 - `Words::Synset#evocations` answers a `Words::Evocations` again, from Princeton's evocation release,
   which is fetched rather than shipped: `words data install evocation`. Without that download it
@@ -116,11 +120,13 @@ about each.
   name for the backend that answers in its place, so a call written in 2010 goes on working
   without a word it would have to act on. A connector this version has never had is still refused
   with `Words::BadWordnetConnector`.
-- `bin/build_wordnet` fetches a dictionary, where it built a dataset. The name is kept because a
-  script or an install note may still call it: it takes `--wordnet PATH` as before, installs an
-  archive named there and reads a dictionary directory named there, accepts `--quiet` and the
-  dataset flags, and prints one line saying what it did. `words data install` does the same work
-  from the command.
+- `bin/build_wordnet` fetches a dictionary, where it built a dataset, and prints one line saying
+  what it did. The name is kept because a script or an install note may still call it: it takes
+  `--wordnet PATH` as before, installs an archive named there and reads a dictionary directory
+  named there, and accepts `--quiet` and the dataset flags. A flag that no longer means anything
+  is accepted without a warning and named in that line, so a 0.4.6 call such as
+  `build_wordnet --build-tokyo` installs a dictionary and still prints one line.
+  `words data install` does the same work from the command.
 - The gem needs Ruby 3.1 or later. Version 0.4.6 named no version of its own.
 - A lookup of an inflected word answers the senses of the word it comes from, where 0.4.6
   answered `nil`: `find("mice")` is `mouse`, in every part of speech the form can be read in.

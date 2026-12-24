@@ -24,25 +24,24 @@ module Words
       A built dataset is no longer made: a lookup reads the dictionary's own data files.
 
         -w, --wordnet PATH   a dictionary directory to read, or an archive of one to install
-        -q, --quiet          print the one line and nothing else
+        -q, --quiet          accepted; the one line is printed either way
         -t, --build-tokyo    accepted; the Tokyo Cabinet dataset is no longer built
         -x, --build-tokyo-with-evocations   accepted; nothing of it is built
-        -e, --build-pure-evocations         accepted; nothing of it is built
+        -e, --build-pure-evocations         accepted; evocations are fetched, not built
         -h, --help           print this
     USAGE
 
     # The dictionary the command fetches when it is not pointed at one.
     EDITION = "princeton-3.0"
 
-    # What a flag that named the Tokyo dataset now says: nothing of it is built, and nothing in a
-    # program depends on it.
-    NOTHING_TO_BUILD = "the Tokyo Cabinet dataset is no longer built, and nothing in a program depends " \
-                       "on it"
-
-    # What a flag that named the evocations now says: they are read from Princeton's release, which is
-    # fetched rather than built, so a script that asked for a dataset to be built is told what to run.
-    EVOCATIONS_FETCHED = "evocations are read from Princeton's evocation release rather than built, and " \
-                         "`words data install evocation` fetches it"
+    # What each flag that named a dataset now means, and is told in the one line the command prints:
+    # the dataset is gone and nothing in a program depends on it, or, for the evocations, the release
+    # they are read from is fetched rather than built here.
+    FLAGS = {
+      "--build-tokyo" => "nothing is built for it",
+      "--build-tokyo-with-evocations" => "nothing is built for it",
+      "--build-pure-evocations" => "evocations are fetched by `words data install evocation`"
+    }.freeze
 
     class << self
 
@@ -68,7 +67,7 @@ module Words
       # The options the arguments name, or nil when they cannot be parsed, having said why and shown
       # the shapes the command takes.
       def parsed(arguments, err:)
-        options = { quiet: false, built: [], help: false, paths: [] }
+        options = { accepted: [], help: false, paths: [] }
         parser(options).parse(arguments)
         options
       rescue OptionParser::ParseError => e
@@ -80,41 +79,35 @@ module Words
       # What the call asks for: the dictionary it names, or a fetch of the one this command fetched
       # when it built datasets.
       def act(options, out:)
-        say_what_a_dataset_flag_means(options[:built], out) unless options[:quiet]
-
         path = options[:paths].first
-        return install(EDITION, out: out) if path.nil?
+        return install(EDITION, out: out, accepted: options[:accepted]) if path.nil?
 
-        read(path, out: out)
+        read(path, out: out, accepted: options[:accepted])
       end
 
-      # What each dataset flag a script may still pass now means, in the order the two went: the
-      # Tokyo dataset is gone, and the evocations are fetched from the release Princeton still
-      # serves rather than built here.
-      def say_what_a_dataset_flag_means(built, out)
-        out.puts("words: #{NOTHING_TO_BUILD}") if built.include?(:tokyo)
-        out.puts("words: #{EVOCATIONS_FETCHED}") if built.include?(:evocations)
+      # What a flag that named a dataset now means, as a clause on the one line the command prints.
+      # A flag is named so that a person reading the line sees that it was accepted rather than
+      # passed over, and what became of the dataset it asked for.
+      def accepted_clause(accepted)
+        return "" if accepted.empty?
+
+        "; #{accepted.map { |flag| "#{flag} accepted, #{FLAGS.fetch(flag)}" }.join('; ')}"
       end
 
       # The options the 2010 command took. The path is gathered rather than answered here, and the
-      # dataset flags are gathered so that saying them is not a refusal.
+      # dataset flags keep their names so that the line can say which ones were given.
       def parser(options)
         OptionParser.new do |given|
           given.on("-w", "--wordnet PATH") { |value| options[:paths] << value }
-          given.on("-q", "--quiet") { options[:quiet] = true }
-          given.on("-t", "--build-tokyo") { naming(options, :tokyo) }
-          given.on("-x", "--build-tokyo-with-evocations") { naming(options, :tokyo, :evocations) }
-          given.on("-e", "--build-pure-evocations") { naming(options, :evocations) }
+          # The 2010 command printed a verbose account of what it built unless this was given.
+          # There is one line now and it is the whole answer, so the flag is accepted and asks for
+          # nothing.
+          given.on("-q", "--quiet")
+          given.on("-t", "--build-tokyo") { options[:accepted] << "--build-tokyo" }
+          given.on("-x", "--build-tokyo-with-evocations") { options[:accepted] << "--build-tokyo-with-evocations" }
+          given.on("-e", "--build-pure-evocations") { options[:accepted] << "--build-pure-evocations" }
           given.on("-h", "--help") { options[:help] = true }
         end
-      end
-
-      # Records that a flag named a dataset, so that each flag is answered with what became of the
-      # dataset it named rather than both being answered with one sentence.
-      def naming(options, *datasets)
-
-        datasets.each { |dataset| options[:built] << dataset }
-
       end
 
       def help(out)
@@ -125,21 +118,22 @@ module Words
       # The path the command was pointed at. A directory is read where it lies, which is what the
       # command used to build a dataset for; a file is an archive of a dictionary, which is verified
       # and unpacked rather than trusted.
-      def read(path, out:)
-        return install(EDITION, archive: path, out: out) if File.file?(path)
+      def read(path, out:, accepted: [])
+        return install(EDITION, archive: path, out: out, accepted: accepted) if File.file?(path)
+
         raise BadWordnetDataset, "there is no dictionary at #{path}" unless File.directory?(path)
 
         out.puts("words: read #{Edition.name_of(Edition.of(path))} in #{path}; nothing to build, " \
-                 "a lookup reads the dictionary's own files")
+                 "a lookup reads the dictionary's own files#{accepted_clause(accepted)}")
         0
       end
 
       # Fetches a dictionary, or unpacks one from an archive already downloaded, and says what it did.
-      def install(name, out:, archive: nil)
+      def install(name, out:, archive: nil, accepted: [])
         directory = Data.install(name, archive)
         from = archive ? " from #{archive}" : ""
 
-        out.puts("words: installed #{Data.release(name).name}#{from} in #{directory}")
+        out.puts("words: installed #{Data.release(name).name}#{from} in #{directory}#{accepted_clause(accepted)}")
         0
       end
     end

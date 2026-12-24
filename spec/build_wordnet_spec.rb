@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "open3"
 require "stringio"
 
 # `bin/build_wordnet` built a dataset in 2010, and a program's install notes or a script of its own may
@@ -19,14 +20,6 @@ RSpec.describe Words::BuildWordnet do
       @data_dir = directory
       example.run
     end
-  end
-
-  def with_data_dir(value)
-    original = ENV.fetch("WORDS_DATA_DIR", nil)
-    ENV["WORDS_DATA_DIR"] = value
-    yield
-  ensure
-    ENV["WORDS_DATA_DIR"] = original
   end
 
   # What the 2010 command was called with when a dictionary was already on the machine: it named the
@@ -63,12 +56,67 @@ RSpec.describe Words::BuildWordnet do
   end
 
   # A script of 2010 may pass a flag for the Tokyo dataset or its evocations. Those are gone and
-  # nothing replaces them, so the flag is accepted, said to be nothing, and the rest of the call goes
-  # on rather than the script failing on an option nothing answers.
-  it "accepts the flags for a dataset that is no longer built" do
-    expect(run("-q", "-t", "-w", fixture)).to eq 0
+  # nothing replaces them, so the flag is accepted, named in the one line, and the rest of the call
+  # goes on rather than the script failing on an option nothing answers.
+  it "accepts a flag for a dataset that is no longer built, and names it in the line" do
+    expect(run("-t", "-w", fixture)).to eq 0
+    expect(out.string.lines.length).to eq 1
+    expect(out.string).to include("--build-tokyo accepted")
     expect(out.string).to include("nothing to build")
     expect(err.string).to be_empty
+  end
+
+  # `--quiet` asked the 2010 command not to print its detail. There is one line now and it is the
+  # whole answer, so the flag is accepted and the line is printed with it given or not.
+  it "accepts --quiet, and prints the line either way" do
+    expect(run("-q", "-w", fixture)).to eq 0
+    expect(out.string.lines.length).to eq 1
+    expect(out.string).to include("read Princeton WordNet 3.0")
+    expect(err.string).to be_empty
+  end
+
+  it "accepts the evocation flag, and says what fetches them" do
+    expect(run("-e", "-w", fixture)).to eq 0
+    expect(out.string.lines.length).to eq 1
+    expect(out.string).to include("--build-pure-evocations accepted")
+    expect(out.string).to include("words data install evocation")
+  end
+
+  # The command the 0.4.6 README documented was `sudo build_wordnet --build-tokyo`, run with no
+  # path so that the command found a dictionary for itself. It is run here as a program runs it,
+  # through the file rather than the module, with a dictionary already in the data directory the
+  # command installs into, so the fetch has nothing to do and no network is touched.
+  it "installs a dictionary for the 0.4.6 call, and prints one line naming the flag" do
+    installed_dictionary(@data_dir)
+
+    output = run_executable("--build-tokyo")
+
+    expect(output.lines.length).to eq 1
+    expect(output).to include("installed Princeton WordNet 3.0")
+    expect(output).to include("--build-tokyo accepted")
+    expect(File).to exist(File.join(@data_dir, "wordnet", "princeton-3.0", Words::Data::NOTICE_FILE))
+    expect(File).to exist(File.join(@data_dir, "wordnet", "princeton-3.0", "data.noun"))
+  end
+
+  # The data directory the 0.4.6 command left alone because `words data install` has the release
+  # there: the fixture's files, and the notice that names the archive they came from.
+  def installed_dictionary(root)
+    release = Words::Data::RELEASES.fetch("princeton-3.0")
+    directory = File.join(root, "wordnet", release.directory)
+    FileUtils.mkdir_p(directory)
+    FileUtils.cp_r("#{fixture}/.", directory)
+    File.write(File.join(directory, Words::Data::NOTICE_FILE),
+               "#{release.name}\n\nArchive SHA-256: #{release.sha256}\n")
+  end
+
+  # The command as a shell runs it, from the file it ships as rather than the module, so that what
+  # a 0.4.6 script calls is what the example exercises.
+  def run_executable(*arguments)
+    executable = File.expand_path("../bin/build_wordnet", __dir__)
+    output, errors, status = Open3.capture3({ "WORDS_DATA_DIR" => @data_dir },
+                                            RbConfig.ruby, executable, *arguments)
+    expect(status).to be_success, errors
+    output
   end
 
   it "prints the shapes it takes, and what it does now" do

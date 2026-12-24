@@ -47,6 +47,34 @@ RSpec.describe "the calls version 0.4.6 documented" do
     expect(warnings).to be_empty
   end
 
+  # The call exactly as 0.4.6 documented it: no dictionary name, so the command finds the one the
+  # machine has. The dictionary is installed where a search looks, and the call answers it with no
+  # word on standard error.
+  it "answers the 0.4.6 call `Words::Wordnet.new(:tokyo)`, finding the installed dictionary" do
+    install_fixture_dictionary do
+      warnings = capture_warnings { @wordnet = wordnet(:tokyo) }
+
+      expect(@wordnet.connected?).to be true
+      expect(@wordnet.find("bat")).not_to be_nil
+      expect(warnings).to be_empty
+    end
+  end
+
+  # A dictionary in the data directory a search reads, as `words data install` leaves one: a copy of
+  # the padded fixture under the release's directory.
+  def install_fixture_dictionary
+    original = ENV.fetch("WORDS_DATA_DIR", nil)
+    Dir.mktmpdir("words-installed-fixture") do |root|
+      directory = File.join(root, "wordnet", "princeton-3.0")
+      FileUtils.mkdir_p(directory)
+      FileUtils.cp_r("#{fixture}/.", directory)
+      ENV["WORDS_DATA_DIR"] = root
+      yield
+    end
+  ensure
+    ENV["WORDS_DATA_DIR"] = original
+  end
+
   # The name is an alias, not a second backend: the two names answer the same object, so a program
   # that stored `:tokyo` and one that asked for `:pure` read the same senses.
   it "answers :tokyo with what :pure answers" do

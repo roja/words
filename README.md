@@ -36,8 +36,11 @@ Usable. Version 1.0 reads Princeton WordNet 3.0 and 3.1 and Open English WordNet
 
 Not there yet: wordnets in other languages. There's room in the design for it.
 
-If you have a program written against 0.4, it should carry on working. Where an answer has had to
-change, it says so once on standard error, and [Upgrading from
+If you have a program written against 0.4, it should carry on working. Some of the calls are
+answered silently because the answer is the same: `Words::Wordnet.new(:tokyo)` reads the dictionary
+through the pure backend that answers in its place, and `bin/build_wordnet` accepts its `--quiet`
+and dataset flags without a word, printing its one line saying what it did. Where an answer has had
+to change, the call says so once on standard error, and [Upgrading from
 0.4](CHANGELOG.md#upgrading-from-04) lists each one. The measurements behind all of this are in
 [docs/evidence.md](docs/evidence.md).
 
