@@ -10,6 +10,10 @@ of `abounding` and `galore` (whose lemma carries an `(ip)` marker), of `a.m.`, `
 The extract also holds every synset on the way to the root from each synset it holds, for the
 hypernym walks.
 
+One noun line, `regular_pentagon`, quotes a degree sign in its gloss, so the suite reads a data
+line holding bytes above ASCII and checks that it comes back as UTF-8 whatever locale the process
+runs in.
+
 Each file keeps the notice Princeton prints at its head, which is where the edition is
 read from.
 

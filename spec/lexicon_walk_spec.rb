@@ -13,8 +13,8 @@ RSpec.describe "a walk of the lexicon" do
 
     it "walks every synset of each part of speech, and all of them in turn" do
       expect(%i[noun verb adjective adverb].map { |pos| words.each_synset(pos).count })
-        .to eq [92, 9, 10, 3]
-      expect(words.each_synset.count).to eq 114
+        .to eq [93, 9, 10, 3]
+      expect(words.each_synset.count).to eq 115
     end
 
     it "starts the nouns at the root, in the order the data file writes them" do

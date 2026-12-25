@@ -119,3 +119,4 @@
 14288871 26 n 02 bruise 0 contusion 0 005 @ 14285662 n 0000 + 01492725 v 0101 ~ 14289079 n 0000 ~ 14289193 n 0000 ~ 14289387 n 0000 | an injury that doesn't break the skin but results in some discoloration  
 14289387 26 n 03 shiner 0 black_eye 0 mouse 0 001 @ 14288871 n 0000 | a swollen bruise caused by a blow to the eye
 15046900 27 n 01 solid 4 010 @ 00020827 n 0000 + 00445169 v 0101 ~ 07555863 n 0000 ~ 14591635 n 0000 ~ 14592610 n 0000 ~ 14881303 n 0000 ~ 14883206 n 0000 ~ 14997012 n 0000 ~ 15047167 n 0000 ~ 15112565 n 0000 | matter that is solid at room temperature and pressure  
+15047167 25 n 01 regular_pentagon 1 002 @ 00020827 n 0000 ~ 14592610 n 0000 | a pentagon in which the angles are all equal, and the sides all equal.; "A regular pentagon has five lines of reflectional symmetry, and rotational symmetry of order 5 (through 72°, 144°, 216° and 288°)."

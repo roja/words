@@ -360,12 +360,17 @@ module Words
 
     # The line of a data file at an offset, or nil when the offset lies past its end.
     #
+    # The line is read as UTF-8 whatever locale the process runs in. The files are not plain ASCII:
+    # Open English WordNet writes accented lemmas and glosses, and a gloss quoting 72° turns into
+    # something else or raises a compatibility error when the bytes are decoded in the locale's
+    # encoding instead.
+    #
     # @param [String] pos_file The data file to read, as its part of speech names it.
     # @param [Integer] offset Where in that file the line begins.
     # @return [String, nil] The line, without its newline.
     def line_at(pos_file, offset)
 
-      File.open(@wordnet_path + "data.#{pos_file}", "r") do |file|
+      File.open(@wordnet_path + "data.#{pos_file}", "rb:UTF-8") do |file|
         file.seek(offset)
         file.gets&.chomp
       end
