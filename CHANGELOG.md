@@ -30,7 +30,9 @@ The changes a user of the gem sees. The released version is the one in `lib/word
 - `similarity(cat, :wup)` answers Wu-Palmer similarity: twice the depth of the common ancestor the
   two senses hang from, over the steps each lies below it added to that depth twice. The first
   sense is the subsumer where it is the deepest common ancestor, otherwise the one with the least
-  id; a sense with itself is not always 1.0, since the score counts the steps below it. A sense
+  id; the steps each sense lies below the subsumer are the shortest path distance to it, as NLTK
+  measures them, so they may take a shorter way through another shared ancestor than the straight
+  climb. A sense with itself is not always 1.0, since the score counts the steps below it. A sense
   inside a cycle of hypernym pointers answers `nil` rather than raising, and the figures are
   NLTK's, with the same simulated root that path similarity uses.
 - `similarity(cat, :lch)` answers Leacock-Chodorow similarity: the negative logarithm of the

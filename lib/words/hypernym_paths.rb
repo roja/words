@@ -131,12 +131,13 @@ module Words
       end
 
       # The Wu-Palmer score of two senses, the depth of the common ancestor they hang from shared
-      # between the steps each of them lies below it. A common ancestor is chosen as NLTK chooses
-      # one: among the senses both reach, the one whose fewest steps from a root is the most, and
-      # the first by id where two are equally deep. The simulated root, which is one step above the
-      # farthest ancestor of a pair either of which is not a noun, is a candidate too, and its
-      # depths are both 0. The score is nil where no common ancestor is left, which is what a sense
-      # inside a cycle of hypernym pointers answers, since no depth is known for it.
+      # between the steps each lies below it, which are the shortest path distance to it, as NLTK
+      # measures them. A common ancestor is chosen as NLTK chooses one: among the senses both reach,
+      # the one whose fewest steps from a root is the most, and the first by id where two are
+      # equally deep. The simulated root, which is one step above the farthest ancestor of a pair
+      # either of which is not a noun, is a candidate too, and its depths are both 0. The score is
+      # nil where no common ancestor is left, which is what a sense inside a cycle of hypernym
+      # pointers answers, since no depth is known for it.
       #
       # @param [Synset] one A sense.
       # @param [Synset] other The other sense.
@@ -153,7 +154,9 @@ module Words
       end
 
       # The steps from each of two senses up to a common ancestor they hang from, scored as
-      # Wu-Palmer scores them: twice the ancestor's depth shared between them.
+      # Wu-Palmer scores them: twice the ancestor's depth shared between them. The steps a sense
+      # lies below a real subsumer are the shortest path distance to it, as NLTK measures them, and
+      # so may pass through another ancestor the two share rather than climbing straight to it.
       #
       # @param [String] subsumer_id The id of the subsumer, ROOT_ID for the simulated root.
       # @param [Synset, nil] subsumer The subsumer, nil for the simulated root.
@@ -163,8 +166,9 @@ module Words
       # @return [Float, nil] The score, or nil where a sense does not reach the subsumer.
       def score_below(subsumer_id, subsumer, one, other, simulated)
 
-        below = [one, other].map { |synset| steps_to_ancestors(synset, simulate_root: simulated)[subsumer_id] }
-        return nil if below.any?(&:nil?)
+        below = [one, other].map { |synset| path_distance(synset, subsumer, simulated) } if subsumer
+        below ||= [one, other].map { |synset| steps_to_ancestors(synset, simulate_root: simulated)[subsumer_id] }
+        return nil if below.include?(nil)
 
         depth = subsumer ? subsumer.max_depth + 1 : 1
         (2.0 * depth) / (below.sum + (2 * depth))

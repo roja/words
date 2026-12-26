@@ -136,6 +136,14 @@ RSpec.describe "the similarity of two senses" do
       expect_pair(bat, mouse, 0.88, :wup)
     end
 
+    it "scores the steps below the subsumer by the shortest path to it" do
+      dog = words.synset("n02084071")
+
+      expect_pair(dog, words.synset("n01471682"), 0.8181818181818182, :wup)
+      expect_pair(dog, words.synset("n01466257"), 0.8421052631578947, :wup)
+      expect_pair(words.synset("n00007846"), words.synset("n00002684"), 0.6666666666666666, :wup)
+    end
+
     it "scores a sense with itself below 1.0, and with its root by the steps between" do
       dog = words.synset("n02084071")
 
@@ -266,6 +274,12 @@ RSpec.describe "the similarity of two senses" do
     it "scores a dog with a cat, and a run with a walk, by Wu-Palmer" do
       expect_pair(words.synset("n01686848"), words.synset("n01721969"), 0.8571428571428571, :wup)
       expect_pair(words.synset("v01986651"), words.synset("v01965248"), 0.5714285714285714, :wup)
+    end
+
+    it "scores pairs whose steps below the subsumer take a shorter way than the climb" do
+      expect_pair(words.synset("n12797404"), words.synset("n13168798"), 0.3333333333333333, :wup)
+      expect_pair(words.synset("n06295716"), words.synset("n13266721"), 0.2, :wup)
+      expect_pair(words.synset("n12712634"), words.synset("n12828535"), 0.47058823529411764, :wup)
     end
 
     it "scores a dog with a cat, a run with a walk, and a run with a think by Leacock-Chodorow" do
