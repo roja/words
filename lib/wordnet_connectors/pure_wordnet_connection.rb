@@ -9,6 +9,9 @@ module Words
     # an index file.
     include LexiconStream
 
+    # The place in the index a synset's NLTK name is numbered by.
+    include IndexPlaces
+
     # A syllable of a synset id: a part of speech letter and the eight digits of its offset.
     SYNSET_ID = /\A[nvras]\d{8}\z/
 
@@ -208,10 +211,7 @@ module Words
     # @raise [NoWordnetConnection] If there is currently no wordnet connection.
     def ships_sense_index?
 
-      unless connected?
-        raise NoWordnetConnection,
-              Words::NOT_CONNECTED
-      end
+      raise NoWordnetConnection, Words::NOT_CONNECTED unless connected?
 
       @senses.present?
 

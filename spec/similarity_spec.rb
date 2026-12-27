@@ -66,6 +66,23 @@ RSpec.describe "the similarity of two senses" do
     end
   end
 
+  describe "the name NLTK gives a sense over the fixture dictionary" do
+    let(:fixture) { PaddedDictionary.for_fixture }
+    let(:words) { Words::Wordnet.new(:pure, fixture) }
+
+    after { words.close! }
+
+    it "names a sense by its first lemma, part of speech and place in the index" do
+      expect(Words::HypernymPaths.nltk_name_of(words.synset("n02084071"))).to eq("dog.n.01")
+      expect(Words::HypernymPaths.nltk_name_of(words.synset("n10023039"))).to eq("dog.n.03")
+      expect(Words::HypernymPaths.nltk_name_of(words.synset("n02139199"))).to eq("bat.n.01")
+    end
+
+    it "names a sense the index does not list under its first lemma by its id in place of the place" do
+      expect(Words::HypernymPaths.nltk_name_of(words.synset("n09908025"))).to eq("chap.n.n09908025")
+    end
+  end
+
   describe "by Leacock-Chodorow over the fixture dictionary" do
     let(:fixture) { PaddedDictionary.for_fixture }
     let(:words) { Words::Wordnet.new(:pure, fixture) }
@@ -168,6 +185,12 @@ RSpec.describe "the similarity of two senses" do
 
       expect_pair(balmy, words.synset("a02074092"), 0.5, :wup)
       expect_pair(balmy, balmy, 1.0, :wup)
+    end
+
+    it "breaks a tie between equally deep subsumers by NLTK's synset name" do
+      dog = words.synset("n10023039")
+
+      expect_pair(dog, words.synset("n09908025"), 0.9473684210526315, :wup)
     end
   end
 
@@ -280,6 +303,10 @@ RSpec.describe "the similarity of two senses" do
       expect_pair(words.synset("n12797404"), words.synset("n13168798"), 0.3333333333333333, :wup)
       expect_pair(words.synset("n06295716"), words.synset("n13266721"), 0.2, :wup)
       expect_pair(words.synset("n12712634"), words.synset("n12828535"), 0.47058823529411764, :wup)
+    end
+
+    it "breaks a tie between equally deep subsumers by NLTK's synset name" do
+      expect_pair(words.synset("n01471093"), words.synset("n12829463"), 0.7, :wup)
     end
 
     it "scores a dog with a cat, a run with a walk, and a run with a think by Leacock-Chodorow" do

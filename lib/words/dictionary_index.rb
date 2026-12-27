@@ -105,6 +105,26 @@ module Words
       homograph_hash(term, entries) unless entries.empty?
     end
 
+    # Where a synset stands among the synsets the index lists for a lemma in a part of speech,
+    # counted from 1, or nil when the entry does not list it. A satellite adjective is listed in
+    # the adjective file under the same eight digits its id carries.
+    #
+    # @param [String] synset_id The id of the synset, such as "n10023039".
+    # @param [String] lemma The lemma to read the entry of, in any case and with spaces or
+    #   underscores.
+    # @param [String] letter The part of speech letter the data line writes.
+    # @return [Integer, nil] The place, or nil where the index lists no such synset.
+    def index_place(synset_id, lemma, letter)
+      pos = { "n" => "noun", "v" => "verb", "a" => "adj", "s" => "adj", "r" => "adv" }[letter]
+      return nil if pos.nil?
+
+      found = entry(pos, self.class.normalise(lemma))
+      return nil if found.nil?
+
+      place = found.last.index(synset_id[1..])
+      place && place + 1
+    end
+
     # Whether a part of speech holds any entry whose lemma begins the way a term does. A caller
     # that has a candidate word to try, such as a base form the morphology made, can ask this
     # first and skip the read of a file that holds no such entry.

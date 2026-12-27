@@ -2,6 +2,7 @@
 
 # local includes
 require_relative "relation"
+require_relative "synset_names"
 
 module Words
 
@@ -9,26 +10,25 @@ module Words
   # down to the sense, how few and how many steps the climb to a root takes, the roots themselves,
   # and the closure of any relation. A climb steps through the senses a sense's `@` pointers name,
   # followed by the ones its `@i` pointers name, each in the order the data line writes them, which
-  # is the order NLTK climbs in.
+  # is the data line's order and this walk's own. NLTK keeps a sense's pointers in a set and climbs
+  # them in no stable order.
   #
   # Hypernym pointers may hold a cycle, and Princeton WordNet 3.0's hold one around `restrain` and
   # `inhibit`: sixty verb senses climb into it. A sense inside a cycle hangs from no root, so the
   # climb refuses it rather than answering a path that never begins. Open English WordNet 2025 and
   # 2026 hold no cycle.
   #
-  # The climb is mixed into `Synset`, which reads one line of a data file and has no room for a walk
-  # of its own.
+  # The climb is mixed into `Synset`, which reads one line of a data file and holds no walk.
   module HypernymPaths
 
-    # The id the simulated root is known by in the map of steps to a sense's ancestors. No data file
-    # writes it, so it never names a real sense.
+    # The id the simulated root is known by. No data file writes it.
     ROOT_ID = "*ROOT*"
 
     class << self
 
       # Every path from a root of a sense's tree down to the sense. A sense with no parent answers
-      # one path, which holds itself. Otherwise each parent answers its own paths, in the order the
-      # parents are written, and the sense is appended to each of them.
+      # one path, which holds itself. Otherwise each parent answers its own paths, and the sense is
+      # appended to each of them.
       #
       # @param [Synset] synset The sense the paths are climbed to.
       # @param [Array<String>] ancestors The ids of the senses the climb has already met.
@@ -80,8 +80,7 @@ module Words
 
       # The fewest steps the way up from a sense to each sense it reaches, the sense itself at 0.
       # With a simulated root, the root is added one step beyond the sense's farthest ancestor, so
-      # that two senses whose trees do not meet share it and a distance between them can be
-      # measured. The root is named by ROOT_ID, since a data file's ids are all that name a sense.
+      # that two senses whose trees do not meet share it. The root is named by ROOT_ID.
       #
       # @param [Synset] synset The sense walked from.
       # @param [Boolean] simulate_root Whether the root is added beyond the farthest ancestor.
@@ -133,11 +132,11 @@ module Words
       # The Wu-Palmer score of two senses, the depth of the common ancestor they hang from shared
       # between the steps each lies below it, which are the shortest path distance to it, as NLTK
       # measures them. A common ancestor is chosen as NLTK chooses one: among the senses both reach,
-      # the one whose fewest steps from a root is the most, and the first by id where two are
-      # equally deep. The simulated root, which is one step above the farthest ancestor of a pair
-      # either of which is not a noun, is a candidate too, and its depths are both 0. The score is
-      # nil where no common ancestor is left, which is what a sense inside a cycle of hypernym
-      # pointers answers, since no depth is known for it.
+      # the one whose fewest steps from a root is the most, and the first by NLTK's synset name
+      # where two are equally deep. The simulated root, which is one step above the farthest
+      # ancestor of a pair either of which is not a noun, is a candidate too, and its depths are
+      # both 0. The score is nil where no common ancestor is left, which is what a sense inside a
+      # cycle of hypernym pointers answers, since no depth is known for it.
       #
       # @param [Synset] one A sense.
       # @param [Synset] other The other sense.
@@ -214,10 +213,8 @@ module Words
       end
 
       # The common ancestor of two senses that hangs the most steps above a root, by the fewest
-      # steps it takes: the one NLTK's Wu-Palmer picks as subsumer. The senses both reach are the
-      # candidates, and the simulated root is one more, its fewest steps from a root being 0. The
-      # first sense is answered when it is among the deepest candidates, and otherwise the one
-      # with the least id, which is how NLTK breaks a tie without its synset names.
+      # steps it takes: the one NLTK's Wu-Palmer picks as subsumer, which is the first sense where
+      # it is among the deepest candidates and otherwise the deepest whose synset name sorts first.
       #
       # @param [Synset] one A sense.
       # @param [Synset] other The other sense.
@@ -229,8 +226,17 @@ module Words
 
         candidates = common_candidates(one, other)
         candidates << [ROOT_ID, nil, 0] if simulated
-        ranked = candidates.sort_by { |id, _synset, depth| [-depth, id == one.synset_id ? 0 : 1, id] }
-        ranked.empty? ? [nil, nil] : ranked.first.first(2)
+        SynsetNames.subsumer(candidates, one)
+
+      end
+
+      # The name NLTK gives a sense, which its measures rank equally deep candidates by.
+      #
+      # @param [Synset] synset The sense.
+      # @return [String] The name.
+      def nltk_name_of(synset)
+
+        SynsetNames.nltk_name_of(synset)
 
       end
 
@@ -249,15 +255,12 @@ module Words
 
       end
 
-      # The senses among some that hang the most steps below a root, sorted by id. No sense answers
-      # no senses.
+      # The senses among some that hang the most steps below a root, sorted by id.
       #
       # @param [Array<Synset>] synsets The senses to choose among.
       # @return [Array<Synset>] The deepest of them.
       # @raise [BadWordnetDataset] If the climb from one of them meets a sense it has already met.
       def deepest_of(synsets)
-
-        return [] if synsets.empty?
 
         deepest = synsets.map(&:max_depth).max
         synsets.select { |synset| synset.max_depth == deepest }.sort_by(&:synset_id)
@@ -363,8 +366,7 @@ module Words
       # @return [Array<Synset>] Its parents.
       def parents_of(synset)
 
-        synset.relations(:hypernym).map(&:destination) +
-          synset.relations(:instance_hypernym).map(&:destination)
+        synset.relations(:hypernym).map(&:destination) + synset.relations(:instance_hypernym).map(&:destination)
 
       end
 
@@ -381,8 +383,8 @@ module Words
 
         return unless ancestors.include?(synset.synset_id)
 
-        raise BadWordnetDataset, "the climb met #{synset.synset_id} again: the hypernym pointers of " \
-                                 "the dictionary hold a cycle, and no root of a sense inside one is reached"
+        raise BadWordnetDataset, "the climb met #{synset.synset_id} again: the hypernym pointers of the " \
+                                 "dictionary hold a cycle, and no root of a sense inside one is reached"
 
       end
 

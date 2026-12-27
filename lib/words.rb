@@ -20,6 +20,7 @@ require File.join(File.dirname(__FILE__), "words", "index_cache.rb")
 require File.join(File.dirname(__FILE__), "words", "taxonomy_depth.rb")
 require File.join(File.dirname(__FILE__), "words", "dictionary_index.rb")
 require File.join(File.dirname(__FILE__), "words", "lexicon_walk.rb")
+require File.join(File.dirname(__FILE__), "words", "index_places.rb")
 
 # A pure Ruby interface to WordNet: a word's senses, the definitions and examples they carry, and
 # the relations between them, read out of the dictionary's own data files.

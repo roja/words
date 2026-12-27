@@ -25,6 +25,9 @@ module Words
     # The Leacock-Chodorow score, scaled by the depth of the part of speech's whole taxonomy.
     include LeacockChodorow
 
+    # The name NLTK gives the sense, and the place in its index it is named by.
+    include SynsetNames
+
     # The name of each part of speech by the letter a data file writes, among them the satellite
     # adjective, which is an adjective that names the adjective it hangs from.
     SYNSET_TYPE_TO_SYMBOL = { "n" => :noun, "v" => :verb, "a" => :adjective, "r" => :adverb,
