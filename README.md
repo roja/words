@@ -22,7 +22,7 @@ plus one command is all it takes. Version 1.0 reads Princeton WordNet 3.0 and 3.
 WordNet 2025 and 2026, and the `words-data-oewn` gem carries 2026.
 
 <!-- claims:start -->
-- **the same answers as WordNet's own tools, on every edition it reads**: It gives the same answers as NLTK's WordNet reader, the usual Python one, on every term we check, in both editions.
+- **the same answers as WordNet's own tools, on every edition it reads**: It gives the same answers as NLTK's WordNet reader, the usual Python one, on every term we check but one, on Princeton WordNet 3.0, Open English WordNet 2025 and Open English WordNet 2026.
 - **quick enough for interactive use, and the first open paid once**: Quick: a word comes back in about a millisecond, and opening a dictionary takes a fraction of a second.
 - **no system packages needed: the gem fetches its own dictionary**: Installs and runs on Linux, macOS and Windows with nothing else installed.
 <!-- claims:end -->

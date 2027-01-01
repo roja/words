@@ -6,7 +6,7 @@ The readings behind each headline claim: the typical value, its interval, the me
 
 the same answers as WordNet's own tools, on every edition it reads
 
-Measure: N of M terms agreeing with an outside WordNet reader, comparing senses, definitions, examples, sense keys and relations, on each edition. Compared against: NLTK 3.10.4's WordNetCorpusReader, morphology on, over the same dictionary.
+Measure: N of M terms agreeing with an outside WordNet reader, comparing senses, definitions, examples, sense keys and sense-key lookups, hypernym paths and depths, the three similarity scores, verb frames and relations, on each edition. Compared against: NLTK 3.10.4's WordNetCorpusReader, morphology on, over the same dictionary.
 
 ### terms agreeing, of the 229 checked
 
